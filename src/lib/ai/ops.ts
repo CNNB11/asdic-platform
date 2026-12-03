@@ -1,6 +1,6 @@
 import "server-only";
 import { normalizeNumInput } from "@/lib/num";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { newId } from "@/lib/ids";
 import { locateQuote } from "@/lib/sources";
@@ -37,12 +37,15 @@ export interface Evidence {
 export interface DraftResult {
   items: { values: Record<string, unknown>; evidence: Evidence[] }[];
   notes: string;
+  /** Чего ИИ не знает о компании и спрашивает вместо того, чтобы додумывать */
+  questions?: string[];
   dropped: number;
   research?: { queries: string[]; urls: { url: string; title: string }[] };
 }
 export interface OptionsResult {
-  options: { title: string; values: Record<string, unknown>; pros: string; cons: string; risks: string; evidence: Evidence[] }[];
+  options: { title: string; values: Record<string, unknown>; pros: string; cons: string; risks: string; evidence: Evidence[]; basedOn?: string[] }[];
   notes: string;
+  questions?: string[];
   dropped: number;
   research?: DraftResult["research"];
 }
@@ -95,6 +98,10 @@ function verify(raw: { field?: string; source_id: string; quote: string }[], sou
     kept.push({ field: e.field, sourceId: s.id, sourceTitle: s.title, quote: e.quote.trim(), page: loc.page });
   }
   return { kept, dropped };
+}
+
+function cleanQuestions(q: string[] | undefined) {
+  return (q ?? []).map((x) => x.trim()).filter(Boolean).slice(0, 8);
 }
 
 function coerceValues(section: Section, v: Record<string, unknown>) {
@@ -245,7 +252,7 @@ export async function runDraft(a: {
         throw new AIError("В плане нет ни источников, ни записей. Загрузите документы или выберите поиск в интернете.");
       }
       const task = red
-        ? `<task>Это красный уровень: решение принимает человек. Предложи три действительно разных варианта решения для уровня «${section.title}», заполнив поля для каждого. Для каждого варианта сначала назови слабые места (cons), потом сильные (pros), потом риски. Поле rationale заполни аргументами в пользу варианта со ссылками на записи анализа. Не выбирай за человека и не говори, какой вариант лучший.</task>`
+        ? `<task>Это красный уровень: решение принимает человек. Предложи три действительно разных варианта решения для уровня «${section.title}», заполнив поля для каждого. Для каждого варианта сначала назови слабые места (cons), потом сильные (pros), потом риски. Поле rationale заполни аргументами в пользу варианта со ссылками на записи анализа. В based_on перечисли id записей плана (из plan_items), на которые опирается вариант. Не выбирай за человека и не говори, какой вариант лучший.</task>`
         : section.ai?.task
           ? `<task>${section.ai.task}\nНе больше ${section.draftLimit} записей.</task>`
           : `<task>Предложи до ${section.draftLimit} записей типа «${section.itemLabel}» для уровня «${section.title}». Заполни все поля, которые можно обосновать материалами. Записи должны отличаться друг от друга и не повторять уже существующие в плане.${section.fields.some((f) => f.uniqueTrue) ? " Значение true в поле «" + section.fields.find((f) => f.uniqueTrue)!.label + "» может быть только у одной записи." : ""}</task>`;
@@ -266,7 +273,7 @@ export async function runDraft(a: {
         },
       ];
       if (red) {
-        const { data, usage: u } = await structured<{ options: { title: string; values: Record<string, unknown>; pros: string; cons: string; risks: string; evidence: { field: string; source_id: string; quote: string }[] }[]; notes: string }>({
+        const { data, usage: u } = await structured<{ options: { title: string; values: Record<string, unknown>; pros: string; cons: string; risks: string; evidence: { field: string; source_id: string; quote: string }[]; based_on: string[] }[]; notes: string; questions: string[] }>({
           system: systemPrompt(a.method),
           parts,
           schema: optionsSchema(section),
@@ -276,15 +283,17 @@ export async function runDraft(a: {
         });
         usage.push(u);
         let dropped = 0;
+        const known = new Set(ctx.items.map((i) => i.id));
         const options = data.options.slice(0, 3).map((o) => {
           const v = verify(o.evidence, sources);
           dropped += v.dropped;
-          return { title: o.title, values: coerceValues(section, o.values), pros: o.pros, cons: o.cons, risks: o.risks, evidence: v.kept };
+          const basedOn = [...new Set((o.based_on ?? []).filter((id) => known.has(id)))];
+          return { title: o.title, values: coerceValues(section, o.values), pros: o.pros, cons: o.cons, risks: o.risks, evidence: v.kept, basedOn };
         });
-        const result: OptionsResult = { options, notes: data.notes, dropped, research: researchInfo };
+        const result: OptionsResult = { options, notes: data.notes, questions: cleanQuestions(data.questions), dropped, research: researchInfo };
         return { result, usage };
       }
-      const { data, usage: u } = await structured<{ items: { values: Record<string, unknown>; evidence: { field: string; source_id: string; quote: string }[] }[]; notes: string }>({
+      const { data, usage: u } = await structured<{ items: { values: Record<string, unknown>; evidence: { field: string; source_id: string; quote: string }[] }[]; notes: string; questions: string[] }>({
         system: systemPrompt(a.method),
         parts,
         schema: draftSchema(section),
@@ -296,7 +305,7 @@ export async function runDraft(a: {
         dropped += v.dropped;
         return { values: coerceValues(section, it.values), evidence: v.kept };
       });
-      const result: DraftResult = { items, notes: data.notes, dropped, research: researchInfo };
+      const result: DraftResult = { items, notes: data.notes, questions: cleanQuestions(data.questions), dropped, research: researchInfo };
       return { result, usage };
     },
   });
@@ -428,16 +437,29 @@ export interface Conflict {
   title: string;
   why: string;
   severity: "high" | "medium" | "low";
+  /** contradiction — записи спорят; fact — утверждение не подтверждается цитатой; relevance — запись не про эту компанию или общие слова */
+  kind?: "contradiction" | "fact" | "relevance";
   a: { itemId: string; field: string; value: string };
   b: { itemId: string; field: string; value: string };
   fix?: { itemId: string; field: string; proposed: string; rationale: string };
   status: "open" | "fixed" | "kept";
   note?: string;
+  /** Красный вопрос (серьёзно): решение подписал человек */
+  signed?: { by: string; at: string; decision: string; reason: string };
 }
 export interface ConsistencyResult {
   summary: string;
   conflicts: Conflict[];
+  /** Проверка одного этапа (перед итогом этапа) */
+  stageKey?: string;
+  /** Сколько записей было проверено */
+  checked?: number;
+  /** Версии записей этапа на момент проверки (id → updatedAt): по нему видно, что проверка устарела */
+  snapshot?: Record<string, string>;
 }
+
+/** Ключ операции проверки: весь план или один этап */
+export const consistencyKey = (stageKey?: string) => (stageKey ? `stage:${stageKey}` : "consistency");
 
 const consistencySchema = {
   type: "object",
@@ -450,11 +472,12 @@ const consistencySchema = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "why", "severity", "a_item", "a_field", "b_item", "b_field", "fix_item", "fix_field", "fix_value", "fix_why"],
+        required: ["title", "why", "severity", "kind", "a_item", "a_field", "b_item", "b_field", "fix_item", "fix_field", "fix_value", "fix_why"],
         properties: {
           title: { type: "string" },
           why: { type: "string" },
           severity: { type: "string", enum: ["high", "medium", "low"] },
+          kind: { type: "string", enum: ["contradiction", "fact", "relevance"] },
           a_item: { type: "string" },
           a_field: { type: "string" },
           b_item: { type: "string" },
@@ -470,7 +493,7 @@ const consistencySchema = {
 };
 
 /** Записи плана с id и ключами полей, чтобы ИИ мог точно указать, что с чем спорит */
-function idItemsBlock(method: Method, items: (typeof schema.items.$inferSelect)[]) {
+function idItemsBlock(method: Method, items: (typeof schema.items.$inferSelect)[], cites?: Map<string, { field: string; source: string; quote: string; page: string | null }[]>) {
   return `<plan_items>\n${items
     .map((it) => {
       const { section } = findSection(method, it.sectionKey);
@@ -481,34 +504,56 @@ function idItemsBlock(method: Method, items: (typeof schema.items.$inferSelect)[
         })
         .filter(Boolean)
         .join("\n");
-      return `<item id="${it.id}" level="${section.title}" status="${it.reviewStatus}">\n${vals}\n</item>`;
+      const cs = cites?.get(it.id) ?? [];
+      const evid = cites
+        ? cs.length
+          ? `\n  Цитаты-подтверждения:\n${cs.map((c) => `  - к полю ${c.field || "—"}: «${c.quote.replace(/</g, "‹").slice(0, 300)}» (${c.source.replace(/</g, "‹")}${c.page === "not_found" ? "; цитаты НЕТ на странице источника" : c.page === "unreachable" ? "; страница не открылась" : ""})`).join("\n")}`
+          : "\n  Цитат нет: это предположение, пока не подтверждено."
+        : "";
+      return `<item id="${it.id}" level="${section.title}" status="${it.reviewStatus}">\n${vals}${evid}\n</item>`;
     })
     .join("\n")}\n</plan_items>`;
 }
 
-/** Проверка согласованности плана: цифры и решения, которые спорят друг с другом */
-export async function runConsistency(a: { plan: Plan; method: Method; userId: string }) {
+/** Проверка согласованности: весь план или один этап. Для этапа ИИ видит и цитаты, поэтому ловит ещё и неподтверждённые факты. */
+export async function runConsistency(a: { plan: Plan; method: Method; userId: string; stageKey?: string }) {
+  const stage = a.stageKey ? a.method.stages.find((s) => s.key === a.stageKey) : undefined;
   return recordOp({
     plan: a.plan,
     kind: "consistency",
-    sectionKey: "consistency",
+    sectionKey: consistencyKey(stage?.key),
     guidance: "",
-    scope: "plan",
+    scope: stage ? "stage" : "plan",
     userId: a.userId,
     price: "critique",
     run: async () => {
-      const items = (await db.select().from(schema.items).where(eq(schema.items.planId, a.plan.id))).filter((i) => hasSection(a.method, i.sectionKey));
+      const stageKeys = stage ? new Set(stage.sections.map((s) => s.key)) : null;
+      const items = (await db.select().from(schema.items).where(eq(schema.items.planId, a.plan.id))).filter((i) => hasSection(a.method, i.sectionKey) && (!stageKeys || stageKeys.has(i.sectionKey)));
       const byId = new Map(items.map((i) => [i.id, i]));
-      const parts: Part[] = [
-        {
-          text: [
-            planBlock(a.plan),
-            idItemsBlock(a.method, items),
-            `<task>Найди противоречия между записями плана и точками A и B: цифры, которые не сходятся (доход в расчёте цели и в целях, бюджет и сумма действий, сроки целей вне горизонта, контрольные точки после срока цели, сегмент продукта не совпадает с выбранным сегментом, текущее значение цели не совпадает с точкой A и т. п.). Только настоящие противоречия, не стилистику. Для каждого: короткий заголовок, почему это противоречие и чем грозит, серьёзность, две записи и поля, которые спорят (a_item, a_field, b_item, b_field: id и ключ поля ровно как в plan_items; если спор с точкой A или B, укажи в b_item "plan", в b_field "pointA" или "pointB"). Предложи исправление одного поля одной записи (fix_item, fix_field, fix_value — новое значение целиком в формате поля, fix_why — почему так). Если надёжного исправления нет, оставь fix_item пустым. Если противоречий нет, верни пустой список и так и скажи в summary.</task>`,
-          ].join("\n\n"),
-        },
-      ];
-      const { data, usage } = await structured<{ summary: string; conflicts: { title: string; why: string; severity: Conflict["severity"]; a_item: string; a_field: string; b_item: string; b_field: string; fix_item: string; fix_field: string; fix_value: string; fix_why: string }[] }>({
+      let cites: Map<string, { field: string; source: string; quote: string; page: string | null }[]> | undefined;
+      if (stage && items.length) {
+        const rows = await db
+          .select({ c: schema.citations, title: schema.sources.title })
+          .from(schema.citations)
+          .innerJoin(schema.sources, eq(schema.sources.id, schema.citations.sourceId))
+          .where(inArray(schema.citations.itemId, items.map((i) => i.id)));
+        cites = new Map();
+        for (const { c, title } of rows) {
+          const list = cites.get(c.itemId) ?? [];
+          list.push({ field: c.fieldKey, source: title, quote: c.quote, page: c.pageStatus });
+          cites.set(c.itemId, list);
+        }
+      }
+      const task = stage
+        ? `<task>Это проверка этапа ${stage.title} (${stage.titleRu}) перед его итогом. Найди три вида проблем:
+1) contradiction — записи этапа спорят друг с другом или с профилем компании и точками A и B (цифры, страны, сегменты, сроки, сильные стороны, которые в другой записи названы слабостью);
+2) fact — утверждение в записи не следует из её цитат, цифра в записи отличается от цифры в цитате, цитаты нет на странице источника, или важный факт держится только на предположении;
+3) relevance — запись не про эту компанию, её рынок и страны, или состоит из общих слов, которые подходят любому бизнесу.
+Только настоящие проблемы, не стиль. Серьёзность high ставь, когда на этой ошибке будет построена стратегия (неверная главная проблема, выдуманная цифра рынка, противоречие с точкой A); такие вопросы человек решает и подписывает сам.
+Для каждой: заголовок, почему это проблема и чем грозит, kind, серьёзность, две записи и поля (a_item, a_field, b_item, b_field: id и ключ поля ровно как в plan_items; для fact и relevance, если второй записи нет, повтори в b_item и b_field ту же запись и поле; если спор с профилем компании, укажи в b_item "plan", в b_field "pointA", "pointB" или "company"). Предложи исправление одного поля одной записи (fix_item, fix_field, fix_value — новое значение целиком, fix_why — почему так), но только если исправление следует из материалов; иначе оставь fix_item пустым. Если проблем нет, верни пустой список и так и скажи в summary.</task>`
+        : `<task>Найди противоречия между записями плана и точками A и B: цифры, которые не сходятся (доход в расчёте цели и в целях, бюджет и сумма действий, сроки целей вне горизонта, контрольные точки после срока цели, сегмент продукта не совпадает с выбранным сегментом, текущее значение цели не совпадает с точкой A и т. п.). Только настоящие противоречия, не стилистику. Для каждого: короткий заголовок, почему это противоречие и чем грозит, серьёзность, kind = contradiction, две записи и поля, которые спорят (a_item, a_field, b_item, b_field: id и ключ поля ровно как в plan_items; если спор с точкой A или B, укажи в b_item "plan", в b_field "pointA" или "pointB"). Предложи исправление одного поля одной записи (fix_item, fix_field, fix_value — новое значение целиком в формате поля, fix_why — почему так). Если надёжного исправления нет, оставь fix_item пустым. Если противоречий нет, верни пустой список и так и скажи в summary.</task>`;
+      const parts: Part[] = [{ text: [planBlock(a.plan), idItemsBlock(a.method, items, cites), task].join("\n\n") }];
+      const { data, usage } = await structured<{ summary: string; conflicts: { title: string; why: string; severity: Conflict["severity"]; kind: NonNullable<Conflict["kind"]>; a_item: string; a_field: string; b_item: string; b_field: string; fix_item: string; fix_field: string; fix_value: string; fix_why: string }[] }>({
         system: systemPrompt(a.method),
         parts,
         schema: consistencySchema,
@@ -516,7 +561,7 @@ export async function runConsistency(a: { plan: Plan; method: Method; userId: st
         maxTokens: 12000,
       });
       const val = (itemId: string, field: string) => (itemId === "plan" ? String((a.plan as Record<string, unknown>)[field] ?? "") : String(byId.get(itemId)?.values[field] ?? ""));
-      const okRef = (itemId: string, field: string) => (itemId === "plan" ? field === "pointA" || field === "pointB" : !!byId.get(itemId) && findSection(a.method, byId.get(itemId)!.sectionKey).section.fields.some((f) => f.key === field));
+      const okRef = (itemId: string, field: string) => (itemId === "plan" ? field === "pointA" || field === "pointB" || field === "company" : !!byId.get(itemId) && findSection(a.method, byId.get(itemId)!.sectionKey).section.fields.some((f) => f.key === field));
       const conflicts: Conflict[] = data.conflicts
         .filter((c) => okRef(c.a_item, c.a_field) && okRef(c.b_item, c.b_field))
         .map((c) => ({
@@ -524,12 +569,13 @@ export async function runConsistency(a: { plan: Plan; method: Method; userId: st
           title: c.title,
           why: c.why,
           severity: c.severity,
+          kind: c.kind,
           a: { itemId: c.a_item, field: c.a_field, value: val(c.a_item, c.a_field) },
           b: { itemId: c.b_item, field: c.b_field, value: val(c.b_item, c.b_field) },
           fix: c.fix_item && c.fix_item !== "plan" && okRef(c.fix_item, c.fix_field) && c.fix_value.trim() ? { itemId: c.fix_item, field: c.fix_field, proposed: c.fix_value.trim(), rationale: c.fix_why } : undefined,
           status: "open",
         }));
-      return { result: { summary: data.summary, conflicts } satisfies ConsistencyResult, usage: [usage] };
+      return { result: { summary: data.summary, conflicts, stageKey: stage?.key, checked: items.length, snapshot: stage ? Object.fromEntries(items.map((i) => [i.id, i.updatedAt.toISOString()])) : undefined } satisfies ConsistencyResult, usage: [usage] };
     },
   });
 }

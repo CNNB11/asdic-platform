@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { and, eq, inArray, max } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { db, schema } from "@/db";
 import { createSession, destroySession, requireUser } from "@/lib/auth";
 import { requirePlan } from "@/lib/access";
@@ -18,6 +19,8 @@ import { CreditsError, canCreatePlan, ensureFor, isPaidUser } from "@/lib/billin
 import { SIGNUP_CREDITS, draftKind } from "@/lib/billing/tiers";
 import { normalizeNumInput } from "@/lib/num";
 import { deriveValues } from "@/lib/goalMath";
+import { PROFILE_FIELDS, profileGaps } from "@/lib/profile";
+import type { PlanProfile } from "@/db/schema";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
@@ -78,9 +81,31 @@ export async function createPlan(fd: FormData) {
     pointB: String(fd.get("pointB") ?? "").trim(),
     depth: fd.get("depth") === "deep" ? "deep" : "standard",
   });
-  // Из теста готовности: сразу открыть рекомендованный этап
+  // Сначала профиль компании: без него ИИ будет додумывать. Потом этап, который рекомендовал тест готовности
   const start = String(fd.get("startStage") ?? "");
-  redirect(ASDIC.stages.some((st) => st.key === start) ? `/plans/${id}/${start}` : `/plans/${id}`);
+  const next = ASDIC.stages.some((st) => st.key === start) ? `/plans/${id}/${start}` : `/plans/${id}/analysis`;
+  redirect(`/plans/${id}/profile?new=1&back=${encodeURIComponent(next)}`);
+}
+
+/** Профиль компании и точки A/B: их читает каждый запрос к ИИ */
+export async function saveProfile(planId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { plan } = await requirePlan(planId);
+  const str = (k: string) => String(fd.get(k) ?? "").trim().slice(0, 4000);
+  const profile: PlanProfile = { ...(plan.profile ?? {}) };
+  for (const f of PROFILE_FIELDS) {
+    if (f.key === "company" || f.key === "pointA" || f.key === "pointB") continue;
+    profile[f.key] = str(f.key);
+  }
+  const next = { company: str("company"), pointA: str("pointA"), pointB: str("pointB"), profile };
+  await db
+    .update(schema.plans)
+    .set({ ...next, title: str("title") || plan.title, updatedAt: new Date() })
+    .where(eq(schema.plans.id, planId));
+  revalidatePath(`/plans/${planId}`, "layout");
+  const gaps = profileGaps(next);
+  const back = String(fd.get("back") ?? "");
+  if (!gaps.length && back.startsWith(`/plans/${planId}`)) redirect(back);
+  return gaps.length ? { ok: true, error: `Сохранено. Чтобы ИИ мог работать без догадок, заполните: ${gaps.map((g) => g.label.toLowerCase()).join(", ")}.` } : { ok: true };
 }
 
 export async function updatePlan(planId: string, fd: FormData) {
@@ -159,6 +184,14 @@ export async function saveItem(planId: string, sectionKey: string, itemId: strin
     if (op) await db.update(schema.aiOps).set({ status: "applied", outcome: optIdx === null || optIdx === "" ? "Человек записал свой вариант" : `Выбран вариант ${Number(optIdx) + 1}`, updatedAt: now }).where(eq(schema.aiOps.id, op.id));
   }
   const confirmedBy = String(fd.get("confirmedBy") ?? "").trim();
+  // Связи: на какие записи плана опирается эта. Форма присылает список, вариант ИИ — свои основания
+  const planIds = new Set((await planItemsFor(planId)).map((i) => i.id));
+  let links: string[] | undefined = fd.has("links__present") ? fd.getAll("links").map(String).filter((x) => planIds.has(x) && x !== itemId) : undefined;
+  if (red && opId && optIdx !== null && optIdx !== "") {
+    const [op] = await db.select().from(schema.aiOps).where(and(eq(schema.aiOps.id, opId), eq(schema.aiOps.planId, planId)));
+    const based = (op?.result as OptionsResult | undefined)?.options[Number(optIdx)]?.basedOn ?? [];
+    links = [...new Set([...(links ?? []), ...based.filter((x) => planIds.has(x))])];
+  }
   if (red) {
     decision = decision ?? { options: [], chosenIndex: null, methodVersion: plan.methodVersion };
     if (confirmedBy) decision.confirmedBy = confirmedBy;
@@ -176,6 +209,7 @@ export async function saveItem(planId: string, sectionKey: string, itemId: strin
         reviewedAt: now,
         updatedBy: user.id,
         updatedAt: now,
+        ...(links ? { links } : {}),
         ...(red ? { decision: { ...(it.decision ?? {}), ...decision!, options: decision!.options.length ? decision!.options : it.decision?.options ?? [], chosenIndex: decision!.options.length ? decision!.chosenIndex : it.decision?.chosenIndex ?? null } } : {}),
       })
       .where(eq(schema.items.id, id));
@@ -191,6 +225,7 @@ export async function saveItem(planId: string, sectionKey: string, itemId: strin
       reviewedBy: user.name,
       reviewedAt: now,
       decision,
+      links: links ?? [],
       createdBy: user.id,
       updatedBy: user.id,
     });
@@ -201,6 +236,7 @@ export async function saveItem(planId: string, sectionKey: string, itemId: strin
       for (const e of ev) {
         await db.insert(schema.citations).values({ id: newId(), itemId: id, fieldKey: e.field ?? "", sourceId: e.sourceId, quote: e.quote, verified: true });
       }
+      if (ev.length) pageCheckLater([id]);
     }
   }
   await db.insert(schema.itemRevisions).values({ id: newId(), itemId: id, values, actor: user.id, savedBy: user.name, note: red ? "Решение подписано" : "Сохранено человеком" });
@@ -301,6 +337,8 @@ async function gate(user: { id: string; email: string }, kind: string, times = 1
 
 export async function startDraft(planId: string, sectionKey: string, web: boolean, fd: FormData) {
   const { user, plan, method } = await requirePlan(planId);
+  // Без профиля компании ИИ стал бы додумывать: сначала вопросы человеку, кредиты не тратим
+  if (profileGaps(plan).length) redirect(`/plans/${planId}/profile?need=1&back=${encodeURIComponent(`/plans/${planId}/s/${sectionKey}/ai${web ? "?web=1" : ""}`)}`);
   await gate(user, draftKind(findSection(method, sectionKey).section.mode === "red", web));
   const opId = await runDraft({ plan, method, sectionKey, web, guidance: String(fd.get("guidance") ?? ""), scope: scopeOf(fd), userId: user.id });
   redirect(`/plans/${planId}/ops/${opId}`);
@@ -342,6 +380,7 @@ export async function applyDraft(planId: string, opId: string, fd: FormData) {
   const uniq = section.fields.filter((f) => f.uniqueTrue).map((f) => f.key);
   const taken = new Set(uniq.filter((k) => existing.some((e) => e.values[k] === true)));
   const origin = op.kind === "draft_web" ? "ai_web" : "ai_sources";
+  const newIds: string[] = [];
   for (const i of picked) {
     const draft = r.items[i];
     // Человек мог поправить поля прямо в ответе ИИ: берём то, что пришло из формы
@@ -354,6 +393,7 @@ export async function applyDraft(planId: string, opId: string, fd: FormData) {
       }
     }
     const id = newId();
+    newIds.push(id);
     await db.insert(schema.items).values({ id, planId, sectionKey: section.key, values, origin, reviewStatus: "unreviewed", createdBy: user.id, updatedBy: user.id });
     await db.insert(schema.itemRevisions).values({ id: newId(), itemId: id, values, actor: "ai", savedBy: user.name, note: "Черновик ИИ сохранён" });
     for (const e of draft.evidence) {
@@ -361,6 +401,7 @@ export async function applyDraft(planId: string, opId: string, fd: FormData) {
     }
   }
   await db.update(schema.aiOps).set({ status: "applied", outcome: `Принято ${picked.length} из ${r.items.length}`, updatedAt: new Date() }).where(eq(schema.aiOps.id, op.id));
+  pageCheckLater(newIds);
   revalidatePath(`/plans/${planId}`, "layout");
   redirect(`/plans/${planId}/${stage.key}?added=${picked.length}`);
 }
@@ -396,6 +437,7 @@ export async function applyImprove(planId: string, opId: string, fd: FormData) {
     }
   }
   await db.update(schema.aiOps).set({ status: "applied", outcome: `Применено ${chosen.length} из ${r.changes.length}`, updatedAt: new Date() }).where(eq(schema.aiOps.id, op.id));
+  if (chosen.length) pageCheckLater([item.id]);
   revalidatePath(`/plans/${planId}`, "layout");
   redirect(`/plans/${planId}/items/${item.id}?applied=${chosen.length}`);
 }
@@ -508,9 +550,13 @@ export async function closeStage(planId: string, stageKey: string, fd: FormData)
   const { user, method } = await requirePlan(planId);
   const { planItems, planClosures } = await import("@/lib/data");
   const { planProgress } = await import("@/lib/progress");
-  const prog = planProgress(method, await planItems(planId), await planClosures(planId));
+  const { withChecks } = await import("@/lib/checks");
+  const { stageCheck } = await import("@/lib/stagecheck");
+  const raw = await planItems(planId);
+  const prog = planProgress(method, (await withChecks(method, raw)).items, await planClosures(planId));
   const st = prog.stages.find((s) => s.stage.key === stageKey);
   if (!st || !st.unlocked || !st.complete || st.closure) redirect(`/plans/${planId}/${stageKey}`);
+  if (st.stage.factCheck && (await stageCheck(planId, st.stage, raw)).state !== "ok") redirect(`/plans/${planId}/${stageKey}#check`);
   await db.insert(schema.stageClosures).values({ id: newId(), planId, stageKey, closedBy: user.name, note: String(fd.get("note") ?? "").trim() });
   revalidatePath(`/plans/${planId}`, "layout");
   const idx = method.stages.findIndex((s) => s.key === stageKey);
@@ -728,13 +774,33 @@ async function updateConflict(planId: string, opId: string, conflictId: string, 
   const c = r.conflicts.find((x) => x.id === conflictId);
   if (!c) return null;
   Object.assign(c, patch);
+  // Исправление по самой проверке не делает её устаревшей: обновляем версии затронутых записей
+  if (r.snapshot) {
+    const ids = [c.a.itemId, c.b.itemId, c.fix?.itemId].filter((x): x is string => !!x && x !== "plan" && x in r.snapshot!);
+    if (ids.length) {
+      const rows = await db.select({ id: schema.items.id, updatedAt: schema.items.updatedAt }).from(schema.items).where(inArray(schema.items.id, ids));
+      rows.forEach((x) => (r.snapshot![x.id] = x.updatedAt.toISOString()));
+    }
+  }
   await db.update(schema.aiOps).set({ result: r, updatedAt: new Date() }).where(eq(schema.aiOps.id, op.id));
   return c;
+}
+
+async function conflictOf(planId: string, opId: string, conflictId: string) {
+  const [op] = await db.select().from(schema.aiOps).where(and(eq(schema.aiOps.id, opId), eq(schema.aiOps.planId, planId), eq(schema.aiOps.kind, "consistency")));
+  return (op?.result as import("@/lib/ai/ops").ConsistencyResult | undefined)?.conflicts.find((x) => x.id === conflictId) ?? null;
+}
+
+/** Серьёзный (красный) вопрос нельзя закрыть одной кнопкой: только решением с подписью */
+async function redGuard(planId: string, opId: string, conflictId: string) {
+  const c = await conflictOf(planId, opId, conflictId);
+  if (c?.severity === "high") redirect(`/plans/${planId}/decide/${opId}/${conflictId}`);
 }
 
 /** Исправить автоматически: человек подтвердил предложенное значение. Зависимые цифры (расчёт цели) пересчитываются. */
 export async function fixConflict(planId: string, opId: string, conflictId: string, fd: FormData) {
   const { user, method } = await requirePlan(planId);
+  if (fd.get("signed") !== "1") await redGuard(planId, opId, conflictId);
   const [op] = await db.select().from(schema.aiOps).where(and(eq(schema.aiOps.id, opId), eq(schema.aiOps.planId, planId)));
   const c = (op?.result as import("@/lib/ai/ops").ConsistencyResult | undefined)?.conflicts.find((x) => x.id === conflictId);
   if (!c?.fix) return;
@@ -751,12 +817,14 @@ export async function fixConflict(planId: string, opId: string, conflictId: stri
   await db.insert(schema.itemRevisions).values({ id: newId(), itemId: it.id, values, actor: user.id, savedBy: user.name, note: `Исправлено противоречие: ${c.title}` });
   await updateConflict(planId, opId, conflictId, { status: "fixed", note: `Исправлено: ${section.fields.find((f) => f.key === c.fix!.field)?.label} = ${proposed}` });
   revalidatePath(`/plans/${planId}`, "layout");
+  if (fd.get("signed") === "1") return;
   redirect(`/plans/${planId}/check?op=${opId}`);
 }
 
 /** Оставить как есть: человек записывает причину */
 export async function keepConflict(planId: string, opId: string, conflictId: string, fd: FormData) {
   const { user } = await requirePlan(planId);
+  await redGuard(planId, opId, conflictId);
   const reason = String(fd.get("reason") ?? "").trim().slice(0, 500);
   await updateConflict(planId, opId, conflictId, { status: "kept", note: `${user.name}: ${reason || "оставлено без пояснения"}` });
   revalidatePath(`/plans/${planId}/check`);
@@ -764,6 +832,7 @@ export async function keepConflict(planId: string, opId: string, conflictId: str
 
 export async function markConflictFixed(planId: string, opId: string, conflictId: string) {
   const { user } = await requirePlan(planId);
+  await redGuard(planId, opId, conflictId);
   await updateConflict(planId, opId, conflictId, { status: "fixed", note: `Исправлено вручную, ${user.name}` });
   revalidatePath(`/plans/${planId}/check`);
 }
@@ -776,4 +845,103 @@ export async function setDepth(planId: string, fd: FormData) {
   const depth = fd.get("depth") === "deep" ? "deep" : "standard";
   await db.update(schema.plans).set({ depth, updatedAt: new Date() }).where(eq(schema.plans.id, planId));
   revalidatePath(`/plans/${planId}`, "layout");
+}
+
+// ---------- проверка фактов этапа и красные вопросы ----------
+
+/** Проверка цитат на страницах после ответа пользователю: страница не ждёт чужих сайтов */
+function pageCheckLater(itemIds: string[]) {
+  if (!itemIds.length) return;
+  after(async () => {
+    try {
+      const { checkCitationsOnPages } = await import("@/lib/pagecheck");
+      await checkCitationsOnPages({ itemIds });
+    } catch (e) {
+      console.error("pagecheck", e instanceof Error ? e.message : e);
+    }
+  });
+}
+
+/** Перепроверить все цитаты плана на страницах источников (например, через неделю: страницы меняются) */
+export async function recheckPages(planId: string, stageKey: string) {
+  await requirePlan(planId);
+  const { checkCitationsOnPages } = await import("@/lib/pagecheck");
+  const r = await checkCitationsOnPages({ planId, recheck: true });
+  revalidatePath(`/plans/${planId}`, "layout");
+  redirect(`/plans/${planId}/${stageKey}?pages=${r.found}-${r.not_found}-${r.unreachable}#check`);
+}
+
+/** Проверка фактов и противоречий этапа перед итогом */
+export async function startStageCheck(planId: string, stageKey: string) {
+  const { user, plan, method } = await requirePlan(planId);
+  if (!method.stages.some((s) => s.key === stageKey)) redirect(`/plans/${planId}`);
+  await gate(user, "critique");
+  // Цитаты, которые ещё не сверяли со страницами, сверяем до проверки: ИИ увидит результат
+  try {
+    const { checkCitationsOnPages } = await import("@/lib/pagecheck");
+    await checkCitationsOnPages({ planId });
+  } catch {}
+  const { runConsistency } = await import("@/lib/ai/ops");
+  const opId = await runConsistency({ plan, method, userId: user.id, stageKey });
+  revalidatePath(`/plans/${planId}`, "layout");
+  redirect(`/plans/${planId}/check?op=${opId}`);
+}
+
+/** Отклонить проверку записи с причиной. Причина видна в записи и в документе этапа. */
+export async function dismissCheck(planId: string, itemId: string, key: string, fd: FormData) {
+  const { user } = await requirePlan(planId);
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 500);
+  const [it] = await db.select().from(schema.items).where(and(eq(schema.items.id, itemId), eq(schema.items.planId, planId)));
+  if (!it || key === "unreviewed") return;
+  if (reason.length < 5) redirect(`/plans/${planId}/items/${itemId}?err=reason#checks`);
+  await db
+    .update(schema.items)
+    .set({ dismissed: { ...(it.dismissed ?? {}), [key]: { reason, by: user.name, at: new Date().toISOString() } } })
+    .where(eq(schema.items.id, itemId));
+  revalidatePath(`/plans/${planId}`, "layout");
+  redirect(`/plans/${planId}/items/${itemId}#checks`);
+}
+
+export async function undismissCheck(planId: string, itemId: string, key: string) {
+  await requirePlan(planId);
+  const [it] = await db.select().from(schema.items).where(and(eq(schema.items.id, itemId), eq(schema.items.planId, planId)));
+  if (!it) return;
+  const next = { ...(it.dismissed ?? {}) };
+  delete next[key];
+  await db.update(schema.items).set({ dismissed: next }).where(eq(schema.items.id, itemId));
+  revalidatePath(`/plans/${planId}`, "layout");
+}
+
+/**
+ * Решение по красному вопросу проверки. Человек выбирает исход, пишет причину и подписывает своим именем.
+ * fix — применить предложенное исправление; fixed — исправил сам; accept — оставить и принять риск.
+ */
+export async function signConflict(planId: string, opId: string, conflictId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { user } = await requirePlan(planId);
+  const c = await conflictOf(planId, opId, conflictId);
+  if (!c) return { error: "Вопрос не найден: возможно, проверку запустили заново" };
+  if (c.status !== "open") return { error: "Этот вопрос уже решён" };
+  const decision = String(fd.get("decision") ?? "");
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 1000);
+  const sign = String(fd.get("signature") ?? "").trim();
+  if (!["fix", "fixed", "accept"].includes(decision)) return { error: "Выберите решение" };
+  if (decision === "fix" && !c.fix) return { error: "У этого вопроса нет готового исправления" };
+  if (reason.length < 10) return { error: "Объясните решение хотя бы одним предложением: к нему вернутся при Контроле" };
+  if (sign.toLocaleLowerCase("ru") !== user.name.trim().toLocaleLowerCase("ru")) return { error: `Для подписи введите своё имя так, как оно указано в профиле: ${user.name}` };
+  if (fd.get("confirm") !== "on") return { error: "Подтвердите, что понимаете последствия решения" };
+  if (decision === "fix") {
+    const f = new FormData();
+    f.set("value", String(fd.get("value") ?? c.fix!.proposed));
+    f.set("signed", "1");
+    await fixConflict(planId, opId, conflictId, f);
+  }
+  const LABEL = { fix: "Применено исправление", fixed: "Исправлено вручную", accept: "Оставлено как есть, риск принят" } as const;
+  const label = LABEL[decision as keyof typeof LABEL];
+  await updateConflict(planId, opId, conflictId, {
+    status: decision === "accept" ? "kept" : "fixed",
+    note: `${label}. ${reason}`,
+    signed: { by: user.name, at: new Date().toISOString(), decision: label, reason },
+  });
+  revalidatePath(`/plans/${planId}`, "layout");
+  redirect(`/plans/${planId}/check?op=${opId}&signed=1`);
 }

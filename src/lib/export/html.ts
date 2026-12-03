@@ -97,6 +97,7 @@ export async function renderHtml(m: DocModel, themeOverride?: string): Promise<s
 
   const body = [
     cover(m, logo, chrome.confidential),
+    !full && m.conclusion ? conclusionPage(m) : "",
     full ? contents(toc) : "",
     full && d ? summary(m, d) : "",
     full && d ? charts(d) : "",
@@ -254,7 +255,7 @@ ${conf ? `<div class="stamp">Конфиденциально</div>` : ""}
 <div class="mid">
 <div class="kicker">${full ? "Стратегия развития" : `Этап ${e(m.stageNum)} · ${e(m.stageTitle)}`}</div>
 <h1>${e(m.planTitle)}</h1>
-<p class="sub">${full ? "Путь из точки A в точку B: анализ, стратегия, продукт, взаимодействие с клиентами и контроль" : `${e(m.stageTitleRu)}. ${e(m.question)}`}</p>
+<p class="sub">${full ? "Путь из точки A в точку B: анализ, стратегия, продукт, взаимодействие с клиентами и контроль" : m.conclusion ? `${e(m.stageTitleRu)}. Вывод: ${e(m.conclusion.draft ? "ещё не подписан" : `${m.conclusion.kicker.toLowerCase()} — ${m.conclusion.headline}`)}` : `${e(m.stageTitleRu)}. ${e(m.question)}`}</p>
 ${m.pointA || m.pointB ? `<div class="ab"><div class="box"><span class="lbl">Точка A · сейчас</span>${e(clip(m.pointA, 260))}</div><div class="arrow">→</div><div class="box b"><span class="lbl">Точка B · цель</span>${e(clip(m.pointB, 260))}</div></div>` : ""}
 </div>
 <div>
@@ -265,6 +266,22 @@ ${m.pointA || m.pointB ? `<div class="ab"><div class="box"><span class="lbl">Т�
 </div>
 <div class="made">${m.paid ? e(m.methodLine).replace("ASDIC™", TM) : `${e(m.methodLine).replace("ASDIC™", TM)} · сделано на платформе ${TM} с помощью ИИ`}</div>
 </div></div>`;
+}
+
+/** Первая страница документа этапа: вывод, на чём он стоит, решения и предположения */
+function conclusionPage(m: DocModel) {
+  const c = m.conclusion!;
+  return `<section id="conclusion" class="page">
+<div class="kicker">Вывод этапа · ${e(c.kicker)}</div>
+<h1 style="font-size:26pt;line-height:1.15${c.draft ? ";color:var(--mut)" : ""}">${e(c.headline)}</h1>
+${c.statement ? `<p class="lead">${e(clip(c.statement, 700))}</p>` : ""}
+${c.signed ? `<p class="cap" style="color:var(--red)">${e(c.signed)}</p>` : `<p class="cap" style="color:var(--red)">Не подписано человеком: это не вывод, а материалы к нему.</p>`}
+<div class="facts4" style="grid-template-columns:repeat(4,1fr)">${c.stats.map((x) => `<div class="card"><span style="font-size:15pt;color:var(--ink)">${e(x.value)}</span><span class="lbl" style="margin-top:1mm">${e(x.label)}</span></div>`).join("")}</div>
+${c.check ? `<p style="margin-top:4mm"><b>Проверка фактов и противоречий.</b> ${e(c.check)}</p>` : ""}
+${c.decisions.length ? `<span class="lbl" style="margin-top:5mm">Решения, подписанные человеком</span>${c.decisions.map((d) => `<div class="call dec"><b>${e(d.title)}</b>${e(clip(d.text, 300))}<br><span class="cap">${e(d.by)}</span></div>`).join("")}` : ""}
+${c.assumptions.length ? `<span class="lbl" style="margin-top:5mm">Принято без доказательств (причина записана)</span>${c.assumptions.map((a) => `<div class="call risk">${e(clip(a, 300))}</div>`).join("")}` : ""}
+${m.outstanding.length ? `<p class="cap" style="margin-top:5mm">Не закрыто пунктов: ${m.outstanding.length}. Список в приложении в конце документа.</p>` : ""}
+</section>`;
 }
 
 function contents(toc: { id: string; title: string; sub?: string }[]) {

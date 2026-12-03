@@ -14,6 +14,14 @@ export function TopBar({ userName, children }: { userName: string; children?: Re
           <Asdic />
         </span>
       </Link>
+      <nav className="hidden items-center gap-3 sm:flex">
+        <Link href="/plans" className="cap hover:text-head">
+          Планы
+        </Link>
+        <Link href="/surveys" className="cap hover:text-head">
+          Анкеты
+        </Link>
+      </nav>
       <div className="min-w-0 flex-1">{children}</div>
       <CreditBadge />
       <span className="cap hidden sm:inline">{userName}</span>

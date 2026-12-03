@@ -6,6 +6,8 @@ import { saveItem } from "@/app/actions";
 import type { OptionsResult } from "@/lib/ai/ops";
 import { ItemForm } from "@/components/ItemForm";
 import { ModeChip } from "@/components/ui";
+import { planItems } from "@/lib/data";
+import { linkOptions } from "@/lib/links";
 
 /** Новая запись вручную. Для красного уровня с ?op=&opt= форма заполнена выбранным вариантом ИИ. */
 export default async function NewItemPage({ params, searchParams }: PageProps<"/plans/[planId]/s/[sectionKey]/new">) {
@@ -37,6 +39,7 @@ export default async function NewItemPage({ params, searchParams }: PageProps<"/
     }
   }
 
+  const options = linkOptions(method, await planItems(planId), section.key);
   return (
     <div className="grid max-w-3xl gap-6">
       <div>
@@ -62,6 +65,8 @@ export default async function NewItemPage({ params, searchParams }: PageProps<"/
         cancelHref={hidden.op ? `${base}/ops/${hidden.op}` : `${base}/${stage.key}`}
         hidden={hidden}
         signerName={user.name}
+        linkOptions={options}
+        links={chosen?.basedOn ?? []}
       />
     </div>
   );
