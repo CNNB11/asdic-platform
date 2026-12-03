@@ -56,7 +56,12 @@ export function NewSurveyForm({ action, cost }: { action: (s: SurveyFormState, f
         </div>
       </form>
       <div className="grid gap-3">
-        <h3>Или начать с шаблона</h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3>Или начать с шаблона</h3>
+          <a href="/demo/anketa" className="cap underline hover:text-head">
+            Посмотреть пример с готовыми результатами
+          </a>
+        </div>
         {TEMPLATES.map((t) => (
           <form key={t.key} action={formAction} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="grid gap-1">
