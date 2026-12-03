@@ -76,6 +76,8 @@ export interface Stage {
   aiRole: string;
   humanRole: string;
   errorCost?: string;
+  /** Перед закрытием этапа нужна свежая проверка фактов и противоречий, а красные вопросы подписывает человек */
+  factCheck?: boolean;
   sections: Section[];
 }
 

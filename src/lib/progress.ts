@@ -4,6 +4,8 @@ export interface ItemLike {
   sectionKey: string;
   values: Record<string, unknown>;
   reviewStatus: string;
+  /** Открытые обязательные проверки записи (цитата не найдена, предположение без источника) */
+  openChecks?: number;
 }
 
 export interface SectionStatus<T extends ItemLike = ItemLike> {
@@ -12,6 +14,7 @@ export interface SectionStatus<T extends ItemLike = ItemLike> {
   reqs: { label: string; have: number; min: number; ok: boolean }[];
   needed: number; // сколько записей не хватает в сумме
   unreviewed: number; // жёлтые: не утверждены
+  blocked: number; // записи с открытыми обязательными проверками
   complete: boolean; // требования выполнены и проверка пройдена по правилам светофора
 }
 
@@ -30,8 +33,9 @@ export function sectionStatus<T extends ItemLike>(section: Section, all: T[]): S
   });
   const needed = reqs.reduce((n, r) => n + Math.max(0, r.min - r.have), 0);
   const unreviewed = section.mode === "yellow" ? items.filter((i) => i.reviewStatus === "unreviewed").length : 0;
-  const complete = reqs.every((r) => r.ok) && unreviewed === 0;
-  return { section, items, reqs, needed, unreviewed, complete };
+  const blocked = items.filter((i) => (i.openChecks ?? 0) > 0).length;
+  const complete = reqs.every((r) => r.ok) && unreviewed === 0 && blocked === 0;
+  return { section, items, reqs, needed, unreviewed, blocked, complete };
 }
 
 export function stageStatus<T extends ItemLike>(stage: Stage, all: T[]) {
@@ -44,6 +48,7 @@ export function stageStatus<T extends ItemLike>(stage: Stage, all: T[]) {
     complete: sections.every((s) => s.complete),
     remaining: sections.filter((s) => !s.complete).length,
     unreviewed: sections.reduce((n, s) => n + s.unreviewed, 0),
+    blocked: sections.reduce((n, s) => n + s.blocked, 0),
     color,
   };
 }
