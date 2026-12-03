@@ -24,6 +24,12 @@ import type { PlanProfile } from "@/db/schema";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
+/** Куда вернуть после входа: только адрес внутри сайта */
+const safeNext = (v: FormDataEntryValue | null) => {
+  const n = String(v ?? "");
+  return n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/plans";
+};
+
 // ---------- вход ----------
 
 export async function signup(_: FormState, fd: FormData): Promise<FormState> {
@@ -40,7 +46,7 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
   await db.insert(schema.users).values({ id, email, name, passwordHash: await bcrypt.hash(password, 10), creditsExtra: SIGNUP_CREDITS });
   await db.insert(schema.creditLedger).values({ id: newId(), userId: id, delta: SIGNUP_CREDITS, reason: "signup", note: "Стартовые кредиты" });
   await createSession(id);
-  redirect("/plans");
+  redirect(safeNext(fd.get("next")));
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
@@ -49,7 +55,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const [u] = await db.select().from(schema.users).where(eq(schema.users.email, email));
   if (!u || !(await bcrypt.compare(password, u.passwordHash))) return { error: "Неверная почта или пароль" };
   await createSession(u.id);
-  redirect("/plans");
+  redirect(safeNext(fd.get("next")));
 }
 
 export async function logout() {
@@ -75,8 +81,10 @@ export async function createPlan(fd: FormData) {
     pointB: String(fd.get("pointB") ?? "").trim(),
     depth: fd.get("depth") === "deep" ? "deep" : "standard",
   });
-  // Сначала профиль компании: без него ИИ будет додумывать
-  redirect(`/plans/${id}/profile?new=1`);
+  // Сначала профиль компании: без него ИИ будет додумывать. Потом этап, который рекомендовал тест готовности
+  const start = String(fd.get("startStage") ?? "");
+  const next = ASDIC.stages.some((st) => st.key === start) ? `/plans/${id}/${start}` : `/plans/${id}/analysis`;
+  redirect(`/plans/${id}/profile?new=1&back=${encodeURIComponent(next)}`);
 }
 
 /** Профиль компании и точки A/B: их читает каждый запрос к ИИ */
