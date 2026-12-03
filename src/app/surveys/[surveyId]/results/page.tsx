@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireSurvey, loadRecipients, loadResponses } from "@/lib/surveys/data";
-import { followUpSurvey, runInsights } from "@/app/surveys/actions";
+import { followUpSurvey, importResponsesFile, runInsights } from "@/app/surveys/actions";
+import { ImportResponsesForm } from "@/components/survey/Forms";
 import { Dashboard } from "@/components/survey/Dashboard";
 import { Submit, PendingNote } from "@/components/Submit";
 import { HEAT_LABEL } from "@/lib/surveys/logic";
@@ -42,6 +43,8 @@ export default async function ResultsPage({ params, searchParams }: PageProps<"/
           Ответы в Excel
         </a>
       </div>
+
+      <ImportResponsesForm action={importResponsesFile.bind(null, surveyId)} defaultOpen={rs.length === 0} />
 
       <Dashboard
         survey={survey}
