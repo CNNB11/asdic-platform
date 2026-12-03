@@ -62,10 +62,10 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
         const now = parseNum(v.revenue_now);
         const conv = parseNum(v.lead_conv) || 1;
         return [
-          { label: "Цель по выручке", href: q({ goal: "Выйти на целевую выручку", metric: "Выручка за период", unit: cur || "₽", current: now ? String(now) : "0", target: String(parseNum(v.revenue_target) ?? ""), deadline }) },
+          { label: "Цель по выручке", href: q({ goal: "Выйти на целевую выручку", metric: "Выручка за период", unit: cur || "₽", current: now ? String(Math.round((now * gm.months) / 12)) : "0", target: String(parseNum(v.revenue_target) ?? ""), deadline }) },
           {
             label: "Цель по заявкам в месяц",
-            href: q({ goal: "Получать нужный поток заявок", metric: "Заявки в месяц", unit: "заявок в месяц", current: now ? String(Math.round((now / (parseNum(v.avg_check) || 1) / gm.months / (conv / 100)) || 0)) : "0", target: String(Math.ceil(gm.leadsMonth)), deadline }),
+            href: q({ goal: "Получать нужный поток заявок", metric: "Заявки в месяц", unit: "заявок в месяц", current: now ? String(Math.round((now / (parseNum(v.avg_check) || 1) / 12 / (conv / 100)) || 0)) : "0", target: String(Math.ceil(gm.leadsMonth)), deadline }),
           },
           { label: "Цель по продажам в месяц", href: q({ goal: "Выйти на нужное число продаж", metric: "Продажи в месяц", unit: "продаж в месяц", current: "0", target: String(Math.ceil(gm.salesMonth)), deadline }) },
         ];

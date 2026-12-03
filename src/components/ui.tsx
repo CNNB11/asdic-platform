@@ -56,7 +56,7 @@ export function FieldInput({ f, value, name }: { f: FieldDef; value?: unknown; n
 export function FormFields({ section, values }: { section: Section; values?: Record<string, unknown> }) {
   return (
     <div className="grid gap-5">
-      {section.fields.map((f) => (
+      {section.fields.filter((f) => !f.computed).map((f) => (
         <label key={f.key} className="grid gap-1.5">
           <span className="flex items-center gap-2 text-head">
             {f.label}

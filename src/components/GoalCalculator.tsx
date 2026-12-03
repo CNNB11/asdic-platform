@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CALC_KEYS, calcGoal, type CalcValues } from "@/lib/goalMath";
+import { CALC_KEYS, calcGoal, pace, type CalcValues } from "@/lib/goalMath";
 import { fmtNum, parseNum } from "@/lib/num";
 
 
@@ -16,7 +16,7 @@ const r = (n: number) => fmtNum(n >= 100 ? Math.round(n) : Math.ceil(n * 10) / 1
 
 export function GoalCalculator({ initial }: { initial: CalcValues }) {
   const [v, setV] = useState<CalcValues>(initial);
-  const set = (k: keyof CalcValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV((p) => ({ ...p, [k]: e.target.value }));
+  const set = (k: keyof CalcValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV((p) => ({ ...p, [k]: e.target.inputMode === "decimal" ? e.target.value.replace(/[^\d.,]/g, "") : e.target.value }));
   const gm = useMemo(() => calcGoal(v), [v]);
   const query = useMemo(() => {
     const q = new URLSearchParams();
@@ -48,10 +48,12 @@ export function GoalCalculator({ initial }: { initial: CalcValues }) {
         <Field id="period_end" label="К какой дате" value={v.period_end} onChange={set("period_end")} type="date" />
         <Field id="avg_check" label="Средний чек" value={v.avg_check} onChange={set("avg_check")} placeholder="200 000" num />
         <Field id="lead_conv" label="Сколько заявок из 100 становятся продажей, %" value={v.lead_conv} onChange={set("lead_conv")} placeholder="20" num />
-        <details className="grid gap-4">
-          <summary className="cap cursor-pointer hover:text-head">Точнее: текущий доход, обращения, рабочие дни</summary>
+        <details className="grid gap-4" open={!!(v.revenue_now || v.repeat_revenue || v.cycle_days || v.traffic_conv)}>
+          <summary className="cap cursor-pointer hover:text-head">Точнее: текущий доход, постоянные клиенты, цикл сделки</summary>
           <div className="mt-4 grid gap-4">
-            <Field id="revenue_now" label="Сколько зарабатываете за такой же период сейчас" hint="Нужно для оценки «реально или нет». Если бизнес новый, оставьте пустым." value={v.revenue_now} onChange={set("revenue_now")} num />
+            <Field id="revenue_now" label="Сколько заработали за последние 12 месяцев" hint="Для оценки «реально или нет», приводится к сроку цели. Если бизнес новый, оставьте пустым." value={v.revenue_now} onChange={set("revenue_now")} num />
+            <Field id="repeat_revenue" label="Сколько из цели дадут текущие клиенты повторными покупками" hint="На эту часть новые заявки не нужны." value={v.repeat_revenue} onChange={set("repeat_revenue")} num />
+            <Field id="cycle_days" label="Сколько дней в среднем от заявки до оплаты" hint="Заявки придётся собрать раньше срока цели на это время." value={v.cycle_days} onChange={set("cycle_days")} placeholder="30" num />
             <Field id="traffic_conv" label="Сколько обращений или визитов из 100 становятся заявкой, %" value={v.traffic_conv} onChange={set("traffic_conv")} placeholder="3" num />
             <Field id="work_days" label="Рабочих дней в месяце" value={v.work_days} onChange={set("work_days")} placeholder="22" num />
           </div>
@@ -71,33 +73,31 @@ export function GoalCalculator({ initial }: { initial: CalcValues }) {
                 <h3>Что нужно делать</h3>
                 <span className="chip" style={{ color: VERDICT[gm.verdict].color, borderColor: VERDICT[gm.verdict].color }}>{VERDICT[gm.verdict].label}</span>
               </div>
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <Num label="" head="Всего" />
-                <Num label="" head="В месяц" />
-                <Num label="" head="В рабочий день" />
-                <Num value={r(gm.salesTotal)} label="продаж" />
-                <Num value={r(gm.salesMonth)} label="продаж" />
-                <Num value={r(gm.salesDay)} label="продаж" big />
-                <Num value={r(gm.leadsMonth * gm.months)} label="заявок" />
-                <Num value={r(gm.leadsMonth)} label="заявок" />
-                <Num value={r(gm.leadsDay)} label="заявок" big />
-                {gm.trafficMonth != null && gm.trafficDay != null && (
-                  <>
-                    <Num value={r(gm.trafficMonth * gm.months)} label="обращений" />
-                    <Num value={r(gm.trafficMonth)} label="обращений" />
-                    <Num value={r(gm.trafficDay)} label="обращений" big />
-                  </>
+              <div className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] items-center gap-2 text-center">
+                <span />
+                <span className="cap">Всего</span>
+                <span className="cap">В месяц</span>
+                <span className="cap">Темп</span>
+                <Row label="Продажи" total={gm.salesTotal} month={gm.salesMonth} workDays={gm.workDays} />
+                <Row label="Заявки" total={gm.leadsTotal} month={gm.leadsMonth} workDays={gm.workDays} />
+                {gm.trafficMonth != null && <Row label="Обращения" total={(gm.trafficMonth * gm.leadsTotal) / gm.leadsMonth} month={gm.trafficMonth} workDays={gm.workDays} />}
+              </div>
+              <div className="grid gap-1.5">
+                <p className="cap">
+                  Срок {fmtNum(gm.months)} мес., средний чек {fmtNum(parseNum(v.avg_check) ?? 0)}
+                  {cur ? ` ${cur}` : ""}.
+                  {gm.newRevenue < (parseNum(v.revenue_target) ?? 0) ? ` Новые продажи нужны на ${fmtNum(Math.round(gm.newRevenue))}${cur ? ` ${cur}` : ""}, остальное дадут текущие клиенты.` : ""}
+                  {gm.growth ? ` Цель в ${fmtNum(Math.round(gm.growth * 100) / 100)} раза больше текущего дохода за такой же срок.` : ""}
+                </p>
+                {gm.leadsUntil && (
+                  <p className="text-head">Заявки нужно собрать до {gm.leadsUntil.toLocaleDateString("ru-RU")}: более поздние не успеют стать оплатой к сроку.</p>
                 )}
               </div>
-              <p className="cap">
-                Срок {fmtNum(gm.months)} мес., средний чек {fmtNum(parseNum(v.avg_check) ?? 0)}
-                {cur ? ` ${cur}` : ""}.{gm.growth ? ` Цель в ${fmtNum(Math.round(gm.growth * 100) / 100)} раза больше текущего дохода.` : ""}
-              </p>
             </div>
             <div className="card p-5">
               <h3>Оценка</h3>
               <p className="mt-2 whitespace-pre-line">{gm.text.split("\n").filter((l) => l.startsWith("Оценка") || l.startsWith("Оценки")).join("\n").replace(/^Оценка: |^Оценки нет: /, "")}</p>
-              <p className="cap mt-3">Допущения: средний чек и доля продаж не меняются весь срок, продажи идут равномерно. Это арифметика, а не прогноз рынка.</p>
+              <p className="cap mt-3">Допущения: средний чек и доля продаж не меняются весь срок, продажи идут равномерно. Это арифметика, а не прогноз рынка: нормы вашей ниши в расчёте не учтены.</p>
             </div>
             <div className="card grid gap-3 p-5">
               <h3>Что дальше</h3>
@@ -123,17 +123,35 @@ function Field(p: { id: string; label: string; hint?: string; value?: string; pl
     <label className="grid gap-1.5" htmlFor={p.id}>
       <span className="text-head">{p.label}</span>
       {p.hint && <span className="cap">{p.hint}</span>}
-      <input id={p.id} name={p.id} className="field" type={p.type ?? "text"} inputMode={p.num ? "decimal" : undefined} value={p.value ?? ""} placeholder={p.placeholder} onChange={p.onChange} />
+      <input id={p.id} name={p.id} className="field" type={p.type ?? "text"} inputMode={p.num ? "decimal" : undefined} value={p.num ? spaced(p.value) : (p.value ?? "")} placeholder={p.placeholder} onChange={p.onChange} />
     </label>
   );
 }
 
-function Num({ value, label, head, big }: { value?: string; label: string; head?: string; big?: boolean }) {
-  if (head) return <span className="cap">{head}</span>;
+/** 12000000 → «12 000 000» в поле ввода; в расчёт идёт число без пробелов */
+function spaced(v?: string) {
+  if (!v) return "";
+  const [int, ...rest] = v.split(/([.,])/);
+  return int.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + rest.join("");
+}
+
+function Row({ label, total, month, workDays }: { label: string; total: number; month: number; workDays: number }) {
+  const p = pace(month, workDays);
   return (
-    <div className={`rounded-[10px] border border-line px-2 py-3 ${big ? "bg-panel-2" : ""}`}>
-      <div className={`tabular-nums text-head ${big ? "text-[26px] leading-[30px]" : "text-[20px] leading-[26px]"}`}>{value}</div>
-      <div className="cap">{label}</div>
+    <>
+      <span className="pr-2 text-left text-head">{label}</span>
+      <Cell value={r(total)} />
+      <Cell value={r(month)} />
+      <Cell value={p.value} sub={p.unit} big />
+    </>
+  );
+}
+
+function Cell({ value, sub, big }: { value: string; sub?: string; big?: boolean }) {
+  return (
+    <div className={`rounded-[10px] border border-line px-2 py-2.5 ${big ? "bg-panel-2" : ""}`}>
+      <div className={`tabular-nums text-head ${big ? "text-[24px] leading-[28px]" : "text-[19px] leading-[24px]"}`}>{value}</div>
+      {sub && <div className="cap">{sub}</div>}
     </div>
   );
 }

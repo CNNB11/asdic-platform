@@ -44,7 +44,7 @@ export default async function CalcSavePage({ searchParams }: PageProps<"/calc/sa
         )}
         <section className="card p-6">
           <h3>{plans.length ? "Или новый план" : "Новый план"}</h3>
-          <p className="cap mt-1">Сначала короткий профиль компании, потом откроется расчёт.</p>
+          <p className="cap mt-1">Расчёт откроется сразу. Профиль компании заполните позже, перед работой с ИИ.</p>
           <form action={createPlan} className="mt-5 grid gap-4">
             <input type="hidden" name="after" value={after} />
             <label className="grid gap-1.5">

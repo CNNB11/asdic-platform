@@ -16,6 +16,8 @@ export interface FieldDef {
   evidence?: "none" | "recommended";
   /** Только одна запись в уровне может иметь true (например, «основной сегмент») */
   uniqueTrue?: boolean;
+  /** Платформа считает поле сама при сохранении: в форме его не показываем, только в записи */
+  computed?: boolean;
 }
 
 export interface Requirement {
