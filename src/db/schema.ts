@@ -304,3 +304,20 @@ export const files = pgTable("files", {
   data: bytea("data").notNull(),
   createdAt: ts("created_at"),
 });
+
+/** Результаты теста «Насколько готова ваша стратегия?» с главной. Почта спрашивается до результата */
+export const leads = pgTable("leads", {
+  id: id(),
+  email: text("email").notNull(),
+  /** Откуда пришёл: test */
+  source: text("source").notNull().default("test"),
+  answers: jsonb("answers").$type<Record<string, number>>().notNull(),
+  result: jsonb("result").$type<{ stages: { key: string; score: number; light: string }[]; total: number; start: string }>().notNull(),
+  /** Согласие на обработку почты для результата (обязательное) */
+  consentData: boolean("consent_data").notNull().default(true),
+  /** Согласие на рассылку: отдельное, по умолчанию нет */
+  consentNews: boolean("consent_news").notNull().default(false),
+  /** Пользователь, если потом зарегистрировался по ссылке из результата */
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at"),
+});
