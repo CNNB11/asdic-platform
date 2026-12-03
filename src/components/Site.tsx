@@ -54,6 +54,7 @@ export function SiteFooter() {
           <span className="cap">Начать</span>
           <Link href="/test" className="hover:text-head">Тест готовности стратегии</Link>
           <Link href="/classify" className="hover:text-head">Светофор решений</Link>
+          <Link href="/calc" className="hover:text-head">Калькулятор цели</Link>
           <Link href="/signup" className="hover:text-head">Регистрация</Link>
           <Link href="/login" className="hover:text-head">Вход</Link>
         </div>

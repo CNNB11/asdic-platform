@@ -83,7 +83,9 @@ export async function createPlan(fd: FormData) {
   });
   // Сначала профиль компании: без него ИИ будет додумывать. Потом этап, который рекомендовал тест готовности
   const start = String(fd.get("startStage") ?? "");
-  const next = ASDIC.stages.some((st) => st.key === start) ? `/plans/${id}/${start}` : `/plans/${id}/analysis`;
+  const after = String(fd.get("after") ?? "");
+  // Из открытого инструмента (например, калькулятора цели) после профиля возвращаемся к переносу его результата
+  const next = after.startsWith("/s/") ? `/plans/${id}${after}` : ASDIC.stages.some((st) => st.key === start) ? `/plans/${id}/${start}` : `/plans/${id}/analysis`;
   redirect(`/plans/${id}/profile?new=1&back=${encodeURIComponent(next)}`);
 }
 

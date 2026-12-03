@@ -1,5 +1,9 @@
 import { fmtNum, parseDate, parseNum } from "./num";
 
+/** Поля калькулятора: те же ключи, что у уровня «Расчёт цели» в Strategy, чтобы расчёт переносился в план без пересчёта */
+export const CALC_KEYS = ["revenue_target", "currency", "period_end", "revenue_now", "avg_check", "lead_conv", "traffic_conv", "work_days"] as const;
+export type CalcValues = Partial<Record<(typeof CALC_KEYS)[number], string>>;
+
 export interface GoalMath {
   months: number;
   salesTotal: number;
