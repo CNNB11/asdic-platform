@@ -1,131 +1,120 @@
+import { Mark } from "./Mark";
+
 /**
- * Обложки инструментов на главном экране. У каждого инструмента свой цвет и своя картинка из его мира,
- * чтобы на одном экране было видно несколько разных продуктов, а не разделы одного.
+ * Обложки инструментов на главном экране. Каждая обложка своей природы: свой фон (тёмный, светлый, яркий),
+ * своё начертание названия и своя картинка, чтобы на одном экране было видно несколько разных продуктов.
  */
 export type ToolKey = "asdic" | "surveys" | "calc" | "visuals" | "content" | "laws" | "consultant";
 
-export const TOOL_THEME: Record<ToolKey, { accent: string; ground: string; kicker: string }> = {
-  asdic: { accent: "#e4343f", ground: "#0a0a0a", kicker: "Стратегия" },
-  surveys: { accent: "#3cc8ac", ground: "#061e1a", kicker: "Сбор данных" },
-  calc: { accent: "#f0a93b", ground: "#211606", kicker: "Цифры цели" },
-  visuals: { accent: "#a58cff", ground: "#140e2b", kicker: "Бренд" },
-  content: { accent: "#5b9dff", ground: "#0a1630", kicker: "Контент" },
-  laws: { accent: "#d1b47a", ground: "#1d180c", kicker: "Право" },
-  consultant: { accent: "#e6e6e6", ground: "#151515", kicker: "Клиенты" },
+export const TOOL_THEME: Record<ToolKey, { accent: string; kicker: string }> = {
+  asdic: { accent: "#e4343f", kicker: "Стратегия" },
+  surveys: { accent: "#3cc8ac", kicker: "Сбор данных" },
+  calc: { accent: "#f0a93b", kicker: "Цифры цели" },
+  visuals: { accent: "#a58cff", kicker: "Бренд" },
+  content: { accent: "#5b9dff", kicker: "Контент" },
+  laws: { accent: "#d1b47a", kicker: "Право" },
+  consultant: { accent: "#e6e6e6", kicker: "Клиенты" },
 };
 
-export function ToolCover({ tool, tall }: { tool: ToolKey; tall?: boolean }) {
-  const t = TOOL_THEME[tool];
+const SERIF = "Georgia, 'Times New Roman', serif";
+const MONO = "ui-monospace, 'SFMono-Regular', Menlo, monospace";
+
+export function ToolCover({ tool }: { tool: ToolKey }) {
   return (
-    <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid meet" className={`block w-full ${tall ? "h-[150px]" : "h-[112px]"}`} aria-hidden="true" style={{ background: t.ground }}>
-      {ART[tool](t.accent)}
-    </svg>
+    <span className="relative block h-[150px] overflow-hidden rounded-[10px]" aria-hidden="true">
+      {COVERS[tool]}
+    </span>
   );
 }
 
-const ART: Record<ToolKey, (c: string) => React.ReactNode> = {
-  // Орбита из пяти этапов вокруг красного ядра: решение принимает человек
-  asdic: (c) => (
-    <g>
-      <ellipse cx="160" cy="60" rx="120" ry="34" fill="none" stroke="#3a3a3a" strokeWidth="1.5" transform="rotate(-12 160 60)" />
-      <ellipse cx="160" cy="60" rx="150" ry="46" fill="none" stroke="#222" strokeWidth="1" transform="rotate(-12 160 60)" />
-      {[
-        [48, 80],
-        [96, 40],
-        [160, 22],
-        [226, 42],
-        [272, 66],
-      ].map(([x, y], i) => (
-        <g key={i}>
-          <rect x={x - 7} y={y - 7} width="14" height="14" fill="#fff" />
-          <text x={x} y={y - 12} textAnchor="middle" fontSize="11" fill="#8f8f8b" fontFamily="monospace">
-            {"ASDIC"[i]}
-          </text>
-        </g>
-      ))}
-      <rect x="150" y="54" width="20" height="20" fill={c} />
-    </g>
+const COVERS: Record<ToolKey, React.ReactNode> = {
+  // Знак ASDIC™ и логотип на чёрном: флагман со своим брендом
+  asdic: (
+    <span className="flex h-full items-center gap-4 bg-black px-5" style={{ boxShadow: "inset 0 0 0 1px #2a2a2a" }}>
+      <Mark size={72} />
+      <span className="grid gap-1">
+        <span className="text-[38px] leading-[38px] tracking-[0.04em] text-white">
+          ASDIC<sup className="text-[13px] text-[#b6b6b6]">™</sup>
+        </span>
+        <span className="whitespace-nowrap text-[12px] tracking-[0.14em] text-[#b6b6b6]">ТОЧКА A → ТОЧКА B</span>
+      </span>
+    </span>
   ),
-  // Ответы анкеты: столбики распределения, один выделен
-  surveys: (c) => (
-    <g>
-      {[38, 62, 84, 50, 70, 28, 44].map((h, i) => (
-        <rect key={i} x={46 + i * 34} y={100 - h} width="22" height={h} rx="3" fill={i === 2 ? c : `${c}55`} />
-      ))}
-      <line x1="34" y1="100.5" x2="290" y2="100.5" stroke={`${c}88`} />
-      <text x="121" y={100 - 84 - 6} textAnchor="middle" fontSize="11" fill={c} fontFamily="monospace">
-        42%
-      </text>
-    </g>
+  // Светлая обложка с крупным названием и столбиками ответов
+  surveys: (
+    <span className="flex h-full items-end justify-between bg-[#e9f6f2] px-5 pb-4">
+      <span className="text-[38px] leading-[40px] text-[#0b3b33]">Анкеты</span>
+      <svg width="70" height="70" viewBox="0 0 92 70" className="shrink-0">
+        {[30, 48, 66, 38, 54].map((h, i) => (
+          <rect key={i} x={i * 19} y={70 - h} width="13" height={h} rx="2" fill={i === 2 ? "#14a88c" : "#9fdccd"} />
+        ))}
+      </svg>
+    </span>
   ),
-  // Воронка: от цели к заявкам в день
-  calc: (c) => (
-    <g fontFamily="monospace" fontSize="11">
-      {[
-        [220, "12 000 000"],
-        [170, "60 продаж"],
-        [120, "300 заявок"],
-        [72, "1,1 в день"],
-      ].map(([w, label], i) => (
-        <g key={i}>
-          <rect x={160 - (w as number) / 2} y={14 + i * 25} width={w as number} height="19" rx="3" fill={i === 3 ? c : `${c}${["30", "45", "66"][i] ?? "ff"}`} />
-          <text x="160" y={27 + i * 25} textAnchor="middle" fill={i === 3 ? "#1a1205" : "#fff"}>
-            {label}
-          </text>
-        </g>
-      ))}
-    </g>
+  // Яркий янтарь и огромные цифры: инструмент про счёт
+  calc: (
+    <span className="grid h-full content-center gap-1 bg-[#f0a93b] px-5 text-[#1d1304]" style={{ fontFamily: MONO }}>
+      <span className="whitespace-nowrap text-[11px]">12 млн → 60 продаж → 300 заявок</span>
+      <span className="whitespace-nowrap text-[40px] leading-[46px]">1,1/день</span>
+    </span>
   ),
-  // Палитра бренда и шрифт
-  visuals: (c) => (
-    <g>
-      {[c, "#ff7aa8", "#ffd166", "#2fd3c4", "#f4f1ff"].map((col, i) => (
-        <circle key={i} cx={60 + i * 32} cy="60" r="26" fill={col} opacity={i === 4 ? 0.9 : 0.95} />
-      ))}
-      <text x="268" y="74" textAnchor="middle" fontSize="40" fill="#fff" fontFamily="Georgia, serif">
+  // Градиент и курсивная антиква: мир бренда и цвета
+  visuals: (
+    <span className="flex h-full items-center justify-between px-5" style={{ background: "linear-gradient(120deg, #6d4dff 0%, #c34bd6 45%, #ff8a5c 80%, #ffd166 100%)" }}>
+      <span className="text-[64px] italic leading-none text-white" style={{ fontFamily: SERIF }}>
         Aa
-      </text>
-    </g>
+      </span>
+      <span className="flex gap-1.5">
+        {["#ffffff", "#1b1140", "#ffd166"].map((c) => (
+          <span key={c} className="size-7 rounded-full border border-white/60" style={{ background: c }} />
+        ))}
+      </span>
+    </span>
   ),
-  // Календарь публикаций на месяц
-  content: (c) => (
-    <g>
-      {Array.from({ length: 28 }, (_, i) => {
-        const col = i % 7;
-        const row = Math.floor(i / 7);
-        const on = [1, 3, 8, 10, 12, 15, 17, 22, 24, 26].includes(i);
-        return <rect key={i} x={58 + col * 30} y={12 + row * 25} width="24" height="19" rx="3" fill={on ? (i === 10 ? c : `${c}88`) : `${c}22`} />;
-      })}
-    </g>
+  // Календарь публикаций на тёмно-синем
+  content: (
+    <span className="grid h-full place-items-center bg-[#0a1630]">
+      <svg width="236" height="112" viewBox="0 0 236 112">
+        {Array.from({ length: 28 }, (_, i) => {
+          const on = [1, 3, 8, 10, 12, 15, 17, 22, 24, 26].includes(i);
+          return <rect key={i} x={(i % 7) * 34} y={Math.floor(i / 7) * 29} width="28" height="23" rx="3" fill={on ? (i === 10 ? "#5b9dff" : "#5b9dff88") : "#5b9dff22"} />;
+        })}
+      </svg>
+    </span>
   ),
-  // Параграф и строки статьи со ссылкой
-  laws: (c) => (
-    <g>
-      <text x="88" y="92" textAnchor="middle" fontSize="88" fill={c} fontFamily="Georgia, serif">
+  // Параграф и строки статьи, как в кодексе
+  laws: (
+    <span className="flex h-full items-center gap-5 bg-[#f4efe3] px-5">
+      <span className="text-[84px] leading-none text-[#6b5320]" style={{ fontFamily: SERIF }}>
         §
-      </text>
-      {[30, 46, 62, 78, 94].map((y, i) => (
-        <rect key={y} x="150" y={y} width={[130, 110, 124, 70, 100][i]} height="6" rx="3" fill={i === 2 ? c : `${c}44`} />
-      ))}
-    </g>
+      </span>
+      <span className="grid flex-1 gap-2" style={{ fontFamily: SERIF }}>
+        <span className="text-[15px] text-[#3b2f14]">Статья 12. Реклама</span>
+        {[100, 86, 94, 60].map((w, i) => (
+          <span key={i} className="block h-[5px] rounded" style={{ width: `${w}%`, background: i === 1 ? "#b08a3e" : "#d8ccae" }} />
+        ))}
+      </span>
+    </span>
   ),
   // Консультант в центре, вокруг клиенты
-  consultant: (c) => (
-    <g>
-      {[
-        [70, 34],
-        [64, 88],
-        [250, 30],
-        [258, 86],
-        [160, 104],
-        [160, 16],
-      ].map(([x, y], i) => (
-        <g key={i}>
-          <line x1="160" y1="60" x2={x} y2={y} stroke="#3a3a3a" />
-          <circle cx={x} cy={y} r="9" fill="#2a2a2a" stroke="#555" />
-        </g>
-      ))}
-      <circle cx="160" cy="60" r="16" fill={c} />
-    </g>
+  consultant: (
+    <span className="grid h-full place-items-center bg-[#d9d9d6]">
+      <svg width="260" height="120" viewBox="0 0 260 120">
+        {[
+          [40, 28],
+          [34, 92],
+          [220, 24],
+          [228, 90],
+          [130, 108],
+          [130, 12],
+        ].map(([x, y], i) => (
+          <g key={i}>
+            <line x1="130" y1="60" x2={x} y2={y} stroke="#8a8a86" />
+            <circle cx={x} cy={y} r="10" fill="#f4f4f2" stroke="#6a6a66" />
+          </g>
+        ))}
+        <circle cx="130" cy="60" r="18" fill="#111" />
+      </svg>
+    </span>
   ),
 };

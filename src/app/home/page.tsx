@@ -59,10 +59,11 @@ export default async function HomePage() {
     <>
       <TopBar userName={user.name} />
       <main className="mx-auto grid max-w-6xl gap-7 px-4 py-8 md:px-6 md:py-10">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="text-[30px] leading-[36px]">Что делаем сегодня?</h1>
-          <span className="cap">Инструменты работают по отдельности и вместе, результаты попадают в план</span>
-        </div>
+        <section className="home-hero">
+          <span className="cap tracking-[0.12em] text-[#e8e8e8]">{PLATFORM_NAME} · инструменты для роста бизнеса</span>
+          <h1 className="max-w-[18ch] text-[34px] leading-[38px] md:text-[44px] md:leading-[48px]">Каждый инструмент работает сам. Вместе они складываются в стратегию.</h1>
+          <p className="max-w-[60ch] text-[15px] text-[#d6d6d6]">Начните с любого: анкета, расчёт цели или бренд-борд. Результат сохраняется в план ASDIC™ и не теряется.</p>
+        </section>
 
         {continueSurvey ? (
           <Continue title={`Продолжить: анкета «${lastSurvey.title}»`} sub={`${answers} ${plural(answers, "ответ", "ответа", "ответов")} · обновлено ${fmtDate(lastSurvey.updatedAt)}`} href={`/surveys/${lastSurvey.id}`} />
@@ -76,98 +77,99 @@ export default async function HomePage() {
           <Continue title="С чего начать?" sub="Пройдите тест готовности стратегии за 3 минуты: он покажет, с какого этапа начать." href="/test" cta="Пройти тест" />
         )}
 
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-[22px]">Инструменты</h2>
+          <span className="cap">7 инструментов · 4 работают</span>
+        </div>
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
           <Tile
-            main
             tool="asdic"
             name={<Asdic />}
-            desc="Путь из точки A в точку B: анализ, стратегия, дизайн, каналы и контроль. На выходе документ для команды."
-            href="/plans"
-            foot={
+            version="метод 0.5"
+            desc="Стратегия из точки A в точку B за пять этапов: анализ, стратегия, дизайн, каналы, контроль. На выходе документ для команды."
+            who="Собственникам, маркетологам и консультантам"
+            tags={["Стратегия", "План", "Контроль"]}
+            status={
               <>
                 {lastInfo ? (
-                  <span className="flex gap-1.5">
+                  <span className="flex gap-1">
                     {stageKeys.map((k, i) => (
                       <span key={k} className={`stage-pip ${lastInfo.done.includes(k) ? "done" : k === lastInfo.stageKey ? "cur" : ""}`}>
                         {"ASDIC"[i]}
                       </span>
                     ))}
                   </span>
-                ) : (
-                  <span>Планов пока нет</span>
-                )}
+                ) : null}
                 <span>
-                  <b>{plans.length}</b> {plural(plans.length, "план", "плана", "планов")}
+                  {plans.length} {plural(plans.length, "план", "плана", "планов")}
                 </span>
               </>
             }
+            action={plans.length ? { label: "Продолжить", href: last && lastInfo ? `/plans/${last.id}/${lastInfo.stageKey}` : "/plans" } : { label: "Начать план", href: "/plans" }}
+            more={{ label: "Все планы", href: "/plans" }}
           />
           <Tile
             tool="surveys"
             name="Анкеты"
-            desc="Опрос клиентов или бриф по ссылке, без рекламы. Кабинет результатов, ответы одной кнопкой уходят в план."
-            href="/surveys"
-            foot={
-              <>
-                <span>
-                  <b>{surveys.length}</b> {plural(surveys.length, "анкета", "анкеты", "анкет")} · {answers} {plural(answers, "ответ", "ответа", "ответов")}
-                </span>
-                <span>рассылки внутри</span>
-              </>
+            desc="Опрос клиентов или бриф по ссылке, без рекламы. Кабинет результатов с графиками, ответы одной кнопкой уходят в план."
+            who="Тем, кому нужны данные клиентов, а не догадки"
+            tags={["Опросы", "Рассылка", "Тёплые контакты"]}
+            status={
+              <span>
+                {surveys.length} {plural(surveys.length, "анкета", "анкеты", "анкет")} · {answers} {plural(answers, "ответ", "ответа", "ответов")}
+              </span>
             }
+            action={surveys.length ? { label: "Открыть", href: "/surveys" } : { label: "Создать анкету", href: "/surveys" }}
           />
           <Tile
             tool="calc"
             name="Калькулятор цели"
-            desc="Цель по доходу к сроку: сколько продаж и заявок нужно в месяц и в день, и реально ли это."
-            href="/calc"
-            foot={
-              <>
-                <span>Бесплатно</span>
-                <span>сохраняется в план</span>
-              </>
-            }
+            desc="Цель по доходу к сроку превращается в продажи и заявки в месяц и в день, с оценкой, реальна ли она."
+            who="Всем, кто ставит цель на год"
+            tags={["Цели", "Продажи", "Бесплатно"]}
+            status={<span>Без регистрации</span>}
+            action={{ label: "Посчитать", href: "/calc" }}
           />
           <Tile
             tool="visuals"
             name="Визуалы"
-            desc="Бренд-борд: палитры, шрифт, знак и макеты. Пока делается внутри плана, на этапе Design."
-            href={last ? `/plans/${last.id}/design` : "/plans"}
-            foot={
-              <>
-                <span>
-                  <b>{boards}</b> {plural(boards, "макет", "макета", "макетов")}
-                </span>
-                <span className="lock">в плане</span>
-              </>
+            desc="Бренд-борд: палитры, шрифт, знак и макеты постов. Пока делается внутри плана, на этапе Design."
+            who="Новым брендам и тем, кто обновляет стиль"
+            tags={["Бренд", "Палитра", "Макеты"]}
+            status={
+              <span>
+                {boards} {plural(boards, "макет", "макета", "макетов")} · в плане
+              </span>
             }
+            action={{ label: "Открыть в плане", href: last ? `/plans/${last.id}/design` : "/plans" }}
           />
           <Tile
             tool="content"
             name="Контент-план"
-            desc="Каналы и темы на 90 дней. Пока внутри плана: этап Interaction, глубокая стратегия."
-            href={last ? `/plans/${last.id}/interaction` : "/plans"}
-            foot={
-              <>
-                <span>Отдельный инструмент скоро</span>
-                <span className="lock">в плане</span>
-              </>
-            }
+            desc="Каналы и темы на 90 дней. Пока внутри плана: этап Interaction в глубокой стратегии."
+            who="Маркетологам и SMM"
+            tags={["Каналы", "Календарь", "Промпты"]}
+            status={<span>Отдельно скоро · в плане</span>}
+            action={{ label: "Открыть в плане", href: last ? `/plans/${last.id}/interaction` : "/plans" }}
           />
-          <Tile tool="laws" name="Законы" desc="Поиск по законам КСА и РФ со ссылкой на статью." soon foot={<span>Сообщим, когда откроется</span>} />
           <Tile
-            wide
+            tool="laws"
+            name="Законы"
+            soon
+            desc="Поиск по законам КСА и РФ: ответ только со ссылкой на статью, иначе честное «не нашёл»."
+            who="Тем, кто запускает рекламу и договоры в КСА и РФ"
+            tags={["КСА", "РФ", "Право"]}
+            status={<span>Сообщим, когда откроется</span>}
+          />
+          <Tile
             tool="consultant"
             name="Кабинет консультанта"
-            desc="Клиенты в одном месте: у каждого свои планы и анкеты. Клиент подписывает красные решения по ссылке."
             soon={tier.key !== "consultant"}
-            href={tier.key === "consultant" ? "/plans" : "/billing"}
-            foot={
-              <>
-                <span>{tier.key === "consultant" ? "Ваш тариф, раздел «Клиенты» скоро" : "Для агентств и консультантов"}</span>
-                <span className="lock">Тариф Консультант</span>
-              </>
-            }
+            desc="Клиенты в одном месте: у каждого свои планы и анкеты. Клиент подписывает красные решения по ссылке."
+            who="Агентствам и консультантам"
+            tags={["Клиенты", "Свой логотип"]}
+            status={<span>Тариф Консультант</span>}
+            action={{ label: tier.key === "consultant" ? "Ваш тариф" : "О тарифе", href: "/billing" }}
           />
         </div>
 
@@ -202,30 +204,57 @@ function Continue({ title, sub, href, cta = "Открыть" }: { title: string;
   );
 }
 
-function Tile(p: { tool: ToolKey; name: React.ReactNode; desc: string; href?: string; foot: React.ReactNode; main?: boolean; wide?: boolean; soon?: boolean }) {
+function Tile(p: {
+  tool: ToolKey;
+  name: React.ReactNode;
+  version?: string;
+  desc: string;
+  who: string;
+  tags: string[];
+  status: React.ReactNode;
+  action?: { label: string; href: string };
+  more?: { label: string; href: string };
+  soon?: boolean;
+}) {
   const t = TOOL_THEME[p.tool];
-  const cls = `tile ${p.main || p.wide ? "lg:col-span-2" : ""} ${p.soon ? "tile-soon" : ""}`;
-  const body = (
-    <>
-      <ToolCover tool={p.tool} tall={p.main} />
-      <span className="tile-body" style={{ ["--tool" as string]: t.accent }}>
-        <span className="tile-kicker">
-          {t.kicker}
-          {p.soon && <span className="soon-chip">скоро</span>}
-        </span>
-        <span className="text-[20px] leading-[26px] text-head">{p.name}</span>
-        <span className="text-[14px] text-[#c2c2bf]">{p.desc}</span>
-        <span className="tile-foot">{p.foot}</span>
-      </span>
-    </>
-  );
-  return p.href ? (
-    <Link href={p.href} className={cls} style={{ ["--tool" as string]: t.accent }}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls} style={{ ["--tool" as string]: t.accent }}>
-      {body}
-    </div>
+  return (
+    <article className={`tile ${p.soon ? "tile-soon" : ""}`} style={{ ["--tool" as string]: t.accent }}>
+      <ToolCover tool={p.tool} />
+      <div className="grid gap-2 px-1.5">
+        <div className="flex items-center justify-between gap-2 text-[12px]">
+          <span className="tile-kicker">
+            {t.kicker}
+            {p.soon && <span className="soon-chip">скоро</span>}
+          </span>
+          <span className="text-[#9a9a96]">{p.version ? `${PLATFORM_NAME} · ${p.version}` : PLATFORM_NAME}</span>
+        </div>
+        <h3 className="text-[20px] leading-[26px] text-head">{p.name}</h3>
+        <p className="text-[14px] text-[#c9c9c6]">{p.desc}</p>
+        <p className="text-[13px] text-[#a9a9a5]">
+          <span className="text-[#e8e8e8]">Для кого: </span>
+          {p.who}
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {p.tags.map((tag) => (
+            <span key={tag} className="tile-tag">
+              {tag}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="tile-status">
+        <span className="flex min-w-0 flex-wrap items-center gap-2">{p.status}</span>
+        {p.action && (
+          <Link href={p.action.href} className="tile-btn">
+            {p.action.label}
+          </Link>
+        )}
+      </div>
+      {p.more && (
+        <Link href={p.more.href} className="tile-more">
+          {p.more.label} →
+        </Link>
+      )}
+    </article>
   );
 }
