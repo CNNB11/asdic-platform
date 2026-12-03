@@ -17,6 +17,8 @@ export interface Tier {
   credits: number;
   /** null = без ограничения */
   maxPlans: number | null;
+  /** Сколько анкет можно создать; null = без ограничения */
+  maxSurveys: number | null;
   blurb: string;
   features: string[];
 }
@@ -28,6 +30,7 @@ export const TIERS: Tier[] = [
     priceMonth: 0,
     credits: 0,
     maxPlans: 1,
+    maxSurveys: 1,
     blurb: "Попробовать на одном плане",
     features: [`${SIGNUP_CREDITS} кредитов один раз`, "1 план", "Все этапы метода и выгрузка документов"],
   },
@@ -37,6 +40,7 @@ export const TIERS: Tier[] = [
     priceMonth: 49,
     credits: 1000,
     maxPlans: 5,
+    maxSurveys: 1,
     blurb: "Для собственника или маркетолога",
     features: ["1 000 кредитов в месяц (≈ 3–4 полных плана)", "До 5 планов", "Поиск в интернете, визуалы, бренд-борды"],
   },
@@ -46,8 +50,9 @@ export const TIERS: Tier[] = [
     priceMonth: 149,
     credits: 3500,
     maxPlans: null,
+    maxSurveys: 3,
     blurb: "Для отдела маркетинга",
-    features: ["3 500 кредитов в месяц", "Планы без ограничений", "Всё из Pro"],
+    features: ["3 500 кредитов в месяц", "Планы без ограничений", "3 анкеты", "Всё из Pro"],
   },
   {
     key: "consultant",
@@ -55,8 +60,9 @@ export const TIERS: Tier[] = [
     priceMonth: 249,
     credits: 6000,
     maxPlans: null,
+    maxSurveys: null,
     blurb: "Для агентств и консультантов с клиентами",
-    features: ["6 000 кредитов в месяц", "Планы клиентов без ограничений", "Всё из Команды"],
+    features: ["6 000 кредитов в месяц", "Планы клиентов без ограничений", "Анкеты без ограничений", "Всё из Команды"],
   },
 ];
 
@@ -96,6 +102,9 @@ const PRICES: Record<string, number> = {
   image_edit: 6,
   source_summary: 1,
   doc_digest: 2,
+  survey_build: 4,
+  survey_insights: 5,
+  survey_invite: 1,
 };
 /** Ключ цены для черновика уровня */
 export const draftKind = (red: boolean, web: boolean) => (red ? (web ? "options_web" : "options") : web ? "draft_web" : "draft_sources");
