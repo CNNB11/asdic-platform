@@ -337,3 +337,131 @@ export const files = pgTable("files", {
   data: bytea("data").notNull(),
   createdAt: ts("created_at"),
 });
+
+// ---------- Анкеты: отдельный инструмент, план не нужен ----------
+
+/** Анкета. status: draft | live | closed. Публичная ссылка /s/<token>, ссылка для заказчика /r/<shareToken> */
+export const surveys = pgTable("surveys", {
+  id: id(),
+  ownerId: text("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  /** Три вводные: кто клиент и ниша, зачем опрос, кому адресован */
+  client: text("client").notNull().default(""),
+  purpose: text("purpose").notNull().default(""),
+  audience: text("audience").notNull().default(""),
+  /** Необязательные вводные: цели, страны, направления */
+  extra: text("extra").notNull().default(""),
+  /** customers — опрос покупателей (короткий, много ответов); brief — бриф заказчика */
+  kind: text("kind").notNull().default("customers"),
+  status: text("status").notNull().default("draft"),
+  intro: text("intro").notNull().default(""),
+  thanks: text("thanks").notNull().default(""),
+  questions: jsonb("questions").$type<SurveyQuestion[]>().notNull(),
+  /** Пороги горячий/тёплый по сумме баллов */
+  scoring: jsonb("scoring").$type<SurveyScoring>(),
+  /** Выводы ИИ: главные выводы и темы текстовых ответов */
+  insights: jsonb("insights").$type<SurveyInsights>(),
+  /** Письмо-приглашение и напоминание */
+  mail: jsonb("mail").$type<SurveyMail>(),
+  token: text("token").notNull().unique(),
+  shareToken: text("share_token").notNull().unique(),
+  /** Сколько раз открыли ссылку анкеты */
+  views: integer("views").notNull().default(0),
+  /** Связанный план ASDIC (необязательно) */
+  planId: text("plan_id").references(() => plans.id, { onDelete: "set null" }),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export type SurveyQType = "single" | "multi" | "scale" | "number" | "text" | "longtext" | "email" | "phone" | "consent" | "info";
+
+export interface SurveyOption {
+  id: string;
+  label: string;
+  /** Баллы горячести за этот ответ (0, если не влияет) */
+  points?: number;
+}
+
+export interface SurveyQuestion {
+  id: string;
+  type: SurveyQType;
+  text: string;
+  help?: string;
+  required?: boolean;
+  /** Название блока (экрана), к которому относится вопрос */
+  block?: string;
+  options?: SurveyOption[];
+  /** Вариант «Другое: уточните» */
+  other?: boolean;
+  scale?: { min: number; max: number; minLabel?: string; maxLabel?: string };
+  /** Уровень ASDIC, куда ложится ответ (ключ уровня метода) */
+  level?: string;
+  /** Показывать, только если на вопрос q выбран один из вариантов */
+  showIf?: { q: string; anyOf: string[] } | null;
+  /** Можно фильтровать и сравнивать сегменты по этому вопросу */
+  segment?: boolean;
+  /** Личные данные: в ссылке для заказчика и в сводке не показываются */
+  personal?: "name" | "email" | "phone" | "company" | null;
+  /** Вопрос «готовы к звонку»: «да» отмечает тёплый контакт */
+  callReady?: boolean;
+}
+
+export interface SurveyScoring {
+  hot: number;
+  warm: number;
+}
+
+export interface SurveyInsights {
+  at: string;
+  n: number;
+  findings: { title: string; detail: string; basedOn: number }[];
+  themes: Record<string, { theme: string; count: number; quotes: string[] }[]>;
+  gaps: string[];
+  warning?: string;
+}
+
+export interface SurveyMail {
+  fromName?: string;
+  subject?: string;
+  body?: string;
+  reminderSubject?: string;
+  reminderBody?: string;
+}
+
+/** Ответы одного участника. status: started | completed */
+export const surveyResponses = pgTable("survey_responses", {
+  id: id(),
+  surveyId: text("survey_id").notNull().references(() => surveys.id, { onDelete: "cascade" }),
+  recipientId: text("recipient_id"),
+  answers: jsonb("answers").$type<Record<string, unknown>>().notNull(),
+  status: text("status").notNull().default("started"),
+  /** На каком вопросе остановился (для «где бросают») */
+  lastQuestion: text("last_question"),
+  /** Статус контакта у консультанта: new | in_work | done | skip */
+  contactStatus: text("contact_status").notNull().default("new"),
+  note: text("note").notNull().default(""),
+  startedAt: ts("started_at"),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  updatedAt: ts("updated_at"),
+});
+
+/** Получатели рассылки. status: new | sent | opened | started | completed | unsubscribed | failed */
+export const surveyRecipients = pgTable(
+  "survey_recipients",
+  {
+    id: id(),
+    surveyId: text("survey_id").notNull().references(() => surveys.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    name: text("name").notNull().default(""),
+    company: text("company").notNull().default(""),
+    token: text("token").notNull().unique(),
+    status: text("status").notNull().default("new"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+    reminders: integer("reminders").notNull().default(0),
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+    error: text("error"),
+    createdAt: ts("created_at"),
+  },
+  (t) => [uniqueIndex("survey_recipients_email").on(t.surveyId, t.email)],
+);
