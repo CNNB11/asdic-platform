@@ -24,7 +24,7 @@ export async function SiteHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-2 md:ml-6">
           {user ? (
-            <Link href="/plans" className="btn btn-primary">Мои планы</Link>
+            <Link href="/home" className="btn btn-primary">Мой кабинет</Link>
           ) : (
             <>
               <Link href="/login" className="btn btn-ghost hidden sm:inline-flex">Войти</Link>

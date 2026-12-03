@@ -64,3 +64,23 @@ textarea.field { min-height: 96px; resize: vertical; }
 .dot-yellow { background: var(--amber); }
 .dot-green { background: var(--green); }
 .dot-done { background: var(--head); }
+
+/* Главное меню: 15 px, почти белый на чёрном (контраст около 17:1), текущий раздел белый с красной чертой */
+.main-nav a { font-size: 15px; line-height: 20px; color: #e8e8e8; padding: 7px 12px; border-radius: 8px; white-space: nowrap; transition: background .15s, color .15s; }
+.main-nav a:hover, .main-nav a:focus-visible { background: #1c1c1c; color: #fff; outline: none; }
+.main-nav a.on { color: #fff; background: #1a1a1a; box-shadow: inset 0 -2px 0 var(--red); }
+
+/* Плитки инструментов на главном экране: у каждого инструмента своя обложка и свой цвет (--tool) */
+.tile { display: grid; grid-template-rows: auto 1fr; overflow: hidden; border: 1px solid #2a2a2a; border-radius: 16px; background: #0c0c0c; transition: border-color .15s, transform .15s; }
+a.tile:hover, a.tile:focus-visible { border-color: var(--tool); outline: none; }
+.tile-soon { border-style: dashed; }
+.tile-soon svg { opacity: .55; }
+.tile-body { display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px; padding: 16px 18px 18px; border-top: 2px solid var(--tool); }
+.tile-kicker { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--tool); }
+.tile-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: #b6b6b6; }
+.tile-foot b { color: #fff; font-weight: 400; }
+.tile-foot .lock { font-size: 12px; color: #e8e8e8; border: 1px solid #3a3a3a; border-radius: 999px; padding: 1px 8px; }
+.soon-chip { text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--amber); border: 1px solid #4a3a1a; border-radius: 999px; padding: 1px 7px; }
+.stage-pip { display: inline-grid; place-items: center; min-width: 22px; height: 22px; font-size: 11.5px; border: 1px solid #333; border-radius: 6px; color: #e8e8e8; }
+.stage-pip.done { border-color: #1f5a43; color: var(--green); }
+.stage-pip.cur { border-color: var(--red); color: #fff; }

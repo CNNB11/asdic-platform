@@ -1,34 +1,27 @@
 import Link from "next/link";
 import { logout } from "@/app/actions";
-import { Mark } from "./Mark";
-import { Asdic } from "./ui";
+import { MainNav, MainNavMobile } from "./MainNav";
+import { PLATFORM_NAME } from "@/lib/platform";
 import { currentUser } from "@/lib/auth";
 import { wallet } from "@/lib/billing/credits";
 
 export function TopBar({ userName, children }: { userName: string; children?: React.ReactNode }) {
   return (
-    <header className="flex items-center gap-4 border-b border-line px-4 py-3 md:px-6">
-      <Link href="/plans" className="flex items-center gap-2.5 text-head">
-        <Mark size={28} />
-        <span className="text-[19px]">
-          <Asdic />
-        </span>
-      </Link>
-      <nav className="hidden items-center gap-3 sm:flex">
-        <Link href="/plans" className="cap hover:text-head">
-          Планы
+    <>
+      <header className="flex items-center gap-4 border-b border-line px-4 py-3 md:px-6">
+        <Link href="/home" className="flex items-center gap-2.5 text-head" title={`${PLATFORM_NAME}: главная`}>
+          <span className="text-[19px] tracking-[0.08em]">{PLATFORM_NAME}</span>
         </Link>
-        <Link href="/surveys" className="cap hover:text-head">
-          Анкеты
-        </Link>
-      </nav>
-      <div className="min-w-0 flex-1">{children}</div>
-      <CreditBadge />
-      <span className="cap hidden sm:inline">{userName}</span>
-      <form action={logout}>
-        <button className="cap hover:text-head">Выйти</button>
-      </form>
-    </header>
+        <MainNav />
+        <div className="min-w-0 flex-1">{children}</div>
+        <CreditBadge />
+        <span className="hidden text-[15px] text-head sm:inline">{userName}</span>
+        <form action={logout}>
+          <button className="text-[15px] text-[#d6d6d6] hover:text-head">Выйти</button>
+        </form>
+      </header>
+      <MainNavMobile />
+    </>
   );
 }
 

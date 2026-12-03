@@ -27,7 +27,7 @@ export type FormState = { error?: string; ok?: boolean } | undefined;
 /** Куда вернуть после входа: только адрес внутри сайта */
 const safeNext = (v: FormDataEntryValue | null) => {
   const n = String(v ?? "");
-  return n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/plans";
+  return n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/home";
 };
 
 // ---------- вход ----------
