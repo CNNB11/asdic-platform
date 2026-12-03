@@ -84,6 +84,25 @@ export interface DeepBlocks {
   benchmarks?: { metric: string; niche: string; ours: string }[];
 }
 
+/** Первая страница документа этапа: вывод, на чём он стоит и что ещё не доказано */
+export interface Conclusion {
+  /** Уровень, где сделан вывод, например «Где упирается рост» */
+  kicker: string;
+  headline: string;
+  statement: string;
+  /** Кто подписал вывод */
+  signed?: string;
+  /** Вывод ещё не подписан человеком */
+  draft: boolean;
+  stats: { value: string; label: string }[];
+  /** Решения по красным уровням и красным вопросам проверки */
+  decisions: { title: string; text: string; by: string }[];
+  /** Записи без источников, принятые человеком с причиной */
+  assumptions: string[];
+  /** Итог проверки фактов и противоречий */
+  check?: string;
+}
+
 export interface DocModel {
   /** stage — документ этапа, full — вся стратегия. В старых версиях поля нет (= stage) */
   kind?: "stage" | "full";
@@ -104,6 +123,8 @@ export interface DocModel {
   /** Главы полной стратегии */
   parts?: DocPart[];
   dashboard?: Dashboard;
+  /** Вывод этапа на первой странице документа этапа */
+  conclusion?: Conclusion;
   /** Слой для быстрого чтения, который пишет ИИ: главный вывод, заголовки-выводы, цифры, решения, риски */
   digest?: Digest;
   /** Платный тариф на момент сборки: белый лейбл, без водяного знака */
@@ -189,7 +210,65 @@ async function collect(plan: Plan, stages: Stage[], paid: boolean) {
       return { title: section.title, mode: section.mode, modeLabel: MODE_LABEL[section.mode], description: section.description, items: docItems };
     }),
   }));
-  return { parts, sources, outstanding, items };
+  return { parts, sources, outstanding, items, cites };
+}
+
+/** Вывод этапа без ИИ: только то, что подписал и проверил человек, плюс честный счёт доказательств */
+async function buildConclusion(plan: Plan, method: Method, stage: Stage, items: Item[], cites: (typeof schema.citations.$inferSelect)[]): Promise<Conclusion> {
+  const { itemChecks } = await import("@/lib/checks");
+  const { stageCheck, STAGE_CHECK_TEXT } = await import("@/lib/stagecheck");
+  const keys = new Set(stage.sections.map((x) => x.key));
+  const mine = items.filter((i) => keys.has(i.sectionKey));
+  const red = stage.sections.filter((x) => x.mode === "red");
+  const signed = red.flatMap((sec) => mine.filter((i) => i.sectionKey === sec.key && i.reviewStatus === "signed").map((i) => ({ sec, i })));
+  const main = signed[0];
+  const day = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("ru-RU") : "");
+  const withSrc = mine.filter((i) => cites.some((c) => c.itemId === i.id));
+  const checkable = cites.filter((c) => mine.some((i) => i.id === c.itemId) && c.pageStatus);
+  const checks = await itemChecks(method, items);
+  const assumptions: string[] = [];
+  for (const it of mine) {
+    const sec = stage.sections.find((x) => x.key === it.sectionKey)!;
+    for (const ch of checks.get(it.id) ?? []) {
+      if (ch.dismissed && (ch.key === "assumption" || ch.key.startsWith("quote:"))) assumptions.push(`«${itemTitle(sec, it.values)}»: ${ch.key === "assumption" ? "без источника" : "цитаты нет на странице"}. ${ch.dismissed.reason} (${ch.dismissed.by})`);
+    }
+  }
+  const decisions = signed.map(({ sec, i }) => ({ title: `${sec.title}: ${itemTitle(sec, i.values)}`, text: s(i.values.rationale) || s(i.values.statement), by: `${i.reviewedBy ?? ""}, ${day(i.reviewedAt)}` }));
+  let check: string | undefined;
+  if (stage.factCheck) {
+    const chk = await stageCheck(plan.id, stage, items);
+    const r = chk.result;
+    check = chk.op ? `${STAGE_CHECK_TEXT[chk.state]} Проверка ${day(chk.op.createdAt)}${r ? `: найдено вопросов ${r.conflicts.length}, решено ${r.conflicts.filter((c) => c.status !== "open").length}` : ""}.` : STAGE_CHECK_TEXT.none;
+    for (const c of r?.conflicts ?? []) if (c.signed) decisions.push({ title: `Красный вопрос: ${c.title}`, text: `${c.signed.decision}. ${c.signed.reason}`, by: `${c.signed.by}, ${day(c.signed.at)}` });
+  }
+  const stats = [
+    { value: String(mine.length), label: "записей этапа" },
+    { value: `${withSrc.length} из ${mine.length}`, label: "с источниками" },
+    { value: checkable.length ? `${checkable.filter((c) => c.pageStatus === "found").length} из ${checkable.length}` : "—", label: "цитат найдено на страницах" },
+    { value: String(mine.filter((i) => i.reviewStatus === "unreviewed").length), label: "не проверено человеком" },
+  ];
+  if (!main)
+    return {
+      kicker: red[0]?.title ?? stage.titleRu,
+      headline: "Вывод этапа ещё не подписан",
+      statement: red.length ? `Главное решение этапа («${red[0].title}») принимает и подписывает человек. Пока его нет, документ показывает собранные факты без вывода.` : "",
+      draft: true,
+      stats,
+      decisions,
+      assumptions,
+      check,
+    };
+  return {
+    kicker: main.sec.title,
+    headline: itemTitle(main.sec, main.i.values),
+    statement: s(main.i.values.statement) || s(main.i.values.rationale),
+    signed: `Подписал(а) ${main.i.reviewedBy ?? ""}, ${day(main.i.reviewedAt)}${main.i.decision?.confirmedBy ? `. Подтвердил(а) ${main.i.decision.confirmedBy}` : ""}`,
+    draft: false,
+    stats,
+    decisions,
+    assumptions,
+    check,
+  };
 }
 
 const lum = (hex: string) => {
@@ -248,9 +327,22 @@ function base(plan: Plan, method: Method, userName: string, paid: boolean) {
 
 export async function buildStageModel(plan: Plan, method: Method, stageKey: string, userName: string, paid = false): Promise<DocModel> {
   const stage = findStage(method, stageKey);
-  const { parts, sources, outstanding } = await collect(plan, [stage], paid);
+  const { parts, sources, outstanding, cites } = await collect(plan, [stage], paid);
+  const all = await db.select().from(schema.items).where(eq(schema.items.planId, plan.id));
+  const conclusion = await buildConclusion(plan, method, stage, all, cites);
+  {
+    const { itemChecks, blocking } = await import("@/lib/checks");
+    const checks = await itemChecks(method, all);
+    for (const it of all) {
+      const sec = stage.sections.find((x) => x.key === it.sectionKey);
+      if (!sec) continue;
+      for (const ch of blocking(checks.get(it.id))) outstanding.push(`${sec.title}: «${itemTitle(sec, it.values)}» — ${ch.title.toLowerCase()}`);
+    }
+    if (stage.factCheck && conclusion.check && !conclusion.check.startsWith("Проверка пройдена")) outstanding.push(`Проверка фактов и противоречий: ${conclusion.check}`);
+  }
   return {
     kind: "stage",
+    conclusion,
     ...base(plan, method, userName, paid),
     style: await resolveStyle(plan),
     stageNum: stage.num,

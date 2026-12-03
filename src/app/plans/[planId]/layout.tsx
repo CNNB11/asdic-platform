@@ -7,13 +7,15 @@ import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { overdue } from "@/lib/control";
 import { hasSection } from "@/method";
+import { withChecks } from "@/lib/checks";
 
 export default async function PlanLayout({ children, params }: LayoutProps<"/plans/[planId]">) {
   const { planId } = await params;
   const { user, plan, method } = await requirePlan(planId);
   const items = await planItems(planId);
-  const prog = planProgress(method, items, await planClosures(planId));
-  const toReview = items.filter((i) => i.reviewStatus === "unreviewed" && hasSection(method, i.sectionKey)).length;
+  const checked = await withChecks(method, items);
+  const prog = planProgress(method, checked.items, await planClosures(planId));
+  const toReview = checked.items.filter((i) => (i.reviewStatus === "unreviewed" || i.openChecks > 0) && hasSection(method, i.sectionKey)).length;
   const goals = items.filter((i) => i.sectionKey === "goals" && i.reviewStatus === "signed").map((i) => i.id);
   const late = plan.control ? overdue(plan.control, goals, await db.select({ itemId: schema.goalCheckins.itemId, periodDate: schema.goalCheckins.periodDate }).from(schema.goalCheckins).where(eq(schema.goalCheckins.planId, planId))) : null;
   const base = `/plans/${planId}`;
@@ -29,6 +31,7 @@ export default async function PlanLayout({ children, params }: LayoutProps<"/pla
       <div className="mx-auto flex max-w-7xl flex-col md:flex-row">
         <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-line p-3 md:sticky md:top-0 md:h-[calc(100vh-57px)] md:w-64 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:p-4">
           <NavLink href={base}>Обзор</NavLink>
+          <NavLink href={`${base}/profile`}>Профиль компании</NavLink>
           <div className="cap mt-3 mb-1 hidden px-2 md:block">Этапы</div>
           {prog.stages.map((s) => (
             <NavLink key={s.stage.key} href={`${base}/${s.stage.key}`}>

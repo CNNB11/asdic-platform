@@ -14,6 +14,8 @@ export function ItemForm({
   hidden,
   signerName,
   confirmedBy,
+  linkOptions,
+  links,
 }: {
   section: Section;
   values?: Record<string, unknown>;
@@ -22,6 +24,8 @@ export function ItemForm({
   hidden?: Record<string, string>;
   signerName: string;
   confirmedBy?: string;
+  linkOptions?: { id: string; title: string; level: string }[];
+  links?: string[];
 }) {
   const [state, act] = useActionState(action, undefined);
   const red = section.mode === "red";
@@ -29,6 +33,25 @@ export function ItemForm({
     <form action={act} className="grid gap-6">
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <FormFields section={section} values={values} />
+      {linkOptions && linkOptions.length > 0 && (
+        <details className="card p-4" open={red || (links?.length ?? 0) > 0}>
+          <summary className="cursor-pointer text-head">
+            На какие записи опирается {red ? "решение" : "запись"} <span className="cap">· выбрано {links?.length ?? 0}</span>
+          </summary>
+          <input type="hidden" name="links__present" value="1" />
+          <p className="cap mt-2">Связи видны в записи и в документе: по ним понятно, из каких фактов анализа вырос вывод.</p>
+          <div className="mt-3 grid max-h-72 gap-1.5 overflow-y-auto">
+            {linkOptions.map((o) => (
+              <label key={o.id} className="flex items-start gap-2.5">
+                <input type="checkbox" name="links" value={o.id} defaultChecked={links?.includes(o.id)} className="mt-1.5 accent-white" />
+                <span>
+                  {o.title} <span className="cap">· {o.level}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
       {red && (
         <div className="card grid gap-3 border-red/60 p-4">
           <p className="text-head">Подпись решения</p>

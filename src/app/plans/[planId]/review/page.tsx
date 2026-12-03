@@ -5,18 +5,24 @@ import { approveItem } from "@/app/actions";
 import { itemTitle } from "@/method";
 import { Submit } from "@/components/Submit";
 import { ModeDot, ORIGIN_LABEL, ValuesView } from "@/components/ui";
+import { blocking, itemChecks } from "@/lib/checks";
 
 /** Очередь записей, которые сделал ИИ и ещё не проверил человек */
 export default async function ReviewPage({ params }: PageProps<"/plans/[planId]/review">) {
   const { planId } = await params;
   const { method } = await requirePlan(planId);
-  const items = (await planItems(planId)).filter((i) => i.reviewStatus === "unreviewed");
+  const all = await planItems(planId);
+  const checks = await itemChecks(method, all);
+  const open = (id: string) => blocking(checks.get(id));
+  const items = all.filter((i) => checks.has(i.id) && (i.reviewStatus === "unreviewed" || open(i.id).length > 0));
   const base = `/plans/${planId}`;
   return (
     <div className="grid max-w-4xl gap-6">
       <div>
         <h1>Требует проверки</h1>
-        <p className="prose-w mt-2">Записи ИИ не засчитываются в жёлтые уровни, пока их не утвердит человек. Красные решения засчитываются только после подписи.</p>
+        <p className="prose-w mt-2">
+          Записи ИИ не засчитываются в жёлтые уровни, пока их не утвердит человек. Красные решения засчитываются только после подписи. Обязательные проверки (цитаты нет на странице, запись без единого источника) блокируют закрытие этапа, пока запись не исправлена или проверка не отклонена с причиной.
+        </p>
       </div>
       {items.length === 0 && <p className="card px-4 py-3">Всё проверено.</p>}
       {method.stages.map((stage) => {
@@ -37,6 +43,15 @@ export default async function ReviewPage({ params }: PageProps<"/plans/[planId]/
                     <span className="cap">{section.title}</span>
                     <span className="cap">· {ORIGIN_LABEL[it.origin] ?? it.origin}</span>
                   </div>
+                  {open(it.id).length > 0 && (
+                    <ul className="mt-2 grid gap-1">
+                      {open(it.id).map((c) => (
+                        <li key={c.key} className="cap text-red">
+                          ● {c.title}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <Link href={`${base}/items/${it.id}`} className="link mt-1 block text-[19px]">
                     {itemTitle(section, it.values)}
                   </Link>
@@ -47,7 +62,11 @@ export default async function ReviewPage({ params }: PageProps<"/plans/[planId]/
                     </div>
                   </details>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {red ? (
+                    {it.reviewStatus !== "unreviewed" ? (
+                      <Link href={`${base}/items/${it.id}#checks`} className="btn btn-primary">
+                        Исправить или отклонить с причиной
+                      </Link>
+                    ) : red ? (
                       <Link href={`${base}/items/${it.id}/edit`} className="btn btn-red">
                         Проверить и подписать
                       </Link>
