@@ -7,7 +7,12 @@ import { planClosures, planItems } from "@/lib/data";
 import { planProgress } from "@/lib/progress";
 import { displayValue, itemTitle } from "@/method";
 import { ItemBadge, ModeChip, ModeDot, OP_LABEL, fmtDate } from "@/components/ui";
-import { closeStage, reopenStage } from "@/app/actions";
+import { closeStage, recheckPages, reopenStage, startStageCheck } from "@/app/actions";
+import { withChecks } from "@/lib/checks";
+import { STAGE_CHECK_TEXT, stageCheck } from "@/lib/stagecheck";
+import { profileGaps } from "@/lib/profile";
+import { PendingNote } from "@/components/Submit";
+import { Cost } from "@/components/Cost";
 import { Submit } from "@/components/Submit";
 import { capabilities } from "@/lib/ai/provider";
 
@@ -15,8 +20,9 @@ import { capabilities } from "@/lib/ai/provider";
 export default async function StagePage({ params, searchParams }: PageProps<"/plans/[planId]/[stageKey]">) {
   const { planId, stageKey } = await params;
   const sp = await searchParams;
-  const { method } = await requirePlan(planId);
-  const items = await planItems(planId);
+  const { plan, method } = await requirePlan(planId);
+  const raw = await planItems(planId);
+  const { items } = await withChecks(method, raw);
   const prog = planProgress(method, items, await planClosures(planId));
   const st = prog.stages.find((s) => s.stage.key === stageKey);
   if (!st) notFound();
@@ -29,6 +35,10 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
   const { webSearch } = await capabilities();
   const base = `/plans/${planId}`;
   const idx = method.stages.findIndex((s) => s.key === stageKey);
+  const chk = stage.factCheck ? await stageCheck(planId, stage, raw) : null;
+  const gaps = profileGaps(plan);
+  const pages = typeof sp.pages === "string" ? sp.pages.split("-").map(Number) : null;
+  const canClose = st.complete && (!chk || chk.state === "ok");
 
   return (
     <div className="grid max-w-4xl gap-8">
@@ -57,6 +67,11 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
           </div>
         </div>
         {stage.errorCost && <p className="cap mt-3">Цена ошибки: {stage.errorCost}</p>}
+        {gaps.length > 0 && st.unlocked && (
+          <Link href={`${base}/profile`} className="card mt-5 block border-amber/60 px-4 py-3 text-head hover:bg-panel-2">
+            Сначала профиль компании: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Без него ИИ не делает черновики, чтобы не додумывать →
+          </Link>
+        )}
         {!st.unlocked && (
           <p className="card mt-5 border-amber/50 px-4 py-3">
             Этап откроется, когда будет закрыт предыдущий. Пока его можно только посмотреть.
@@ -83,7 +98,7 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
                   <h3>{sec.title}</h3>
                 </div>
                 <span className={`chip ${s.complete ? "border-head text-head" : ""}`}>
-                  {s.complete ? (sec.requirements.length === 0 && s.items.length === 0 ? "Необязательно" : "Закрыт") : s.needed > 0 ? `Нужно ещё: ${s.needed}` : s.unreviewed ? `Ждут проверки: ${s.unreviewed}` : "Нужно утвердить"}
+                  {s.complete ? (sec.requirements.length === 0 && s.items.length === 0 ? "Необязательно" : "Закрыт") : s.needed > 0 ? `Нужно ещё: ${s.needed}` : s.unreviewed ? `Ждут проверки: ${s.unreviewed}` : s.blocked ? `Открытые проверки: ${s.blocked}` : "Нужно утвердить"}
                 </span>
               </div>
               <p className="prose-w mt-2">{sec.description}</p>
@@ -110,6 +125,7 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
                         {sec.fields.some((f) => f.key === "need") && it.values.need ? (
                           <span className={`chip ${it.values.need === "skip" ? "line-through" : it.values.need === "need" ? "text-head" : ""}`}>{displayValue(sec, "need", it.values.need)}</span>
                         ) : null}
+                        {it.openChecks > 0 && <span className="cap text-amber">проверок: {it.openChecks}</span>}
                         <ItemBadge red={red} status={it.reviewStatus} />
                       </span>
                     </li>
@@ -164,6 +180,46 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
           );
         })}
       </section>
+      {chk && st.unlocked && (
+        <section id="check" className={`card grid gap-3 p-6 ${chk.state === "ok" ? "border-green/50" : chk.redOpen ? "border-red/60" : "border-amber/50"}`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h3>Проверка фактов и противоречий</h3>
+            {chk.op && <span className="cap">последняя: {fmtDate(chk.op.createdAt)}</span>}
+          </div>
+          <p className="prose-w">
+            Перед итогом этапа ИИ сверяет записи между собой и с профилем компании, проверяет, что каждое утверждение следует из своей цитаты, а цитата есть на странице источника. Серьёзные вопросы решает и подписывает человек.
+          </p>
+          <p className="text-head">
+            {STAGE_CHECK_TEXT[chk.state]}
+            {chk.state === "open" && ` Открыто: ${chk.open}${chk.redOpen ? `, из них красных: ${chk.redOpen}` : ""}.`}
+            {chk.state === "stale" && ` Изменено записей: ${chk.changed}.`}
+          </p>
+          {pages && (
+            <p className="cap">
+              Цитаты на страницах: найдено {pages[0]}, не найдено {pages[1]}, страница не открылась {pages[2]}.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {chk.op && chk.state !== "none" && (
+              <Link href={`${base}/check?op=${chk.op.id}`} className={chk.redOpen ? "btn btn-red" : "btn"}>
+                {chk.redOpen ? "Решить красные вопросы" : "Открыть результат"}
+              </Link>
+            )}
+            <form action={startStageCheck.bind(null, planId, stageKey)}>
+              <Submit className={chk.state === "ok" || chk.state === "open" ? "btn btn-ghost" : "btn btn-primary"} pending="Проверяю…">
+                {chk.state === "none" ? "Проверить этап" : "Проверить заново"}
+              </Submit>
+              <PendingNote text="Сначала сверяю цитаты со страницами, потом ИИ читает этап. Около минуты." />
+            </form>
+            <form action={recheckPages.bind(null, planId, stageKey)}>
+              <Submit className="btn btn-ghost" pending="Открываю страницы…">
+                Перепроверить ссылки
+              </Submit>
+            </form>
+          </div>
+          <Cost kind="critique" note="Проверка этапа стоит" />
+        </section>
+      )}
       {st.unlocked && (
         <section className={`card p-6 ${st.closure ? "" : st.complete ? "border-red/60" : ""}`}>
           {st.closure ? (
@@ -175,7 +231,7 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
                 <button className="btn btn-ghost">Открыть этап снова</button>
               </form>
             </div>
-          ) : st.complete ? (
+          ) : canClose ? (
             <form action={closeStage.bind(null, planId, stageKey)} className="grid gap-3">
               <h3>Закрыть этап {stage.title}</h3>
               <p className="prose-w">Все уровни выполнены. Переход к следующему этапу делает человек: закрывая этап, вы подтверждаете, что выводы проверены и на них можно опираться.</p>
@@ -185,7 +241,11 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
               </div>
             </form>
           ) : (
-            <p className="cap">Этап можно будет закрыть, когда все уровни будут выполнены: требования закрыты, жёлтые записи проверены, красные решения подписаны.</p>
+            <p className="cap">
+              {st.complete && chk
+                ? "Уровни выполнены. Осталось пройти проверку фактов и противоречий: запустите её выше и решите все вопросы."
+                : "Этап можно будет закрыть, когда все уровни будут выполнены: требования закрыты, записи ИИ утверждены, обязательные проверки решены, красные решения подписаны."}
+            </p>
           )}
         </section>
       )}

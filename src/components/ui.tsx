@@ -79,7 +79,7 @@ export function ValuesView({
 }: {
   section: Section;
   values: Record<string, unknown>;
-  evidence?: { field?: string; sourceTitle: string; quote: string; page?: number }[];
+  evidence?: { field?: string; sourceTitle: string; quote: string; page?: number; pageStatus?: string | null; url?: string | null }[];
   compact?: boolean;
 }) {
   return (
@@ -100,14 +100,31 @@ export function ValuesView({
   );
 }
 
-export function EvidenceList({ ev }: { ev: { sourceTitle: string; quote: string; page?: number }[] }) {
+const PAGE_STATUS: Record<string, { t: string; cls: string }> = {
+  found: { t: "цитата есть на странице", cls: "text-green" },
+  not_found: { t: "цитаты нет на странице", cls: "text-red" },
+  unreachable: { t: "страница не открылась", cls: "text-amber" },
+};
+
+export function EvidenceList({ ev }: { ev: { sourceTitle: string; quote: string; page?: number; pageStatus?: string | null; url?: string | null }[] }) {
   return (
     <ul className="mt-2 grid gap-1.5">
       {ev.map((e, i) => (
-        <li key={i} className="border-l border-line pl-3 text-sm">
+        <li key={i} className={`border-l pl-3 text-sm ${e.pageStatus === "not_found" ? "border-red/70" : "border-line"}`}>
           <span className="cap">
-            {e.sourceTitle}
+            {e.url ? (
+              <a href={e.url} target="_blank" rel="noopener noreferrer" className="link">
+                {e.sourceTitle}
+              </a>
+            ) : (
+              e.sourceTitle
+            )}
             {e.page ? `, стр. ${e.page}` : ""}
+            {e.url ? (
+              <span className={PAGE_STATUS[e.pageStatus ?? ""]?.cls ?? ""}> · {PAGE_STATUS[e.pageStatus ?? ""]?.t ?? "на странице ещё не проверялась"}</span>
+            ) : (
+              <span className="text-green"> · цитата есть в документе</span>
+            )}
           </span>
           <div>«{e.quote}»</div>
         </li>

@@ -66,9 +66,28 @@ export const plans = pgTable("plans", {
   control: jsonb("control").$type<PlanControl>(),
   /** Команда: какие роли есть, каких нет и как закрыть */
   team: jsonb("team").$type<TeamRole[]>(),
+  /** Профиль компании: его читает каждый запрос к ИИ. Пустые поля ИИ не додумывает, а спрашивает */
+  profile: jsonb("profile").$type<PlanProfile>(),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });
+
+export interface PlanProfile {
+  /** Что продаём и кому */
+  offer?: string;
+  /** Страны и регионы работы */
+  countries?: string;
+  /** Миссия: зачем компания существует */
+  mission?: string;
+  /** Цели на 1–3 года, лучше с цифрами */
+  goals?: string;
+  /** Размер: выручка, клиенты, команда (примерно) */
+  size?: string;
+  /** Сайт и соцсети */
+  website?: string;
+  /** Что ещё важно знать: история, ограничения, чего точно не делаем */
+  notes?: string;
+}
 
 export interface PlanBrand {
   /** Ключ файла логотипа в таблице files */
@@ -123,6 +142,10 @@ export const items = pgTable("items", {
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   /** Для красных решений: какие варианты рассматривались */
   decision: jsonb("decision").$type<DecisionInfo | null>(),
+  /** На какие записи плана опирается эта запись (id) */
+  links: jsonb("links").$type<string[]>().notNull().default([]),
+  /** Проверки, которые человек осознанно отклонил: ключ проверки → причина */
+  dismissed: jsonb("dismissed").$type<Record<string, CheckDismissal>>().notNull().default({}),
   createdBy: text("created_by").notNull(),
   updatedBy: text("updated_by").notNull(),
   createdAt: ts("created_at"),
@@ -135,6 +158,12 @@ export interface DecisionInfo {
   methodVersion: string;
   /** Красные решения подтверждает второй человек (в маленькой команде — заказчик) */
   confirmedBy?: string;
+}
+
+export interface CheckDismissal {
+  reason: string;
+  by: string;
+  at: string;
 }
 
 export const itemRevisions = pgTable("item_revisions", {
@@ -171,7 +200,11 @@ export const citations = pgTable("citations", {
   fieldKey: text("field_key").notNull(),
   sourceId: text("source_id").notNull().references(() => sources.id, { onDelete: "cascade" }),
   quote: text("quote").notNull(),
+  /** Цитата найдена в тексте источника, сохранённом в плане */
   verified: boolean("verified").notNull(),
+  /** Проверка на самой странице по ссылке: found | not_found | unreachable; null — не проверялась или это файл */
+  pageStatus: text("page_status"),
+  pageCheckedAt: timestamp("page_checked_at", { withTimezone: true }),
   createdAt: ts("created_at"),
 });
 

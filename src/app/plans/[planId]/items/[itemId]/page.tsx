@@ -2,7 +2,9 @@ import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { itemOr404, requirePlan, sectionOr404 } from "@/lib/access";
-import { approveItem, deleteItem, startCritique } from "@/app/actions";
+import { approveItem, deleteItem, dismissCheck, startCritique, undismissCheck } from "@/app/actions";
+import { itemChecks } from "@/lib/checks";
+import { findSection } from "@/method";
 import { capabilities } from "@/lib/ai/provider";
 import { locateQuote } from "@/lib/sources";
 import { hasSection, itemTitle } from "@/method";
@@ -25,7 +27,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
 
   const [cits, revisions, ops] = await Promise.all([
     db
-      .select({ c: schema.citations, title: schema.sources.title, text: schema.sources.text })
+      .select({ c: schema.citations, title: schema.sources.title, text: schema.sources.text, url: schema.sources.url })
       .from(schema.citations)
       .innerJoin(schema.sources, eq(schema.sources.id, schema.citations.sourceId))
       .where(eq(schema.citations.itemId, item.id)),
@@ -36,7 +38,18 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
       .where(and(eq(schema.aiOps.itemId, item.id), eq(schema.aiOps.planId, planId)))
       .orderBy(desc(schema.aiOps.createdAt)),
   ]);
-  const evidence = cits.map(({ c, title, text }) => ({ field: c.fieldKey, sourceTitle: title, quote: c.quote, page: locateQuote(text, c.quote).page }));
+  const evidence = cits.map(({ c, title, text, url }) => ({ field: c.fieldKey, sourceTitle: title, quote: c.quote, page: locateQuote(text, c.quote).page, pageStatus: c.pageStatus, url }));
+  const all = await db.select().from(schema.items).where(eq(schema.items.planId, planId));
+  const checks = (await itemChecks(method, all)).get(item.id) ?? [];
+  const shown = checks.filter((c) => c.key !== "unreviewed");
+  const ref = (id: string) => {
+    const x = all.find((i) => i.id === id);
+    if (!x || !hasSection(method, x.sectionKey)) return null;
+    const sec = findSection(method, x.sectionKey).section;
+    return { id, title: itemTitle(sec, x.values), level: sec.title, mode: sec.mode };
+  };
+  const basedOn = (item.links ?? []).map(ref).filter((x): x is NonNullable<typeof x> => !!x);
+  const usedBy = all.filter((i) => i.links?.includes(item.id)).map((i) => ref(i.id)).filter((x): x is NonNullable<typeof x> => !!x);
   const pending = ops.filter((o) => o.status === "ready");
   const d = item.decision;
   const gm = item.sectionKey === "goal_math" && hasSection(method, "goals") ? calcGoal(item.values) : null;
@@ -114,6 +127,80 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
         <ValuesView section={section} values={item.values} evidence={evidence} />
         {evidence.length === 0 && section.fields.some((f) => f.evidence === "recommended") && <p className="cap mt-4">У записи нет цитат из источников.</p>}
       </section>
+
+      {shown.length > 0 && (
+        <section id="checks" className="card grid gap-3 p-5">
+          <h3>Проверки записи</h3>
+          {sp.err === "reason" && <p className="cap text-red">Чтобы отклонить проверку, напишите причину (хотя бы пару слов).</p>}
+          <ul className="grid gap-3">
+            {shown.map((c) => (
+              <li key={c.key} className={`rounded-lg border p-3 ${c.dismissed ? "border-line opacity-80" : c.level === "required" ? "border-red/60" : "border-amber/50"}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`chip ${c.level === "required" ? "text-red" : "text-amber"}`}>{c.level === "required" ? "Обязательная" : "Необязательная"}</span>
+                  <span className="text-head">{c.title}</span>
+                </div>
+                <p className="mt-1 text-sm">{c.detail}</p>
+                {c.dismissed ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <span className="cap">
+                      Отклонено: {c.dismissed.by}, {fmtDate(c.dismissed.at)}. Причина: {c.dismissed.reason}
+                    </span>
+                    <form action={undismissCheck.bind(null, planId, item.id, c.key)}>
+                      <Submit className="btn btn-ghost" pending="…">
+                        Вернуть
+                      </Submit>
+                    </form>
+                  </div>
+                ) : (
+                  <form action={dismissCheck.bind(null, planId, item.id, c.key)} className="mt-2 flex flex-wrap gap-2">
+                    <input name="reason" className="field min-w-56 flex-1" placeholder={c.key === "assumption" ? "Откуда это известно, например: данные нашей CRM за 2026 год" : "Почему с этим можно жить"} />
+                    <Submit className="btn btn-ghost" pending="…">
+                      Отклонить с причиной
+                    </Submit>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="cap">Обязательные проверки не дают закрыть этап, пока запись не исправлена или проверка не отклонена с причиной. Причина попадёт в документ этапа.</p>
+        </section>
+      )}
+
+      {(basedOn.length > 0 || usedBy.length > 0) && (
+        <section className="card grid gap-3 p-5">
+          <h3>Связи</h3>
+          {basedOn.length > 0 && (
+            <div>
+              <div className="cap">Опирается на</div>
+              <ul className="mt-1 grid gap-1">
+                {basedOn.map((x) => (
+                  <li key={x.id}>
+                    <Link href={`${base}/items/${x.id}`} className="link">
+                      {x.title}
+                    </Link>{" "}
+                    <span className="cap">· {x.level}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {usedBy.length > 0 && (
+            <div>
+              <div className="cap">На эту запись опираются</div>
+              <ul className="mt-1 grid gap-1">
+                {usedBy.map((x) => (
+                  <li key={x.id}>
+                    <Link href={`${base}/items/${x.id}`} className="link">
+                      {x.title}
+                    </Link>{" "}
+                    <span className="cap">· {x.level}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       {goalLinks && (
         <section className="card p-5">
