@@ -73,8 +73,26 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
 
   const research = (op.result as { research?: DraftResult["research"] }).research;
   const dropped = (op.result as { dropped?: number }).dropped ?? 0;
+  const questions = (op.result as { questions?: string[] }).questions ?? [];
   const meta = (
     <>
+      {questions.length > 0 && (
+        <div className="card grid gap-2 border-amber/60 p-5">
+          <p className="text-head">ИИ не стал додумывать и спрашивает вас</p>
+          <ul className="grid list-disc gap-1 pl-5">
+            {questions.map((q) => (
+              <li key={q}>{q}</li>
+            ))}
+          </ul>
+          <p className="cap">
+            Ответьте в{" "}
+            <Link href={`/plans/${planId}/profile`} className="link">
+              профиле компании
+            </Link>{" "}
+            или загрузите документ с ответом в источники, затем запустите черновик снова. Поля, которые ИИ оставил пустыми, можно заполнить сами.
+          </p>
+        </div>
+      )}
       {dropped > 0 && <p className="cap">Отброшено цитат, которых нет в источниках: {dropped}. Соответствующие утверждения проверьте особенно внимательно.</p>}
       {research && (
         <details className="card p-4">
@@ -120,6 +138,7 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
               <Block label="Слабые места" text={o.cons} />
               <Block label="Сильные стороны" text={o.pros} />
               <Block label="Риски" text={o.risks} />
+              {(o.basedOn?.length ?? 0) > 0 && <p className="cap">Опирается на записей анализа: {o.basedOn!.length}</p>}
               <details>
                 <summary className="cap cursor-pointer">Поля решения и цитаты</summary>
                 <div className="mt-3">

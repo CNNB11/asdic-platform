@@ -7,6 +7,24 @@ export function renderMarkdown(m: DocModel): string {
   out.push(`# ${m.planTitle}`, "", full ? "## Стратегия развития: путь A → B" : `## ${m.stageNum}. ${m.stageTitle} (${m.stageTitleRu})`, "", `*${m.question}*`, "");
   if (m.paid && m.brand?.confidential) out.push("**КОНФИДЕНЦИАЛЬНО**", "");
   out.push(`Подготовлено ${m.preparedAt}${m.brand?.preparedFor ? ` для ${m.brand.preparedFor}` : ""}. Ответственный: ${m.preparedBy}.`, "", m.paid ? `${m.methodLine}.` : `${m.methodLine}. ASDIC™ — метод SWISSIN.`, "");
+  const c = !full ? m.conclusion : undefined;
+  if (c) {
+    out.push(`## Вывод этапа: ${c.headline}`, "", `*${c.kicker}*`, "");
+    if (c.statement) out.push(c.statement, "");
+    out.push(c.signed ? `**${c.signed}.**` : "**Не подписано человеком: это не вывод, а материалы к нему.**", "");
+    out.push(c.stats.map((x) => `${x.label}: **${x.value}**`).join(" · "), "");
+    if (c.check) out.push(`**Проверка фактов и противоречий.** ${c.check}`, "");
+    if (c.decisions.length) {
+      out.push("### Решения, подписанные человеком", "");
+      c.decisions.forEach((d) => out.push(`- **${d.title}.** ${d.text} (${d.by})`));
+      out.push("");
+    }
+    if (c.assumptions.length) {
+      out.push("### Принято без доказательств (причина записана)", "");
+      c.assumptions.forEach((x) => out.push(`- ${x}`));
+      out.push("");
+    }
+  }
   if (m.pointA || m.pointB) out.push(`**Точка A:** ${m.pointA || "—"}`, "", `**Точка B:** ${m.pointB || "—"}`, "");
   if (m.outstanding.length) {
     out.push("## Что ещё не сделано", "");

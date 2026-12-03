@@ -5,10 +5,11 @@ import type { FormState } from "@/app/actions";
 import { ErrorNote } from "./ui";
 import { Submit } from "./Submit";
 
-export function AuthForm({ mode, action, needCode }: { mode: "login" | "signup"; action: (s: FormState, fd: FormData) => Promise<FormState>; needCode?: boolean }) {
+export function AuthForm({ mode, action, needCode, next }: { mode: "login" | "signup"; action: (s: FormState, fd: FormData) => Promise<FormState>; needCode?: boolean; next?: string }) {
   const [state, act] = useActionState(action, undefined);
   return (
     <form action={act} className="grid gap-4">
+      {next && <input type="hidden" name="next" value={next} />}
       {mode === "signup" && (
         <label className="grid gap-1.5">
           <span className="cap">Имя</span>
@@ -34,11 +35,11 @@ export function AuthForm({ mode, action, needCode }: { mode: "login" | "signup";
       <p className="cap">
         {mode === "login" ? (
           <>
-            Нет аккаунта? <Link className="link" href="/signup">Зарегистрироваться</Link>
+            Нет аккаунта? <Link className="link" href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}>Зарегистрироваться</Link>
           </>
         ) : (
           <>
-            Уже есть аккаунт? <Link className="link" href="/login">Войти</Link>
+            Уже есть аккаунт? <Link className="link" href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>Войти</Link>
           </>
         )}
       </p>

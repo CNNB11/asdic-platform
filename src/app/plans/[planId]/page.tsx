@@ -2,7 +2,9 @@ import Link from "next/link";
 import { requirePlan } from "@/lib/access";
 import { planClosures, planItems, planSources } from "@/lib/data";
 import { planProgress } from "@/lib/progress";
-import { setDepth, updatePlan } from "@/app/actions";
+import { setDepth } from "@/app/actions";
+import { profileGaps } from "@/lib/profile";
+import { withChecks } from "@/lib/checks";
 import { DEPTHS, DepthChoice } from "@/components/DepthChoice";
 import { Submit } from "@/components/Submit";
 import { ModeDot } from "@/components/ui";
@@ -11,9 +13,9 @@ export default async function Overview({ params }: PageProps<"/plans/[planId]">)
   const { planId } = await params;
   const { plan, method } = await requirePlan(planId);
   const [items, sources] = await Promise.all([planItems(planId), planSources(planId)]);
-  const prog = planProgress(method, items, await planClosures(planId));
+  const prog = planProgress(method, (await withChecks(method, items)).items, await planClosures(planId));
   const cur = prog.current;
-  const save = updatePlan.bind(null, planId);
+  const gaps = profileGaps(plan);
   return (
     <div className="grid max-w-4xl gap-10">
       <section>
@@ -29,6 +31,15 @@ export default async function Overview({ params }: PageProps<"/plans/[planId]">)
             <p className="mt-2 whitespace-pre-wrap text-head">{plan.pointB || "Не описана"}</p>
           </div>
         </div>
+        {gaps.length > 0 ? (
+          <Link href={`/plans/${planId}/profile`} className="card mt-4 block border-amber/60 px-4 py-3 text-head hover:bg-panel-2">
+            Профиль компании не заполнен: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Без этого ИИ не делает черновики, чтобы не додумывать →
+          </Link>
+        ) : (
+          <Link href={`/plans/${planId}/profile`} className="link cap mt-3 inline-block">
+            Профиль компании и точки A и B: изменить
+          </Link>
+        )}
       </section>
 
       <section className="card p-6">
@@ -41,7 +52,7 @@ export default async function Overview({ params }: PageProps<"/plans/[planId]">)
             ? "Можно собрать документы этапов или начать новый круг."
             : cur.complete
             ? "Требования выполнены. Переход к следующему этапу подтверждает человек."
-            : `Осталось закрыть уровней: ${cur.remaining}${cur.unreviewed ? `, ждут проверки: ${cur.unreviewed}` : ""}.`}
+            : `Осталось закрыть уровней: ${cur.remaining}${cur.unreviewed ? `, ждут проверки: ${cur.unreviewed}` : ""}${cur.blocked ? `, с открытыми проверками: ${cur.blocked}` : ""}.`}
         </p>
         <Link href={`/plans/${planId}/${cur.stage.key}`} className="btn btn-primary mt-4">
           Открыть этап
@@ -91,27 +102,6 @@ export default async function Overview({ params }: PageProps<"/plans/[planId]">)
         </form>
       </details>
 
-      <details className="card p-6">
-        <summary className="cursor-pointer text-head">Изменить описание плана</summary>
-        <form action={save} className="mt-5 grid gap-4">
-          <input name="title" defaultValue={plan.title} className="field" required />
-          <label className="grid gap-1.5">
-            <span className="cap">Компания</span>
-            <textarea name="company" defaultValue={plan.company} className="field" rows={3} />
-          </label>
-          <label className="grid gap-1.5">
-            <span className="cap">Точка A</span>
-            <textarea name="pointA" defaultValue={plan.pointA} className="field" rows={3} />
-          </label>
-          <label className="grid gap-1.5">
-            <span className="cap">Точка B</span>
-            <textarea name="pointB" defaultValue={plan.pointB} className="field" rows={3} />
-          </label>
-          <div>
-            <Submit>Сохранить</Submit>
-          </div>
-        </form>
-      </details>
     </div>
   );
 }

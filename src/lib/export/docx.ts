@@ -9,7 +9,7 @@ const FONT = "Space Grotesk";
 const GREY = "7D7D7A";
 const RED = "E4343F";
 
-const t = (text: string, o: { color?: string; size?: number; sup?: boolean } = {}) => new TextRun({ text, font: FONT, color: o.color, size: o.size, superScript: o.sup });
+const t = (text: string, o: { color?: string; size?: number; sup?: boolean; bold?: boolean } = {}) => new TextRun({ text, font: FONT, color: o.color, size: o.size, superScript: o.sup, bold: o.bold });
 
 export async function renderDocx(m: DocModel): Promise<Buffer> {
   const ps: (Paragraph | Table)[] = [];
@@ -28,6 +28,25 @@ export async function renderDocx(m: DocModel): Promise<Buffer> {
   ps.push(new Paragraph({ spacing: { before: 1200 }, children: [t(`${m.brand?.preparedFor ? "Для: " + m.brand.preparedFor + " · " : ""}Подготовлено ${m.preparedAt} · ответственный ${m.preparedBy}`, { color: GREY, size: 18 })] }));
   ps.push(new Paragraph({ children: [t(m.methodLine, { color: GREY, size: 18 })] }));
   ps.push(new Paragraph({ children: [new PageBreak()] }));
+
+  const c = !full ? m.conclusion : undefined;
+  if (c) {
+    ps.push(new Paragraph({ children: [t(`Вывод этапа · ${c.kicker}`, { color: GREY, size: 20 })] }));
+    ps.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [t(c.headline, { size: 44, ...(c.draft ? { color: GREY } : {}) })] }));
+    if (c.statement) ps.push(new Paragraph({ spacing: { before: 200 }, children: [t(c.statement, { size: 24 })] }));
+    ps.push(new Paragraph({ spacing: { before: 120 }, children: [t(c.signed ?? "Не подписано человеком: это не вывод, а материалы к нему.", { color: RED, size: 18 })] }));
+    ps.push(new Paragraph({ spacing: { before: 240 }, children: [t(c.stats.map((x) => `${x.label}: ${x.value}`).join(" · "), { size: 20 })] }));
+    if (c.check) ps.push(new Paragraph({ spacing: { before: 200 }, children: [t("Проверка фактов и противоречий. ", { bold: true }), t(c.check)] }));
+    if (c.decisions.length) {
+      ps.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { before: 300 }, children: [t("Решения, подписанные человеком")] }));
+      c.decisions.forEach((d) => ps.push(new Paragraph({ bullet: { level: 0 }, children: [t(`${d.title}. `, { bold: true }), t(d.text), t(` (${d.by})`, { color: GREY })] })));
+    }
+    if (c.assumptions.length) {
+      ps.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { before: 300 }, children: [t("Принято без доказательств (причина записана)")] }));
+      c.assumptions.forEach((x) => ps.push(new Paragraph({ bullet: { level: 0 }, children: [t(x)] })));
+    }
+    ps.push(new Paragraph({ children: [new PageBreak()] }));
+  }
 
   if (m.outstanding.length) {
     ps.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [t("Что ещё не сделано")] }));
