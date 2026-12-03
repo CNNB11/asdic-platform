@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { SurveyFormState } from "@/app/surveys/actions";
 import type { SurveyMail } from "@/db/schema";
 import { TEMPLATES } from "@/lib/surveys/templates";
@@ -96,6 +96,38 @@ export function RecipientsForm({ action }: { action: (s: SurveyFormState, fd: Fo
         {pending ? "Загружаю…" : "Добавить получателей"}
       </button>
     </form>
+  );
+}
+
+/** Загрузка ответов, собранных в другом сервисе */
+export function ImportResponsesForm({ action, defaultOpen }: { action: (s: SurveyFormState, fd: FormData) => Promise<SurveyFormState>; defaultOpen: boolean }) {
+  const [state, formAction, pending] = useActionState(action, undefined);
+  // Своё состояние, чтобы итог загрузки не прятался, когда страница обновится с новыми ответами
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <details className="card p-5" open={open || !!state} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className="cursor-pointer text-head">Загрузить ответы из Яндекс Форм, Google Форм или таблицы</summary>
+      <form action={formAction} className="mt-4 grid gap-3">
+        <label className="grid gap-1.5">
+          <span className="text-head">Файл выгрузки</span>
+          <span className="cap">Яндекс Формы: «Ответы» → «Скачать» → XLSX. Google Формы: «Ответы» → «Скачать ответы (.csv)». Вопросы сопоставляются по тексту.</span>
+          <input type="file" name="file" accept=".xlsx,.csv,.tsv,.txt" className="field" required />
+        </label>
+        <label className="grid gap-1.5">
+          <span className="cap">Откуда ответы</span>
+          <select name="source" className="field w-fit" defaultValue="yandex">
+            <option value="yandex">Яндекс Формы</option>
+            <option value="google">Google Формы</option>
+            <option value="file">Другая таблица</option>
+          </select>
+        </label>
+        <p className="cap">Имена, почты, телефоны и должности не переносятся: они остаются там, где их собирали. Повторная загрузка того же файла не создаёт дублей.</p>
+        <Note s={state} />
+        <button className="btn w-fit" disabled={pending}>
+          {pending ? "Загружаю…" : "Загрузить ответы"}
+        </button>
+      </form>
+    </details>
   );
 }
 

@@ -18,6 +18,7 @@ import { canCreateSurvey, loadResponses, requireSurvey } from "@/lib/surveys/dat
 import { DEFAULT_SCORING, sanitizeQuestions } from "@/lib/surveys/logic";
 import { templateOf } from "@/lib/surveys/templates";
 import { importRecipients, parsePasted } from "@/lib/surveys/excel";
+import { importResponses, readTable } from "@/lib/surveys/importer";
 import { appUrl, mailProvider, renderMail, sendMail } from "@/lib/surveys/mail";
 
 export type SurveyFormState = { error?: string; ok?: string } | undefined;
@@ -167,6 +168,51 @@ export async function followUpSurvey(id: string) {
   const nid = newId();
   await db.insert(schema.surveys).values({ id: nid, ownerId: user.id, token: tok(), shareToken: tok(), scoring: survey.scoring ?? DEFAULT_SCORING, title: built.title, client: survey.client, purpose: gaps.join("; "), audience: survey.audience, kind: "customers", intro: built.intro, thanks: built.thanks, questions: built.questions });
   redirect(`/surveys/${nid}`);
+}
+
+// ---------- загрузка ответов из другого сервиса ----------
+
+/** Ответы из выгрузки Яндекс Форм, Google Форм или любой таблицы. Личные данные не переносятся. Повторная загрузка не дублирует. */
+export async function importResponsesFile(id: string, _: SurveyFormState, fd: FormData): Promise<SurveyFormState> {
+  const { survey } = await requireSurvey(id);
+  const file = fd.get("file");
+  if (!(file instanceof File) || !file.size) return { error: "Выберите файл выгрузки (.xlsx или .csv)" };
+  if (file.size > 10 * 1024 * 1024) return { error: "Файл больше 10 МБ" };
+  if (!/\.(xlsx|csv|tsv|txt)$/i.test(file.name)) return { error: "Нужен файл Excel (.xlsx) или CSV" };
+  const source = str(fd, "source", 40) || "file";
+  let rows: string[][];
+  try {
+    rows = await readTable(file.name, Buffer.from(await file.arrayBuffer()));
+  } catch {
+    return { error: "Не удалось прочитать файл. Сохраните его как .xlsx или .csv и попробуйте снова." };
+  }
+  const r = importResponses(rows, survey.questions);
+  if (!r.matched.length) return { error: "Ни одна колонка не совпала с вопросами анкеты. Проверьте, что вопросы в анкете написаны так же, как в форме." };
+  const existing = new Set(
+    (await loadResponses(id)).map((x) => String((x.answers as Record<string, unknown>).__ext ?? "")).filter(Boolean),
+  );
+  const fresh = r.responses.map((x) => ({ ...x, ext: `${source}:${x.extId}` })).filter((x) => !existing.has(x.ext));
+  if (fresh.length) {
+    await db.insert(schema.surveyResponses).values(
+      fresh.map((x) => ({
+        id: newId(),
+        surveyId: id,
+        answers: { ...x.answers, __ext: x.ext },
+        status: "completed",
+        startedAt: x.startedAt ?? new Date(),
+        completedAt: x.completedAt ?? x.startedAt ?? new Date(),
+        updatedAt: new Date(),
+      })),
+    );
+  }
+  revalidatePath(`/surveys/${id}`, "layout");
+  const parts = [`Загружено ${fresh.length} из ${r.responses.length}`];
+  if (r.responses.length - fresh.length) parts.push(`${r.responses.length - fresh.length} уже были`);
+  parts.push(`совпало вопросов: ${r.matched.length} из ${survey.questions.filter((q) => q.type !== "info" && !q.personal).length}`);
+  if (r.skippedPersonal.length) parts.push(`личные поля не переносились (${r.skippedPersonal.length})`);
+  if (r.unmatchedColumns.length) parts.push(`не нашлись в анкете: ${r.unmatchedColumns.join("; ")}`);
+  if (r.unmatchedValues.length) parts.push(`не совпали с вариантами: ${r.unmatchedValues.join("; ")}`);
+  return { ok: parts.join("; ") + "." };
 }
 
 // ---------- рассылка ----------
