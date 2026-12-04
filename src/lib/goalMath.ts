@@ -1,64 +1,106 @@
 import { fmtNum, parseDate, parseNum } from "./num";
 
+/** Поля калькулятора: те же ключи, что у уровня «Расчёт цели» в Strategy, чтобы расчёт переносился в план без пересчёта */
+export const CALC_KEYS = ["revenue_target", "currency", "period_end", "revenue_now", "repeat_revenue", "avg_check", "lead_conv", "cycle_days", "traffic_conv", "work_days"] as const;
+export type CalcValues = Partial<Record<(typeof CALC_KEYS)[number], string>>;
+
 export interface GoalMath {
   months: number;
+  /** Доход, на который нужны новые продажи: цель минус повторные покупки текущих клиентов */
+  newRevenue: number;
   salesTotal: number;
   salesMonth: number;
   salesDay: number;
+  leadsTotal: number;
+  /** Заявки в месяц в окне, когда они ещё успевают стать продажей до срока */
   leadsMonth: number;
   leadsDay: number;
+  /** Последний день, когда заявка ещё успевает стать оплатой к сроку (если указан цикл сделки) */
+  leadsUntil: Date | null;
   trafficMonth: number | null;
   trafficDay: number | null;
-  /** Во сколько раз нужно больше продаж, чем сейчас */
+  workDays: number;
+  /** Во сколько раз цель больше текущего дохода за такой же срок */
   growth: number | null;
   verdict: "realistic" | "stretch" | "unrealistic" | "unknown";
   text: string;
 }
 
 const VERDICT_TEXT = {
-  realistic: "Оценка: реально, рост до 30% к текущему темпу.",
-  stretch: "Оценка: напряжённо, нужно продавать в 1,3–2 раза больше, чем сейчас. Без изменений в продукте, каналах или чеке цель под угрозой.",
-  unrealistic: "Оценка: нереально без изменений, нужно больше чем вдвое против текущего темпа. Меняем средний чек, конверсию, сегменты или срок.",
-  unknown: "Оценки нет: укажите доход за такой же период сейчас.",
+  realistic: "Оценка: реально, рост до 30% к текущему доходу за такой же срок.",
+  stretch: "Оценка: напряжённо, нужно зарабатывать в 1,3–2 раза больше, чем сейчас за такой же срок. Без изменений в продукте, каналах или чеке цель под угрозой.",
+  unrealistic: "Оценка: нереально без изменений, нужно больше чем вдвое против текущего дохода за такой же срок. Меняем средний чек, конверсию, сегменты или срок.",
+  unknown: "Оценки нет: укажите доход за последние 12 месяцев.",
 };
 
-/** Калькулятор цели: доход к сроку → продажи, заявки и обращения в месяц и в день, плюс вердикт о реальности */
+const DAY = 86400000;
+
+/** Темп человеческими словами: «1,1 в день», «1,5 в неделю» или «0,8 в месяц», а не «0,3 в день» */
+export function pace(perMonth: number, workDays = 22) {
+  const r = (n: number) => fmtNum(n >= 100 ? Math.round(n) : Math.ceil(n * 10) / 10);
+  const perDay = perMonth / workDays;
+  if (perDay >= 1) return { value: r(perDay), unit: "в рабочий день" };
+  const perWeek = perMonth / (52 / 12);
+  if (perWeek >= 1) return { value: r(perWeek), unit: "в неделю" };
+  return { value: r(perMonth), unit: "в месяц" };
+}
+
+/**
+ * Калькулятор цели: доход к сроку → продажи, заявки и обращения, плюс вердикт о реальности.
+ * Повторные покупки текущих клиентов вычитаются из цели; заявки считаются в окне до «срок минус цикл сделки»;
+ * текущий доход вводится за 12 месяцев и приводится к сроку цели.
+ */
 export function calcGoal(v: Record<string, unknown>, today = new Date()): GoalMath | null {
   const target = parseNum(v.revenue_target);
   const check = parseNum(v.avg_check);
   const conv = parseNum(v.lead_conv);
   const end = parseDate(v.period_end);
   if (!target || !check || !conv || conv <= 0 || !end) return null;
-  const days = Math.max(1, (end.getTime() - today.getTime()) / 86400000);
+  const days = Math.max(1, (end.getTime() - today.getTime()) / DAY);
   const months = Math.max(1, Math.round((days / 30.44) * 10) / 10);
   const workDays = parseNum(v.work_days) || 22;
   const tconv = parseNum(v.traffic_conv);
-  const salesTotal = target / check;
+  const repeat = Math.max(0, parseNum(v.repeat_revenue) ?? 0);
+  const newRevenue = Math.max(0, target - repeat);
+  const salesTotal = newRevenue / check;
   const salesMonth = salesTotal / months;
-  const leadsMonth = salesMonth / (conv / 100);
+  const leadsTotal = salesTotal / (conv / 100);
+  const cycle = Math.max(0, parseNum(v.cycle_days) ?? 0);
+  // Заявки после «срок минус цикл» к сроку оплатой не станут: собираем их раньше. Окно не короче месяца.
+  const leadDays = Math.max(30.44, days - cycle);
+  const leadsMonth = leadsTotal / (leadDays / 30.44);
+  const leadsUntil = cycle > 0 ? new Date(Math.max(today.getTime() + 30.44 * DAY, end.getTime() - cycle * DAY)) : null;
   const trafficMonth = tconv && tconv > 0 ? leadsMonth / (tconv / 100) : null;
-  const now = parseNum(v.revenue_now);
-  const growth = now && now > 0 ? target / now : null;
+  const nowYear = parseNum(v.revenue_now);
+  const growth = nowYear && nowYear > 0 ? target / ((nowYear * months) / 12) : null;
   const verdict: GoalMath["verdict"] = growth == null ? "unknown" : growth <= 1.3 ? "realistic" : growth <= 2 ? "stretch" : "unrealistic";
   const cur = String(v.currency ?? "").trim();
+  const money = (n: number) => `${fmtNum(Math.round(n))}${cur ? " " + cur : ""}`;
   const r = (n: number) => fmtNum(Math.ceil(n * 10) / 10);
+  const ps = pace(salesMonth, workDays);
+  const pl = pace(leadsMonth, workDays);
   const lines = [
-    `Срок: ${months} мес. Нужно продаж всего: ${r(salesTotal)} по среднему чеку ${fmtNum(check)}${cur ? " " + cur : ""}.`,
-    `В месяц: ${r(salesMonth)} продаж, ${r(leadsMonth)} заявок${trafficMonth ? `, ${r(trafficMonth)} обращений или визитов` : ""}.`,
-    `В рабочий день: ${r(salesMonth / workDays)} продаж, ${r(leadsMonth / workDays)} заявок${trafficMonth ? `, ${r(trafficMonth / workDays)} обращений` : ""}.`,
-    growth ? `Это в ${fmtNum(Math.round(growth * 100) / 100)} раза больше текущего дохода.` : "",
+    `Срок: ${months} мес.${repeat ? ` Из цели ${money(repeat)} дадут текущие клиенты, на новые продажи остаётся ${money(newRevenue)}.` : ""} Нужно новых продаж: ${r(salesTotal)} по среднему чеку ${money(check)}.`,
+    `Продажи: ${r(salesMonth)} в месяц${ps.unit === "в месяц" ? "" : `, это ${ps.value} ${ps.unit}`}.`,
+    `Заявки: ${r(leadsTotal)} всего, ${r(leadsMonth)} в месяц${pl.unit === "в месяц" ? "" : `, это ${pl.value} ${pl.unit}`}.${leadsUntil ? ` Заявки надо собрать до ${leadsUntil.toLocaleDateString("ru-RU")}: позже они не успеют стать оплатой к сроку.` : ""}`,
+    trafficMonth ? `Обращения или визиты: ${r(trafficMonth)} в месяц.` : "",
+    growth ? `Цель в ${fmtNum(Math.round(growth * 100) / 100)} раза больше текущего дохода за такой же срок.` : "",
     VERDICT_TEXT[verdict],
-    `Допущения: средний чек и конверсии не меняются весь срок, ${workDays} рабочих дня в месяце, продажи распределены равномерно. Бенчмарков ниши в расчёте нет.`,
+    `Допущения: средний чек и конверсии не меняются весь срок, продажи распределены равномерно${cycle ? ", первые месяцы закрываются сделками, которые уже в работе" : ""}. Бенчмарков ниши в расчёте нет.`,
   ].filter(Boolean);
   return {
     months,
+    newRevenue,
     salesTotal,
     salesMonth,
     salesDay: salesMonth / workDays,
+    leadsTotal,
     leadsMonth,
     leadsDay: leadsMonth / workDays,
+    leadsUntil,
     trafficMonth,
     trafficDay: trafficMonth ? trafficMonth / workDays : null,
+    workDays,
     growth,
     verdict,
     text: lines.join("\n"),

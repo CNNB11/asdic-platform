@@ -64,3 +64,39 @@ textarea.field { min-height: 96px; resize: vertical; }
 .dot-yellow { background: var(--amber); }
 .dot-green { background: var(--green); }
 .dot-done { background: var(--head); }
+
+/* Главное меню: 15 px, почти белый на чёрном (контраст около 17:1), текущий раздел белый с красной чертой */
+.main-nav a { font-size: 15px; line-height: 20px; color: #e8e8e8; padding: 7px 12px; border-radius: 8px; white-space: nowrap; transition: background .15s, color .15s; }
+.main-nav a:hover, .main-nav a:focus-visible { background: #1c1c1c; color: #fff; outline: none; }
+.main-nav a.on { color: #fff; background: #1a1a1a; box-shadow: inset 0 -2px 0 var(--red); }
+
+/* Карточки инструментов на главном экране: у каждого своя обложка (ToolCovers) и свой цвет (--tool) */
+.home-hero { display: grid; align-content: center; gap: 18px; min-height: 340px; padding: 44px 24px; border-radius: 22px 72px 22px 22px; background: radial-gradient(90% 120% at 100% 0%, #ff6a5c 0%, transparent 55%), linear-gradient(115deg, #e4343f 0%, #b3202c 38%, #5a1020 72%, #1b0a10 100%); color: #fff; }
+.home-hero-title { font-size: 34px; line-height: 1.04; letter-spacing: -.025em; font-weight: 600; color: #fff; }
+.home-hero-title span { display: inline; }
+@media (min-width: 768px) { .home-hero { padding: 56px 56px; } .home-hero-title { font-size: 54px; } .home-hero-title span { display: block; } }
+@media (min-width: 1200px) { .home-hero-title { font-size: 64px; } }
+.tool-search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border: 1px solid #333; border-radius: 12px; background: #121212; color: #9a9a96; }
+.tool-search:focus-within { border-color: #e8e8e8; }
+.tool-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #fff; font-size: 16px; }
+.tool-search input::placeholder { color: #8a8a86; }
+.tool-tabs { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: #1a1a1a; }
+.tool-tabs button { font-size: 14px; color: #d6d6d6; padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+.tool-tabs button[aria-selected="true"] { background: #fff; color: #111; }
+.tool-grid { display: grid; gap: 28px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+@media (min-width: 1200px) { .tool-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 400px)); } }
+.tile { display: grid; grid-template-rows: auto 1fr auto auto; gap: 16px; padding: 10px 10px 14px; border: 1px solid #2a2a2a; border-radius: 16px; background: #0f0f0f; transition: border-color .15s; }
+.tile:hover { border-color: var(--tool); }
+.tile-soon { border-style: dashed; }
+.tile-soon > span:first-child { filter: saturate(.55) brightness(.8); }
+.tile-kicker { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--tool); }
+.tile-tag { font-size: 12px; color: #e8e8e8; background: #1c1c1c; border-radius: 6px; padding: 2px 8px; }
+.tile-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 4px; padding: 8px 8px 8px 12px; border-radius: 10px; background: #1a1a1a; font-size: 13px; color: #d6d6d6; }
+.tile-btn { flex: none; font-size: 13px; color: #111; background: var(--tool); border-radius: 8px; padding: 6px 12px; white-space: nowrap; }
+.tile-btn:hover, .tile-btn:focus-visible { filter: brightness(1.12); outline: 2px solid var(--tool); outline-offset: 2px; }
+.tile-more { margin: 0 6px; font-size: 13px; color: var(--tool); }
+.tile-more:hover { text-decoration: underline; }
+.soon-chip { text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--amber); border: 1px solid #4a3a1a; border-radius: 999px; padding: 1px 7px; }
+.stage-pip { display: inline-grid; place-items: center; min-width: 20px; height: 20px; font-size: 11px; border: 1px solid #3a3a3a; border-radius: 5px; color: #e8e8e8; }
+.stage-pip.done { border-color: #1f5a43; color: var(--green); }
+.stage-pip.cur { border-color: var(--red); color: #fff; }

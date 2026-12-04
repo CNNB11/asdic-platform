@@ -8,7 +8,7 @@ export default async function Page({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
   const raw = typeof sp.next === "string" ? sp.next : "";
   const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : undefined;
-  if (await currentUser()) redirect(next ?? "/plans");
+  if (await currentUser()) redirect(next ?? "/home");
   return (
     <AuthShell title="Вход">
       <AuthForm mode="login" action={login} next={next} />

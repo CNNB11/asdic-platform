@@ -24,7 +24,7 @@ export async function SiteHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-2 md:ml-6">
           {user ? (
-            <Link href="/plans" className="btn btn-primary">Мои планы</Link>
+            <Link href="/home" className="btn btn-primary">Мой кабинет</Link>
           ) : (
             <>
               <Link href="/login" className="btn btn-ghost hidden sm:inline-flex">Войти</Link>
@@ -54,6 +54,7 @@ export function SiteFooter() {
           <span className="cap">Начать</span>
           <Link href="/test" className="hover:text-head">Тест готовности стратегии</Link>
           <Link href="/classify" className="hover:text-head">Светофор решений</Link>
+          <Link href="/calc" className="hover:text-head">Калькулятор цели</Link>
           <Link href="/signup" className="hover:text-head">Регистрация</Link>
           <Link href="/login" className="hover:text-head">Вход</Link>
         </div>
