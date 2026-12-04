@@ -21,7 +21,7 @@ const MONO = "ui-monospace, 'SFMono-Regular', Menlo, monospace";
 
 export function ToolCover({ tool }: { tool: ToolKey }) {
   return (
-    <span className="relative block h-[150px] overflow-hidden rounded-[10px]" aria-hidden="true">
+    <span className="relative block h-[190px] overflow-hidden rounded-[10px]" aria-hidden="true">
       {COVERS[tool]}
     </span>
   );
