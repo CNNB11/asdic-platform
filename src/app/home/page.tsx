@@ -16,9 +16,9 @@ import { Asdic, fmtDate } from "@/components/ui";
 /** Заголовок баннера. Текст выбирает владелец, здесь одно место для замены. */
 const HERO = {
   kicker: PLATFORM_NAME,
-  title: ["Точные инструменты", "для бизнеса."],
-  sub: "На основе ИИ. В рамках экспертизы.",
-  // EN: "Precision tools for business." / "Powered by AI. Bound by expertise." (когда появится английская версия)
+  title: ["Precision tools", "for business."],
+  sub: "Powered by AI. Bound by expertise.",
+  // Русский вариант заголовка выбирается, пока стоит английский
 };
 
 export const metadata: Metadata = { title: `Главная · ${PLATFORM_NAME}` };
