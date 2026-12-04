@@ -15,9 +15,10 @@ import { Asdic, fmtDate } from "@/components/ui";
 
 /** Заголовок баннера. Текст выбирает владелец, здесь одно место для замены. */
 const HERO = {
-  kicker: `${PLATFORM_NAME} · инструменты для роста бизнеса`,
-  title: ["Каждый инструмент работает сам.", "Вместе они складываются", "в стратегию."],
-  sub: "Начните с любого: анкета, расчёт цели или бренд-борд. Результат сохраняется в план ASDIC™ и не теряется.",
+  kicker: PLATFORM_NAME,
+  title: ["Точные инструменты", "для бизнеса."],
+  sub: "На основе ИИ. В рамках экспертизы.",
+  // EN: "Precision tools for business." / "Powered by AI. Bound by expertise." (когда появится английская версия)
 };
 
 export const metadata: Metadata = { title: `Главная · ${PLATFORM_NAME}` };
@@ -74,7 +75,7 @@ export default async function HomePage() {
               <span key={line}>{line} </span>
             ))}
           </h1>
-          <p className="max-w-[58ch] text-[16px] leading-[26px] text-[#e9dcdd]">{HERO.sub}</p>
+          <p className="max-w-[58ch] text-[18px] leading-[28px] text-[#f3e6e7] md:text-[22px] md:leading-[32px]">{HERO.sub}</p>
         </section>
 
         {continueSurvey ? (
