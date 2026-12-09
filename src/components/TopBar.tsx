@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { logout } from "@/app/actions";
 import { MainNav, MainNavMobile } from "./MainNav";
-import { PLATFORM_NAME } from "@/lib/platform";
+import { PLATFORM_NAME, POWERED_BY } from "@/lib/platform";
 import { currentUser } from "@/lib/auth";
 import { wallet } from "@/lib/billing/credits";
 
@@ -9,8 +9,9 @@ export function TopBar({ userName, children }: { userName: string; children?: Re
   return (
     <>
       <header className="flex items-center gap-4 border-b border-line px-4 py-3 md:px-6">
-        <Link href="/home" className="flex items-center gap-2.5 text-head" title={`${PLATFORM_NAME}: главная`}>
-          <span className="text-[19px] tracking-[0.08em]">{PLATFORM_NAME}</span>
+        <Link href="/home" className="flex flex-col leading-none text-head" title={`${PLATFORM_NAME}: главная`}>
+          <span className="text-[19px] tracking-[0.04em]">{PLATFORM_NAME}</span>
+          {POWERED_BY && <span className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[#9a9a96]">{POWERED_BY}</span>}
         </Link>
         <MainNav />
         <div className="min-w-0 flex-1">{children}</div>

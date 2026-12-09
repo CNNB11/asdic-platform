@@ -2,6 +2,7 @@ import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 import { Mark } from "./Mark";
 import { Asdic } from "./ui";
+import { PLATFORM_NAME, POWERED_BY } from "@/lib/platform";
 
 /** Шапка публичных страниц: главная, тест, доверие */
 export async function SiteHeader() {
@@ -66,7 +67,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="mx-auto max-w-6xl px-4 pb-8 md:px-6">
-        <p className="cap">© {new Date().getFullYear()} ASDIC™. Методика и платформа SWISSIN.</p>
+        <p className="cap">© {new Date().getFullYear()} {PLATFORM_NAME}{POWERED_BY ? ` · ${POWERED_BY}` : ""}. ASDIC™ — метод SWISSIN.</p>
       </div>
     </footer>
   );
