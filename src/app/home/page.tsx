@@ -18,7 +18,9 @@ const HERO = {
   kicker: PLATFORM_NAME,
   title: ["Авторские", "бизнес-системы."],
   sub: "Знания экспертов, скорость ИИ.",
-  // EN (для будущей английской версии): "Precision tools for business." / "Powered by AI. Bound by expertise."
+  // EN (для будущей английской версии): "Precision tools for business." / "Knowledge-led. AI-assisted."
+  // Слоганы (решение владельца 09.12.2026): «Knowledge-led. AI-assisted.» — платформа и обучение;
+  // «Led by Strategy, Formed by Design, Moved by Interaction» — только для компании SWISSIN и её клиентов.
 };
 
 export const metadata: Metadata = { title: `Главная · ${PLATFORM_NAME}` };
