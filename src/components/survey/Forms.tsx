@@ -20,7 +20,7 @@ export function NewSurveyForm({ action, cost }: { action: (s: SurveyFormState, f
         <label className="grid gap-1.5">
           <span className="text-head">Кто клиент и ниша</span>
           <span className="cap">Кто проводит опрос, что продаёт, где работает.</span>
-          <textarea name="client" className="field" rows={2} required placeholder="Например: производитель систем автоматики для заводов, Липецк, работаем по всей России" />
+          <textarea name="client" className="field" rows={2} required placeholder="Например: производитель систем автоматики для заводов, работаем по всей России" />
         </label>
         <label className="grid gap-1.5">
           <span className="text-head">Зачем нужен опрос</span>
@@ -142,7 +142,7 @@ export function MailForm({ action, mail }: { action: (s: SurveyFormState, fd: Fo
     <form action={formAction} className="grid gap-3">
       <label className="grid gap-1.5">
         <span className="cap">Имя отправителя</span>
-        <input name="fromName" className="field" defaultValue={mail.fromName ?? ""} placeholder="Например: Казбек, Арт Автоматика" />
+        <input name="fromName" className="field" defaultValue={mail.fromName ?? ""} placeholder="Например: Анна, отдел исследований" />
       </label>
       <label className="grid gap-1.5">
         <span className="cap">Тема приглашения</span>

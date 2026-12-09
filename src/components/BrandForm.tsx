@@ -64,7 +64,7 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
         </label>
         <label className="grid gap-1.5">
           <span className="text-head">Название компании на обложке</span>
-          <input name="companyName" defaultValue={brand.companyName ?? ""} className="field" placeholder="Например: ArtAutomation AG" />
+          <input name="companyName" defaultValue={brand.companyName ?? ""} className="field" placeholder="Например: ООО «Вектор»" />
         </label>
         <label className="grid gap-1.5">
           <span className="text-head">Для кого подготовлено</span>

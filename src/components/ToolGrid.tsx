@@ -40,7 +40,7 @@ export function ToolGrid({ items }: { items: ToolItem[] }) {
           ))}
         </div>
         <span className="text-[15px] text-[#e8e8e8]">
-          <b className="font-medium text-white">{items.length}</b> инструментов · <b className="font-medium text-white">{live}</b> работают
+          <b className="text-white">{items.length}</b> инструментов · <b className="text-white">{live}</b> работают
         </span>
       </div>
       {shown.length ? (

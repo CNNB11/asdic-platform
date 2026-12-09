@@ -192,9 +192,9 @@ export function deriveValues(sectionKey: string, values: Record<string, unknown>
     return m ? { ...values, result: m.text } : values;
   }
   if (sectionKey === "scenarios") {
-    const base = items.find((i) => i.sectionKey === "goal_math" && i.reviewStatus === "signed") ?? items.find((i) => i.sectionKey === "goal_math");
+    const base = items.find((i) => i.sectionKey === "goal_math" && (i.reviewStatus === "approved" || i.reviewStatus === "signed")) ?? items.find((i) => i.sectionKey === "goal_math");
     const m = calcScenario(values, base?.values);
-    return m ? { ...values, result: m.text } : { ...values, result: base ? values.result : "Сначала подпишите расчёт цели: сценарий считается от него." };
+    return m ? { ...values, result: m.text } : { ...values, result: base ? values.result : "Сначала сделайте расчёт цели: сценарий считается от него." };
   }
   return values;
 }
