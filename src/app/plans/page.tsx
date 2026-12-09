@@ -36,7 +36,7 @@ export default async function PlansPage() {
           <form action={createPlan} className="mt-5 grid gap-4">
             <label className="grid gap-1.5">
               <span className="text-head">Название плана</span>
-              <input name="title" className="field" placeholder="Например: Рост продаж ArtAutomation 2027" required />
+              <input name="title" className="field" placeholder="Например: Рост продаж 2027" required />
             </label>
             <label className="grid gap-1.5">
               <span className="text-head">Компания</span>

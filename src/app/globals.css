@@ -72,7 +72,7 @@ textarea.field { min-height: 96px; resize: vertical; }
 
 /* Карточки инструментов на главном экране: у каждого своя обложка (ToolCovers) и свой цвет (--tool) */
 .home-hero { display: grid; align-content: center; gap: 18px; min-height: 340px; padding: 44px 24px; border-radius: 22px 72px 22px 22px; background: radial-gradient(90% 120% at 100% 0%, #ff6a5c 0%, transparent 55%), linear-gradient(115deg, #e4343f 0%, #b3202c 38%, #5a1020 72%, #1b0a10 100%); color: #fff; }
-.home-hero-title { font-size: 34px; line-height: 1.04; letter-spacing: -.025em; font-weight: 600; color: #fff; }
+.home-hero-title { font-size: 34px; line-height: 1.04; letter-spacing: -.025em; font-weight: 400; color: #fff; }
 .home-hero-title span { display: inline; }
 @media (min-width: 768px) { .home-hero { padding: 56px 56px; } .home-hero-title { font-size: 54px; } .home-hero-title span { display: block; } }
 @media (min-width: 1200px) { .home-hero-title { font-size: 64px; } }
@@ -89,7 +89,7 @@ textarea.field { min-height: 96px; resize: vertical; }
 .tile:hover { border-color: var(--tool); }
 .tile-soon { border-style: dashed; }
 .tile-soon > span:first-child { filter: saturate(.55) brightness(.8); }
-.tile-kicker { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--tool); }
+.tile-kicker { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .02em; color: var(--tool); }
 .tile-tag { font-size: 12px; color: #e8e8e8; background: #1c1c1c; border-radius: 6px; padding: 2px 8px; }
 .tile-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 4px; padding: 8px 8px 8px 12px; border-radius: 10px; background: #1a1a1a; font-size: 13px; color: #d6d6d6; }
 .tile-btn { flex: none; font-size: 13px; color: #111; background: var(--tool); border-radius: 8px; padding: 6px 12px; white-space: nowrap; }

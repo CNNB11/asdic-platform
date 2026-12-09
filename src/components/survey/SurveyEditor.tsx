@@ -91,7 +91,7 @@ export function SurveyEditor(p: Props) {
           const showBlock = q.block && q.block !== qs[i - 1]?.block;
           return (
             <div key={q.id} className="grid gap-2">
-              {showBlock && <div className="cap mt-3 uppercase tracking-wider">{q.block}</div>}
+              {showBlock && <div className="cap mt-3">{q.block}</div>}
               <div className={`card ${isOpen ? "border-[#555]" : ""}`}>
                 <button type="button" className="flex w-full items-start gap-3 p-4 text-left" onClick={() => setOpen(isOpen ? null : q.id)}>
                   <span className="cap w-6 pt-0.5 tabular-nums">{i + 1}</span>

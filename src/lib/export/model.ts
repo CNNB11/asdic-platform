@@ -473,7 +473,7 @@ async function buildDashboard(plan: Plan, all: Item[]): Promise<Dashboard> {
       currency: s(ch[0].i.values.currency),
       rows: ch.map(({ i, c }) => ({ channel: s(i.values.channel), budget: parseNum(i.values.budget_month) ?? 0, leads: c.leads, sales: c.sales })).sort((a, b) => b.leads - a.leads),
     };
-  const gmBase = of("goal_math").find((i) => i.reviewStatus === "signed")?.values ?? first("goal_math");
+  const gmBase = of("goal_math").find((i) => i.reviewStatus === "approved" || i.reviewStatus === "signed")?.values ?? first("goal_math");
   const sc = of("scenarios")
     .map((i) => ({ i, c: calcScenario(i.values, gmBase) }))
     .filter((x): x is { i: Item; c: NonNullable<ReturnType<typeof calcScenario>> } => !!x.c);

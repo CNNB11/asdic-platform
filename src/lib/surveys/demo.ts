@@ -49,7 +49,7 @@ export const DEMO_INSIGHTS: SurveyInsights = {
   ]
 };
 
-const base = templateOf("artautomation")!.questions;
+const base = templateOf("industrial")!.questions;
 
 export const DEMO_QUESTIONS: SurveyQuestion[] = base
   .filter((q) => !q.personal && q.type !== "longtext" && q.type !== "consent")

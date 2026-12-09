@@ -69,7 +69,7 @@ export default async function HomePage() {
       <TopBar userName={user.name} />
       <main className="mx-auto grid max-w-[1320px] gap-10 px-4 py-6 md:px-8 md:py-10">
         <section className="home-hero">
-          <span className="text-[12px] uppercase tracking-[0.14em] text-[#f1d6d8]">{HERO.kicker}</span>
+          <span className="text-[13px] tracking-[0.02em] text-[#f1d6d8]">{HERO.kicker}</span>
           <h1 className="home-hero-title">
             {HERO.title.map((line) => (
               <span key={line}>{line} </span>

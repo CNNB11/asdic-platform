@@ -64,7 +64,7 @@ const WIN_FACTORS = [
 export const ASDIC: Method = {
   key: "asdic",
   name: "ASDIC™",
-  version: "0.5.0",
+  version: "0.6.0",
   author: "SWISSIN",
   stages: [
     {
@@ -399,12 +399,16 @@ export const ASDIC: Method = {
           key: "goal_math",
           title: "Расчёт цели",
           description:
-            "Сколько нужно продавать, чтобы прийти к желаемому доходу. Вписываете доход к сроку, средний чек и конверсию, платформа считает продажи, заявки и обращения в месяц и в день и говорит, насколько это реально. Решает человек.",
-          mode: "red",
+            "Сколько нужно продавать, чтобы прийти к желаемому доходу. Вписываете доход к сроку, средний чек и конверсию, платформа считает продажи, заявки и обращения в месяц и в день и говорит, насколько это реально. Цифры вносит или проверяет человек: это расчёт, а не решение. Решение принимается на уровне «Цели с цифрами».",
+          mode: "yellow",
           itemLabel: "Расчёт",
           itemLabelPlural: "Расчёты",
           titleField: "revenue_target",
           draftLimit: 3,
+          ai: {
+            task: "Заполни поля расчёта только цифрами из источников, профиля компании и записей плана. Цифру, которой там нет, не придумывай: оставь поле пустым и задай вопрос владельцу в questions.",
+            approvedOnly: true,
+          },
           fields: [
             { key: "revenue_target", label: "Желаемый доход за период", type: "number", required: true, placeholder: "90000000" },
             { key: "currency", label: "Валюта", type: "text", placeholder: "₽" },
@@ -432,7 +436,7 @@ export const ASDIC: Method = {
             },
             { key: "what_change", label: "Что меняем, чтобы цель стала реальной", help: "Средний чек, конверсия, новые сегменты, срок.", type: "longtext" },
           ],
-          requirements: [{ min: 1, label: "Подписанный расчёт" }],
+          requirements: [{ min: 1, label: "Проверенный расчёт" }],
           rubric: ["Средний чек и конверсия взяты из данных, а не на глаз", "Если цель нереальна, записано, что меняем"],
         },
         {
@@ -461,12 +465,16 @@ export const ASDIC: Method = {
           title: "Юнит-экономика",
           depth: "deep",
           description:
-            "Сколько стоит привлечь клиента и сколько он приносит: маржа с продажи, ценность клиента за всё время (LTV), окупаемость рекламы и точка безубыточности. Платформа считает сама. Решает человек. Глубокая стратегия.",
-          mode: "red",
+            "Сколько стоит привлечь клиента и сколько он приносит: маржа с продажи, ценность клиента за всё время (LTV), окупаемость рекламы и точка безубыточности. Платформа считает сама, человек проверяет исходные цифры. Глубокая стратегия.",
+          mode: "yellow",
           itemLabel: "Расчёт",
           itemLabelPlural: "Расчёты",
           titleField: "name",
           draftLimit: 3,
+          ai: {
+            task: "Заполни поля расчёта только цифрами из источников, профиля компании и записей плана. Цифру, которой там нет, не придумывай: оставь поле пустым и задай вопрос владельцу в questions.",
+            approvedOnly: true,
+          },
           fields: [
             { key: "name", label: "Продукт или сегмент", type: "text", required: true },
             { key: "currency", label: "Валюта", type: "text", placeholder: "₽" },
@@ -489,9 +497,9 @@ export const ASDIC: Method = {
                 { value: "loss", label: "Убыточная: клиент не окупается" },
               ],
             },
-            rationale,
+            { key: "what_change", label: "Что меняем, если клиент не окупается", help: "Чек, маржа, удержание или каналы.", type: "longtext" },
           ],
-          requirements: [{ min: 1, label: "Подписанный расчёт" }],
+          requirements: [{ min: 1, label: "Проверенный расчёт" }],
           rubric: ["Маржа и CAC взяты из данных", "Если клиент не окупается, записано, что меняем: чек, маржу, удержание или каналы"],
         },
         {
@@ -509,7 +517,7 @@ export const ASDIC: Method = {
             { key: "name", label: "Сценарий", type: "text", required: true, placeholder: "Цена +10%" },
             { key: "price_change", label: "Изменение среднего чека, %", type: "number", placeholder: "10" },
             { key: "conv_change", label: "Изменение конверсии в продажу, %", type: "number", placeholder: "-20" },
-            { key: "result", label: "Что будет", help: "Считается автоматически от подписанного расчёта цели.", computed: true, type: "longtext" },
+            { key: "result", label: "Что будет", help: "Считается автоматически от проверенного расчёта цели.", computed: true, type: "longtext" },
             { key: "comment", label: "Вывод и что делаем", type: "longtext" },
           ],
           requirements: [{ min: 2, label: "Хотя бы 2 сценария" }],
