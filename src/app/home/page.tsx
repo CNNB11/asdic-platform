@@ -122,7 +122,7 @@ export default async function HomePage() {
                       </>
                     }
                     action={plans.length ? { label: "Продолжить", href: last && lastInfo ? `/plans/${last.id}/${lastInfo.stageKey}` : "/plans" } : { label: "Начать план", href: "/plans" }}
-                    more={{ label: "Все планы", href: "/plans" }}
+                    more={plans.length ? [{ label: "Новый план", href: "/plans#new" }, { label: "Все планы", href: "/plans" }] : [{ label: "Все планы", href: "/plans" }]}
                   />
               ),
             },
@@ -280,7 +280,7 @@ function Tile(p: {
   tags: string[];
   status: React.ReactNode;
   action?: { label: string; href: string };
-  more?: { label: string; href: string };
+  more?: { label: string; href: string } | { label: string; href: string }[];
   soon?: boolean;
 }) {
   const t = TOOL_THEME[p.tool];
@@ -318,9 +318,13 @@ function Tile(p: {
         )}
       </div>
       {p.more && (
-        <Link href={p.more.href} className="tile-more">
-          {p.more.label} →
-        </Link>
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
+          {(Array.isArray(p.more) ? p.more : [p.more]).map((m) => (
+            <Link key={m.href} href={m.href} className="tile-more">
+              {m.label} →
+            </Link>
+          ))}
+        </div>
       )}
     </article>
   );
