@@ -7,9 +7,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { db, schema } from "@/db";
-import { isLang, localePath, makeT } from "@/i18n/core";
+import { inPhrase, isLang, localePath, makeT } from "@/i18n/core";
 import { i18n } from "@/i18n/server";
 import { RECORD } from "@/i18n/dict/record";
+import { PLAN } from "@/i18n/dict/plan";
+import { REVIEW } from "@/i18n/dict/review";
 import { METHOD } from "@/i18n/dict/method";
 import { createSession, destroySession, requireUser } from "@/lib/auth";
 import { requirePlan } from "@/lib/access";
@@ -132,7 +134,9 @@ export async function saveProfile(planId: string, _: FormState, fd: FormData): P
   const gaps = profileGaps(next);
   const back = String(fd.get("back") ?? "");
   if (!gaps.length && back.startsWith(`/plans/${planId}`)) redirect(back);
-  return gaps.length ? { ok: true, error: `Сохранено. Чтобы ИИ мог работать без догадок, заполните: ${gaps.map((g) => g.label.toLowerCase()).join(", ")}.` } : { ok: true };
+  if (!gaps.length) return { ok: true };
+  const { t, lang } = await i18n(REVIEW, PLAN);
+  return { ok: true, error: t("Сохранено. Чтобы ИИ мог работать без догадок, заполните: {list}.", { list: gaps.map((g) => inPhrase(lang, t(g.label))).join(lang === "ar" ? "، " : ", ") }) };
 }
 
 export async function updatePlan(planId: string, fd: FormData) {
@@ -304,7 +308,7 @@ export async function deleteItem(planId: string, itemId: string) {
 export async function uploadSources(planId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { user } = await requirePlan(planId);
   const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length === 0) return { error: "Выберите файлы" };
+  if (files.length === 0) return { error: (await i18n(REVIEW)).t("Выберите файлы") };
   const errors: string[] = [];
   for (const file of files) {
     const bytes = Buffer.from(await file.arrayBuffer());
@@ -335,8 +339,8 @@ export async function addNote(planId: string, _: FormState, fd: FormData): Promi
   const title = String(fd.get("title") ?? "").trim();
   const text = String(fd.get("text") ?? "").trim();
   const url = String(fd.get("url") ?? "").trim();
-  if (!title || !text) return { error: "Укажите название и текст заметки" };
-  if (url && !/^https?:\/\//.test(url)) return { error: "Ссылка должна начинаться с http:// или https://" };
+  if (!title || !text) return { error: (await i18n(REVIEW)).t("Укажите название и текст заметки") };
+  if (url && !/^https?:\/\//.test(url)) return { error: (await i18n(REVIEW)).t("Ссылка должна начинаться с http:// или https://") };
   await db.insert(schema.sources).values({ id: newId(), planId, kind: url ? "url" : "note", title, url: url || null, text, summary: "", status: "ready", addedBy: user.id });
   revalidatePath(`/plans/${planId}`, "layout");
 }
@@ -662,14 +666,15 @@ export async function reopenStage(planId: string, stageKey: string) {
 /** Вывод этапа: сохранить черновик или подписать. Любая правка подписанного вывода снова делает его черновиком. */
 export async function saveStageSummary(planId: string, stageKey: string, _: FormState, fd: FormData): Promise<FormState> {
   const { user, method } = await requirePlan(planId);
-  if (!method.stages.some((s) => s.key === stageKey)) return { error: "Этап не найден" };
+  const { t, lang } = await i18n(REVIEW);
+  if (!method.stages.some((s) => s.key === stageKey)) return { error: t("Этап не найден") };
   const { summaryFromForm, summaryGaps } = await import("@/lib/summary");
   const data = summaryFromForm(fd);
   const sign = fd.get("intent") === "sign";
-  if (!data.thesis && !data.takeaway && !data.numbers.length && !data.tasks.length && !data.chart) return { error: "Вывод пустой: напишите хотя бы главный вывод" };
+  if (!data.thesis && !data.takeaway && !data.numbers.length && !data.tasks.length && !data.chart) return { error: t("Вывод пустой: напишите хотя бы главный вывод") };
   if (sign) {
-    const gaps = summaryGaps(data);
-    if (gaps.length) return { error: `Чтобы подписать, не хватает: ${gaps.join(", ")}.` };
+    const gaps = summaryGaps(data, t);
+    if (gaps.length) return { error: t("Чтобы подписать, не хватает: {list}.", { list: gaps.join(lang === "ar" ? "، " : ", ") }) };
   }
   const now = new Date();
   const signed = sign ? { status: "signed", signedBy: user.name, signedAt: now } : { status: "draft", signedBy: null, signedAt: null };

@@ -248,9 +248,9 @@ export const CABINET: Dict = {
     ar: "تدور الكرة ببطء وتتوقف تلقائيًا إذا كان خيار «تقليل الحركة» مفعّلًا في نظامك.",
   },
   Язык: { en: "Language", ar: "اللغة" },
-  "На выбранном языке уже работают меню, главная, планы, клиенты, настройки, новый план, страница плана, этапы и записи. Остальные страницы пока на русском: их переводим по очереди.": {
-    en: "The menu, home, plans, clients, settings, new plan, the plan page, its stages and records already work in the chosen language. Other pages are still in Russian: we translate them one by one.",
-    ar: "القائمة والرئيسية والخطط والعملاء والإعدادات والخطة الجديدة وصفحة الخطة ومراحلها وسجلاتها تعمل الآن باللغة المختارة. بقية الصفحات ما زالت بالروسية: نترجمها تباعًا.",
+  "На выбранном языке уже работают меню, главная, планы, клиенты, настройки, новый план, страница плана, этапы, записи, очередь проверки, источники, профиль компании и вывод этапа. Остальные страницы пока на русском: их переводим по очереди.": {
+    en: "The menu, home, plans, clients, settings, new plan, the plan page, its stages, records, the review queue, sources, the company profile and the stage summary already work in the chosen language. Other pages are still in Russian: we translate them one by one.",
+    ar: "القائمة والرئيسية والخطط والعملاء والإعدادات والخطة الجديدة وصفحة الخطة ومراحلها وسجلاتها وقائمة المراجعة والمصادر وملف الشركة وخلاصة المرحلة تعمل الآن باللغة المختارة. بقية الصفحات ما زالت بالروسية: نترجمها تباعًا.",
   },
   Профиль: { en: "Profile", ar: "الملف الشخصي" },
   "Тариф и пополнение": { en: "Subscription and top-up", ar: "الباقة والشحن" },

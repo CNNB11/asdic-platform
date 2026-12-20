@@ -15,7 +15,7 @@ export function SummaryView({ d, compact, t = (x) => x, lang = "ru" }: { d: Stag
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 border-t border-line-2 pt-4 sm:grid-cols-3">
           {d.numbers.map((n, i) => (
             <div key={i} className="min-w-0">
-              <span className="kpi">{n.value}</span>
+              <span className="kpi" dir="auto">{n.value}</span>
               <span className="mut mt-1 block text-[14px] leading-[1.35]" dir="auto">{n.label}</span>
             </div>
           ))}
@@ -24,11 +24,11 @@ export function SummaryView({ d, compact, t = (x) => x, lang = "ru" }: { d: Stag
       {d.takeaway && <p className="prose-w text-[17px] leading-[1.45]" dir="auto">{d.takeaway}</p>}
       {!compact && d.chart && (
         <div className="grid grid-cols-1 gap-2.5">
-          <div className="lbl">{d.chart.title || t("График")}{d.chart.unit ? ` · ${d.chart.unit}` : ""}</div>
+          <div className="lbl" dir="auto">{d.chart.title || t("График")}{d.chart.unit ? ` · ${d.chart.unit}` : ""}</div>
           <div className="hb">
             {d.chart.rows.map((r, i) => (
               <Fragment key={i}>
-                <span className="min-w-0 break-words">{r.label}</span>
+                <span className="min-w-0 break-words" dir="auto">{r.label}</span>
                 <i style={{ ["--v" as string]: `${Math.round((r.value / max) * 100)}%` }} />
                 <b>{fmt(r.value, lang)}</b>
               </Fragment>
