@@ -32,42 +32,72 @@ export default async function DecidePage({ params }: PageProps<"/plans/[planId]/
     : [];
   const ev = cits.map(({ c: x, title, url }) => ({ sourceTitle: title, quote: x.quote, pageStatus: x.pageStatus, url }));
   const fx = c.fix ? describe(method, plan, items, { ...c.fix, value: "" }) : null;
+  const editable = [a, b].filter((x, i, arr) => x.editHref && arr.findIndex((y) => y.editHref === x.editHref) === i);
   return (
-    <div className="grid max-w-4xl gap-6">
-      <div>
-        <Link href={`/plans/${planId}/check?op=${op.id}`} className="cap link">
-          ← Все вопросы проверки
-        </Link>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="chip text-red-text">Красный вопрос: решает человек</span>
-          {c.kind && <span className="chip">{KIND[c.kind]}</span>}
+    <div className="grid grid-cols-1 gap-6">
+      <header className="grid grid-cols-1 gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <i className={`dot dot-red ${c.status !== "open" ? "is-done" : ""}`} aria-hidden="true" />
+            <span className={`lbl ${c.status === "open" ? "redc" : ""}`}>Решение за вами{c.kind ? ` · ${KIND[c.kind]}` : ""}</span>
+          </div>
+          <Link href={`/plans/${planId}/check?op=${op.id}`} className="btn btn-ghost btn-sm">
+            Все вопросы проверки
+          </Link>
         </div>
-        <h1 className="mt-2">{c.title}</h1>
-        <p className="prose-w mt-3">{c.why}</p>
+        <h1>{c.title}</h1>
+        <p className="prose-w">{c.why}</p>
+      </header>
+      <div className="dcg">
+        <div className="grid grid-cols-1 content-start gap-4">
+          <div className={`grid grid-cols-1 gap-3 ${same ? "" : "md:grid-cols-2"}`}>
+            <Side x={a} />
+            {!same && <Side x={b} />}
+          </div>
+          {ev.length > 0 && (
+            <section className="card card-p">
+              <h3>Цитаты, на которых держатся записи</h3>
+              <EvidenceList ev={ev} />
+            </section>
+          )}
+          {ids.length > 0 && ev.length === 0 && <p className="note-warn">У этих записей нет ни одной цитаты: это предположения.</p>}
+          {c.status === "open" && editable.length > 0 && (
+            <section className="card card-p">
+              <h3>Поправить записи самому</h3>
+              <p className="cap mt-1">Откроется запись. После правки вернитесь сюда и подпишите исход «Я исправил записи сам».</p>
+              <ul className="lvs" style={{ marginBottom: 0 }}>
+                {editable.map((x) => (
+                  <li key={x.editHref}>
+                    <Link href={x.editHref!} className="link min-w-0 break-words">
+                      {x.where}
+                    </Link>
+                    <em>{x.code}</em>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+        <aside className="dcg-side grid grid-cols-1 content-start gap-4">
+          {c.status !== "open" ? (
+            <div className="card card-p sign-card is-signed">
+              <span className="lbl">Решено</span>
+              <p className="mt-2 text-head">{c.note}</p>
+              {c.signed && (
+                <p className="cap mt-2">
+                  Подписал(а) {c.signed.by}, {fmtDate(c.signed.at)}
+                </p>
+              )}
+            </div>
+          ) : (
+            <DecisionForm
+              action={signConflict.bind(null, planId, op.id, c.id)}
+              signerName={user.name}
+              fix={c.fix && fx ? { where: fx.where, label: fx.label, proposed: c.fix.proposed, rationale: c.fix.rationale } : undefined}
+            />
+          )}
+        </aside>
       </div>
-      <div className={`grid gap-3 ${same ? "" : "md:grid-cols-2"}`}>
-        <Side x={a} />
-        {!same && <Side x={b} />}
-      </div>
-      {ev.length > 0 && (
-        <section className="card p-5">
-          <h3>Цитаты, на которых держатся записи</h3>
-          <EvidenceList ev={ev} />
-        </section>
-      )}
-      {ids.length > 0 && ev.length === 0 && <p className="card border-amber/60 px-4 py-3">У этих записей нет ни одной цитаты: это предположения.</p>}
-      {c.status !== "open" ? (
-        <p className="card px-4 py-3">
-          Решено: {c.note}
-          {c.signed ? ` Подписал(а) ${c.signed.by}, ${fmtDate(c.signed.at)}.` : ""}
-        </p>
-      ) : (
-        <DecisionForm
-          action={signConflict.bind(null, planId, op.id, c.id)}
-          signerName={user.name}
-          fix={c.fix && fx ? { where: fx.where, label: fx.label, proposed: c.fix.proposed, rationale: c.fix.rationale } : undefined}
-        />
-      )}
     </div>
   );
 }

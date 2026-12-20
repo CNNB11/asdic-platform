@@ -11,6 +11,7 @@ import { fmtNum } from "@/lib/num";
 import type { Digest } from "./digest";
 import { ROLES } from "@/method/asdic";
 import { themeOf, type ThemeKey } from "./themes";
+import { PLATFORM_NAME } from "@/lib/platform";
 
 export interface DocItem {
   title: string;
@@ -129,6 +130,9 @@ export interface DocModel {
   digest?: Digest;
   /** Платный тариф на момент сборки: белый лейбл, без водяного знака */
   paid?: boolean;
+  /** Что стоит на документе: free — водяной знак платформы, paid — строка метода, agency — без знаков. Нет поля: по paid */
+  marks?: "free" | "paid" | "agency";
+  methodVersion?: string;
   brand?: PlanBrand;
   /** Оформление на момент сборки: тема, акцент и шрифты (из фирменного стиля, своего цвета или темы) */
   style?: DocStyle;
@@ -141,6 +145,18 @@ export interface DocStyle {
   body: string;
   /** brand — из утверждённого фирменного стиля плана */
   source: "brand" | "theme";
+}
+
+/**
+ * Что стоит на документе. free: водяной знак платформы и знак метода, грифа нет.
+ * paid: без водяного знака, строка «По методу ASDIC™», гриф включён, пока его не сняли.
+ * agency: без знаков метода и платформы (свой бренд агентства).
+ */
+export function docMarks(m: DocModel) {
+  const tier = m.marks ?? (m.paid ? "paid" : "free");
+  const ver = m.methodVersion ?? m.methodLine.match(/версия\s+([\w.]+)/)?.[1] ?? "";
+  const conf = tier !== "free" && (m.brand?.confidential ?? true);
+  return { tier, ver, conf, method: tier === "agency" ? "" : `По методу ASDIC™${ver ? ` · версия ${ver}` : ""}`, platform: tier === "free" ? `Сделано в ${PLATFORM_NAME}` : "" };
 }
 
 type Plan = typeof schema.plans.$inferSelect;
@@ -321,6 +337,8 @@ function base(plan: Plan, method: Method, userName: string, paid: boolean) {
     pointA: plan.pointA,
     pointB: plan.pointB,
     paid,
+    marks: paid ? ("paid" as const) : ("free" as const),
+    methodVersion: method.version,
     brand: plan.brand ?? undefined,
   };
 }

@@ -13,6 +13,7 @@ import { extractText, storeFile, validateFile } from "@/lib/sources";
 import { runCritique, runDraft, runImprove, summarizeSource, type DraftResult, type ImproveResult, type OptionsResult, type Scope } from "@/lib/ai/ops";
 import { buildFullMarkdown, buildStageMarkdown } from "@/lib/export/markdown";
 import { metered } from "@/lib/ai/telemetry";
+import { THEME_KEYS } from "@/lib/export/themes";
 import { displayValue, findSection, type Section } from "@/method";
 import { ASDIC } from "@/method/asdic";
 import { CreditsError, canCreatePlan, ensureFor, isPaidUser } from "@/lib/billing/credits";
@@ -113,7 +114,7 @@ export async function saveProfile(planId: string, _: FormState, fd: FormData): P
   const next = { company: str("company"), pointA: str("pointA"), pointB: str("pointB"), profile };
   await db
     .update(schema.plans)
-    .set({ ...next, title: str("title") || plan.title, updatedAt: new Date() })
+    .set({ ...next, title: str("title") || plan.title, client: fd.has("client") ? str("client").slice(0, 120) : plan.client, updatedAt: new Date() })
     .where(eq(schema.plans.id, planId));
   revalidatePath(`/plans/${planId}`, "layout");
   const gaps = profileGaps(next);
@@ -525,13 +526,14 @@ export async function saveBrand(planId: string, _: FormState, fd: FormData): Pro
   const accent = str("accent", 7);
   brand.accent = fd.get("customAccent") === "on" && /^#[0-9a-f]{6}$/i.test(accent) ? accent : undefined;
   const theme = str("theme", 20);
-  brand.theme = ["consulting", "startup", "premium", "minimal"].includes(theme) ? theme : "minimal";
+  brand.theme = THEME_KEYS.includes(theme) ? theme : "minimal";
   brand.autoStyle = fd.get("autoStyle") === "on";
   brand.confidential = paid && fd.get("confidential") === "on";
   brand.ndaText = paid ? str("ndaText", 1200) : brand.ndaText;
   if (fd.get("removeLogo") === "on") {
     brand.logoKey = undefined;
     brand.logoMime = undefined;
+    brand.logoTone = undefined;
   }
   const file = fd.get("logo");
   if (file instanceof File && file.size > 0) {
@@ -551,6 +553,8 @@ export async function saveBrand(planId: string, _: FormState, fd: FormData): Pro
     }
     brand.logoKey = await storeFile(data, type.ext);
     brand.logoMime = file.type;
+    const tone = str("logoTone", 5);
+    brand.logoTone = tone === "dark" || tone === "light" ? tone : "color";
   }
   await db.update(schema.plans).set({ brand, updatedAt: new Date() }).where(eq(schema.plans.id, planId));
   revalidatePath(`/plans/${planId}/documents`);

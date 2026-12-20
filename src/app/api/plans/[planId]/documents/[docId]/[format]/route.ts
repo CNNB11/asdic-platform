@@ -3,7 +3,8 @@ import { db, schema } from "@/db";
 import { planForRoute } from "@/lib/route-auth";
 import type { DocModel } from "@/lib/export/model";
 import { renderDocx } from "@/lib/export/docx";
-import { pageChrome, renderHtml } from "@/lib/export/html";
+import { renderHtml } from "@/lib/export/html";
+import { THEME_KEYS } from "@/lib/export/themes";
 import { htmlToPdf } from "@/lib/export/pdf";
 
 export const runtime = "nodejs";
@@ -17,7 +18,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/plans/[planId]/d
   const model = doc.model as DocModel;
   // ?theme= показывает тот же документ в другой теме без пересборки
   const t = new URL(req.url).searchParams.get("theme");
-  const theme = t && ["consulting", "startup", "premium", "minimal"].includes(t) ? t : undefined;
+  const theme = t && THEME_KEYS.includes(t) ? t : undefined;
   const full = model.kind === "full";
   const base = (full ? `strategy-v${doc.version}` : `${model.stageNum}-${model.stageTitle}-v${doc.version}`).toLowerCase();
   const name = (ext: string) => `attachment; filename="${base}.${ext}"; filename*=UTF-8''${encodeURIComponent(`${plan.title} · ${full ? "Стратегия" : model.stageTitle} v${doc.version}.${ext}`)}`;
@@ -27,7 +28,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/plans/[planId]/d
     return new Response(new Uint8Array(buf), { headers: { "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "content-disposition": name("docx") } });
   }
   if (format === "pdf") {
-    const buf = await htmlToPdf(await renderHtml(model, theme), pageChrome(model));
+    const buf = await htmlToPdf(await renderHtml(model, theme));
     return new Response(new Uint8Array(buf), { headers: { "content-type": "application/pdf", "content-disposition": name("pdf") } });
   }
   if (format === "web") return new Response(await renderHtml(model, theme), { headers: { "content-type": "text/html; charset=utf-8", "content-disposition": name("html") } });

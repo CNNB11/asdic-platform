@@ -16,14 +16,14 @@ export function CheckinForm({
 }) {
   const [state, act] = useActionState(action, undefined);
   return (
-    <form action={act} className="grid gap-4">
-      <label className="grid max-w-56 gap-1.5">
+    <form action={act} className="grid grid-cols-1 gap-4">
+      <label className="grid gap-1.5">
         <span className="cap">Дата сверки</span>
         <input type="date" name="periodDate" defaultValue={date} className="field" required />
       </label>
       <div className="grid gap-3">
         {goals.map((g) => (
-          <div key={g.id} className="grid items-end gap-2 md:grid-cols-[1fr_10rem_1fr]">
+          <div key={g.id} className="grid grid-cols-1 gap-2 border-t border-line pt-3">
             <span className="text-head">
               {g.title}
               {g.last && <span className="cap block">прошлый факт: {g.last}</span>}
@@ -38,7 +38,7 @@ export function CheckinForm({
       </div>
       <ErrorNote text={state?.error} />
       <div className="flex items-center gap-3">
-        <Submit>Сохранить факт</Submit>
+        <Submit className="btn btn-primary btn-plain">Сохранить факт</Submit>
         {state?.ok && <span className="cap">Сохранено</span>}
       </div>
     </form>

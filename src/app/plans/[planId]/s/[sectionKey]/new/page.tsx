@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requirePlan, sectionOr404 } from "@/lib/access";
 import { saveItem } from "@/app/actions";
 import type { OptionsResult } from "@/lib/ai/ops";
 import { ItemForm } from "@/components/ItemForm";
-import { ModeChip } from "@/components/ui";
+import { LevelHead, NextLevels } from "@/components/LevelHead";
 import { planItems } from "@/lib/data";
 import { linkOptions } from "@/lib/links";
 
@@ -41,23 +40,23 @@ export default async function NewItemPage({ params, searchParams }: PageProps<"/
 
   const options = linkOptions(method, await planItems(planId), section.key);
   return (
-    <div className="grid max-w-3xl gap-6">
-      <div>
-        <Link href={`${base}/${stage.key}`} className="cap link">
-          ← {stage.title} · {stage.titleRu}
-        </Link>
-        <h1 className="mt-2">{section.mode === "red" ? `Решение: ${section.title}` : `Новая запись: ${section.title}`}</h1>
-        <div className="mt-2">
-          <ModeChip mode={section.mode} />
-        </div>
-        <p className="prose-w mt-3">{section.description}</p>
+    <div className="max-w-6xl">
+      <LevelHead
+        stage={stage}
+        section={section}
+        title={section.mode === "red" ? section.title : `Новая запись: ${section.title}`}
+        desc={section.description}
+        backHref={hidden.op ? `${base}/ops/${hidden.op}` : `${base}/${stage.key}`}
+        backLabel={hidden.op ? "Назад к вариантам" : "Назад к этапу"}
+      >
         {chosen && (
-          <p className="card mt-4 px-4 py-3">
-            Форма заполнена вариантом ИИ «{chosen.title}». Перед подписью перепишите поля своими словами там, где вы видите иначе. Обоснование выбора остаётся за вами.
+          <p className="banner max-w-3xl">
+            <i className="dot dot-yellow" aria-hidden="true" />
+            <span>Форма заполнена вариантом ИИ «{chosen.title}». Перед подписью перепишите поля своими словами там, где вы видите иначе. Обоснование выбора остаётся за вами.</span>
           </p>
         )}
-        {hidden.op && !chosen && <p className="card mt-4 px-4 py-3">Вы записываете своё решение. Варианты ИИ сохранятся в записи как рассмотренные.</p>}
-      </div>
+        {hidden.op && !chosen && <p className="banner max-w-3xl">Вы записываете своё решение. Варианты ИИ сохранятся в записи как рассмотренные.</p>}
+      </LevelHead>
       <ItemForm
         section={section}
         values={values}
@@ -67,6 +66,7 @@ export default async function NewItemPage({ params, searchParams }: PageProps<"/
         signerName={user.name}
         linkOptions={options}
         links={chosen?.basedOn ?? []}
+        aside={<NextLevels stage={stage} section={section} />}
       />
     </div>
   );

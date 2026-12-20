@@ -47,7 +47,7 @@ export function FieldInput({ f, value, name }: { f: FieldDef; value?: unknown; n
   if (f.type === "bool")
     return (
       <label className="flex items-center gap-2 text-head">
-        <input type="checkbox" name={n} defaultChecked={value === true || value === "true"} className="size-4 accent-head" /> Да
+        <input type="checkbox" name={n} defaultChecked={value === true || value === "true"} className="check" /> Да
       </label>
     );
   return <input id={n} name={n} defaultValue={v} placeholder={f.placeholder} className="field" type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"} required={f.required} />;
@@ -163,9 +163,9 @@ export const ORIGIN_LABEL: Record<string, string> = {
 };
 
 export function ItemBadge({ red, status }: { red: boolean; status: string }) {
-  if (red) return status === "signed" ? <span className="cap text-red-text">подписано</span> : <span className="cap text-amber-text">не подписано</span>;
-  if (status === "unreviewed") return <span className="cap text-amber-text">требует проверки</span>;
-  return <span className="cap">проверено</span>;
+  if (red) return status === "signed" ? <span className="chip chip-ok">подписано</span> : <span className="chip chip-wait">ждёт подписи</span>;
+  if (status === "unreviewed") return <span className="chip chip-draft">черновик, ждёт проверки</span>;
+  return <span className="chip chip-ok">принято</span>;
 }
 
 /** Где ограничить объём контекста для ИИ */
@@ -176,15 +176,13 @@ export function ScopePicker() {
     { v: "none", t: "Только этот уровень", d: "Записи этого уровня и все источники" },
   ];
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-1.5 text-head">Что учитывать</legend>
+    <fieldset className="grid gap-2.5">
+      <legend className="mb-2 text-head">Что учитывать</legend>
       {opts.map((o, i) => (
-        <label key={o.v} className="flex items-start gap-2.5">
-          <input type="radio" name="scope" value={o.v} defaultChecked={i === 0} className="mt-1.5 accent-head" />
-          <span>
-            <span className="text-head">{o.t}</span>
-            <span className="cap block">{o.d}</span>
-          </span>
+        <label key={o.v} className="opt">
+          <input type="radio" name="scope" value={o.v} defaultChecked={i === 0} className="sr-only" />
+          <span className="block text-head">{o.t}</span>
+          <span className="cap block">{o.d}</span>
         </label>
       ))}
     </fieldset>
