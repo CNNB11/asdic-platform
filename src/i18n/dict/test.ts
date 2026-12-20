@@ -153,9 +153,9 @@ export const TEST: Dict = {
     ar: "ستنشئ خطة بالنقطتين A وB وتنتقل مباشرة إلى مرحلة «{name}». الذكاء الاصطناعي يقترح المسودات، وأنت تراجعها وتوقّع القرارات التي تبقى للإنسان. التسجيل مجاني، ومعه {n} رصيدًا للبداية.",
   },
   "Начать бесплатно": { en: "Start free", ar: "ابدأ مجانًا" },
-  "В кабинете на вашем языке уже работают меню, главная, планы, клиенты, настройки, страница плана, этапы, записи, очередь проверки, источники, профиль компании, вывод этапа, шаги ИИ и проверка плана. Остальные страницы пока на русском.": {
-    en: "In the workspace the menu, home, plans, clients, settings, the plan page, its stages, records, the review queue, sources, the company profile, the stage summary, AI steps and the plan check already work in your language. Other pages are still in Russian.",
-    ar: "في مساحة العمل تعمل القائمة والرئيسية والخطط والعملاء والإعدادات وصفحة الخطة ومراحلها وسجلاتها وقائمة المراجعة والمصادر وملف الشركة وخلاصة المرحلة وخطوات الذكاء الاصطناعي وفحص الخطة بلغتك. بقية الصفحات ما زالت بالروسية.",
+  "В кабинете на вашем языке уже работают меню, главная, планы, клиенты, настройки и весь план стратегии: этапы, записи, проверка, документы, контроль и команда. Инструменты и оплата пока на русском.": {
+    en: "In the workspace the menu, home, plans, clients, settings and the whole strategy plan already work in your language: stages, records, checks, documents, control and team. Tools and billing are still in Russian.",
+    ar: "في مساحة العمل تعمل بلغتك القائمة والرئيسية والخطط والعملاء والإعدادات وخطة الاستراتيجية كاملة: المراحل والسجلات والفحص والمستندات والمتابعة والفريق. الأدوات والدفع ما زالت بالروسية.",
   },
   "Результат сохранён по этой ссылке. Тест показывает картину по вашим ответам и не заменяет разбор с экспертом.": {
     en: "The result is saved at this link. The test shows the picture based on your answers and does not replace a review with an expert.",

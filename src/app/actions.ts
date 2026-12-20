@@ -13,6 +13,8 @@ import { RECORD } from "@/i18n/dict/record";
 import { PLAN } from "@/i18n/dict/plan";
 import { REVIEW } from "@/i18n/dict/review";
 import { AISTEP } from "@/i18n/dict/aistep";
+import { DOCS } from "@/i18n/dict/docs";
+import { CONTROL } from "@/i18n/dict/control";
 import { METHOD } from "@/i18n/dict/method";
 import { createSession, destroySession, requireUser } from "@/lib/auth";
 import { requirePlan } from "@/lib/access";
@@ -612,10 +614,10 @@ export async function saveBrand(planId: string, _: FormState, fd: FormData): Pro
   }
   const file = fd.get("logo");
   if (file instanceof File && file.size > 0) {
-    if (file.size > 2 * 1024 * 1024) return { error: "Логотип больше 2 МБ" };
+    if (file.size > 2 * 1024 * 1024) return { error: (await i18n(DOCS)).t("Логотип больше 2 МБ") };
     const type = LOGO_TYPES[file.type];
     const bytes = Buffer.from(await file.arrayBuffer());
-    if (!type || !type.check(bytes)) return { error: "Логотип: подойдёт PNG, JPG или SVG" };
+    if (!type || !type.check(bytes)) return { error: (await i18n(DOCS)).t("Логотип: подойдёт PNG, JPG или SVG") };
     let data = bytes;
     if (file.type === "image/svg+xml") {
       // SVG показывается как картинка, но скрипты и ссылки всё равно вырезаем
@@ -623,7 +625,7 @@ export async function saveBrand(planId: string, _: FormState, fd: FormData): Pro
       try {
         data = Buffer.from(sanitizeSvg(bytes.toString("utf8"), ""), "utf8");
       } catch {
-        return { error: "Логотип: SVG не читается" };
+        return { error: (await i18n(DOCS)).t("Логотип: SVG не читается") };
       }
     }
     brand.logoKey = await storeFile(data, type.ext);
@@ -870,14 +872,15 @@ export async function disableControl(planId: string) {
 export async function saveCheckins(planId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { user } = await requirePlan(planId);
   const date = String(fd.get("periodDate") ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Укажите дату сверки" };
+  const { t } = await i18n(CONTROL);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: t("Укажите дату сверки") };
   const goals = await db.select().from(schema.items).where(and(eq(schema.items.planId, planId), eq(schema.items.sectionKey, "goals")));
   let saved = 0;
   for (const g of goals) {
     const raw = String(fd.get(`v_${g.id}`) ?? "");
     if (!raw.trim()) continue;
     const value = normalizeNumInput(raw);
-    if (value === null || value === "") return { error: `Факт по цели «${String(g.values.goal ?? "")}»: нужно число` };
+    if (value === null || value === "") return { error: t("Факт по цели «{goal}»: нужно число", { goal: String(g.values.goal ?? "") }) };
     const note = String(fd.get(`n_${g.id}`) ?? "").trim().slice(0, 1000);
     await db
       .insert(schema.goalCheckins)
@@ -885,7 +888,7 @@ export async function saveCheckins(planId: string, _: FormState, fd: FormData): 
       .onConflictDoUpdate({ target: [schema.goalCheckins.itemId, schema.goalCheckins.periodDate], set: { value, note, createdBy: user.name, createdAt: new Date() } });
     saved++;
   }
-  if (!saved) return { error: "Впишите факт хотя бы по одной цели" };
+  if (!saved) return { error: t("Впишите факт хотя бы по одной цели") };
   revalidatePath(`/plans/${planId}`, "layout");
   return { ok: true };
 }

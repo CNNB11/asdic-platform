@@ -69,5 +69,7 @@ export const SHELL: Dict = {
   "Напишите имя: им подписываются решения и документы.": { en: "Enter a name: decisions and documents are signed with it.", ar: "اكتب الاسم: به تُوقَّع القرارات والمستندات." },
   "Сохранено.": { en: "Saved.", ar: "تم الحفظ." },
   Сохранить: { en: "Save", ar: "حفظ" },
+  Копировать: { en: "Copy", ar: "نسخ" },
+  Скопировано: { en: "Copied", ar: "تم النسخ" },
   "Сохраняю…": { en: "Saving…", ar: "جارٍ الحفظ…" },
 };

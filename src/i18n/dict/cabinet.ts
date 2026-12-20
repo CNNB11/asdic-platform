@@ -248,9 +248,9 @@ export const CABINET: Dict = {
     ar: "تدور الكرة ببطء وتتوقف تلقائيًا إذا كان خيار «تقليل الحركة» مفعّلًا في نظامك.",
   },
   Язык: { en: "Language", ar: "اللغة" },
-  "На выбранном языке уже работают меню, главная, планы, клиенты, настройки, новый план, страница плана, этапы, записи, очередь проверки, источники, профиль компании, вывод этапа, шаги ИИ и проверка плана. Остальные страницы пока на русском: их переводим по очереди.": {
-    en: "The menu, home, plans, clients, settings, new plan, the plan page, its stages, records, the review queue, sources, the company profile, the stage summary, AI steps and the plan check already work in the chosen language. Other pages are still in Russian: we translate them one by one.",
-    ar: "القائمة والرئيسية والخطط والعملاء والإعدادات والخطة الجديدة وصفحة الخطة ومراحلها وسجلاتها وقائمة المراجعة والمصادر وملف الشركة وخلاصة المرحلة وخطوات الذكاء الاصطناعي وفحص الخطة تعمل الآن باللغة المختارة. بقية الصفحات ما زالت بالروسية: نترجمها تباعًا.",
+  "На выбранном языке уже работают меню, главная, планы, клиенты, настройки, новый план и весь план стратегии: этапы, записи, проверка, документы, контроль и команда. Инструменты и оплата пока на русском: их переводим по очереди.": {
+    en: "The menu, home, plans, clients, settings, new plan and the whole strategy plan already work in the chosen language: stages, records, checks, documents, control and team. Tools and billing are still in Russian: we translate them one by one.",
+    ar: "القائمة والرئيسية والخطط والعملاء والإعدادات والخطة الجديدة وخطة الاستراتيجية كاملة تعمل الآن باللغة المختارة: المراحل والسجلات والفحص والمستندات والمتابعة والفريق. الأدوات والدفع ما زالت بالروسية: نترجمها تباعًا.",
   },
   Профиль: { en: "Profile", ar: "الملف الشخصي" },
   "Тариф и пополнение": { en: "Subscription and top-up", ar: "الباقة والشحن" },
