@@ -35,7 +35,7 @@ export function LevelHead({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="grid gap-3">
+    <header className="grid grid-cols-1 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <i className={`dot dot-${section.mode} ${done ? "is-done" : ""}`} aria-hidden="true" />
