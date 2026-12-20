@@ -4,7 +4,7 @@ import { displayValue } from "@/method";
 /** ASDIC™: знак ™ 0,3 высоты строки, верх по верху букв, цвет основного текста */
 export function Asdic() {
   return (
-    <span className="whitespace-nowrap">
+    <span className="whitespace-nowrap" dir="ltr">
       ASDIC<sup style={{ fontSize: "0.42em", top: "-0.95em", color: "var(--text)", marginLeft: "0.05em" }}>™</sup>
     </span>
   );

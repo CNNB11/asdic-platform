@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { newId } from "@/lib/ids";
 import { score, validAnswers } from "@/lib/readiness";
+import { localePath } from "@/i18n/core";
+import { getLang } from "@/i18n/server";
 
 export type TestState = { error?: string } | undefined;
 
@@ -31,5 +33,6 @@ export async function submitReadiness(_: TestState, fd: FormData): Promise<TestS
     consentData: true,
     consentNews: fd.get("consent_news") === "on",
   });
-  redirect(`/test/r/${id}`);
+  // Результат открывается на том же языке, на котором человек проходил тест
+  redirect(localePath(await getLang(), `/test/r/${id}`));
 }

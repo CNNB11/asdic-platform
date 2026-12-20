@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/i18n/client";
+import { SITE } from "@/i18n/dict/site";
 
 type Mode = "dark" | "light" | "system";
 
@@ -27,12 +29,13 @@ function store(mode: Mode) {
 
 /** Кнопка рядом с именем: переключает светлую и тёмную тему */
 export function ThemeToggle({ className = "" }: { className?: string }) {
+  const { t } = useI18n(SITE);
   return (
     <button
       type="button"
       className={`theme-btn ${className}`}
-      aria-label="Сменить тему: светлая или тёмная"
-      title="Светлая или тёмная тема"
+      aria-label={t("Сменить тему: светлая или тёмная")}
+      title={t("Светлая или тёмная тема")}
       onClick={() => store(document.documentElement.dataset.theme === "light" ? "dark" : "light")}
     >
       <i />
