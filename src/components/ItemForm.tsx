@@ -43,7 +43,7 @@ export function ItemForm({
           <div className="mt-3 grid max-h-72 gap-1.5 overflow-y-auto">
             {linkOptions.map((o) => (
               <label key={o.id} className="flex items-start gap-2.5">
-                <input type="checkbox" name="links" value={o.id} defaultChecked={links?.includes(o.id)} className="mt-1.5 accent-white" />
+                <input type="checkbox" name="links" value={o.id} defaultChecked={links?.includes(o.id)} className="mt-1.5 accent-head" />
                 <span>
                   {o.title} <span className="cap">· {o.level}</span>
                 </span>

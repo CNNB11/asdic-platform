@@ -27,7 +27,7 @@ export function ProfileForm({ action, title, fields, back }: { action: (s: FormS
         return (
           <label key={f.key} className="grid gap-1.5">
             <span className="text-head">
-              {f.label} {f.required ? <span className={empty ? "text-amber" : "cap"}>{empty ? "· нужно заполнить" : "· обязательно"}</span> : <span className="cap">· по желанию</span>}
+              {f.label} {f.required ? <span className={empty ? "text-amber-text" : "cap"}>{empty ? "· нужно заполнить" : "· обязательно"}</span> : <span className="cap">· по желанию</span>}
             </span>
             <span className="cap">{f.help}</span>
             {(f.rows ?? 2) > 1 ? (
@@ -38,8 +38,8 @@ export function ProfileForm({ action, title, fields, back }: { action: (s: FormS
           </label>
         );
       })}
-      {state?.error && <p className={`rounded-lg border px-3 py-2 text-sm text-head ${state.ok ? "border-amber/60 bg-amber/10" : "border-red/50 bg-red/10"}`}>{state.error}</p>}
-      {state?.ok && !state.error && <p className="rounded-lg border border-green/50 bg-green/10 px-3 py-2 text-sm text-head">Сохранено. ИИ будет опираться на этот профиль.</p>}
+      {state?.error && <p className={`${state.ok ? "note-warn" : "note-err"}`}>{state.error}</p>}
+      {state?.ok && !state.error && <p className="note-ok">Сохранено. ИИ будет опираться на этот профиль.</p>}
       <div>
         <Submit>Сохранить профиль</Submit>
       </div>

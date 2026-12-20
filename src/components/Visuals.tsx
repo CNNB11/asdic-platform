@@ -72,7 +72,7 @@ export async function Visuals({
         </p>
       )}
       {edited && <p className="text-head">Правка готова: новая версия сверху, прежняя сохранена ниже.</p>}
-      {error && <p className="text-red">{error}</p>}
+      {error && <p className="text-red-text">{error}</p>}
 
       {provider && (
         <form action={generateVisual.bind(null, planId, item.id)} className="flex flex-wrap items-end gap-3">

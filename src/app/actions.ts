@@ -63,6 +63,16 @@ export async function logout() {
   redirect("/login");
 }
 
+/** Настройки: имя, которым подписаны решения и документы */
+export async function saveAccount(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const name = String(fd.get("name") ?? "").trim().slice(0, 80);
+  if (name.length < 2) return { error: "Напишите имя: им подписываются решения и документы." };
+  await db.update(schema.users).set({ name }).where(eq(schema.users.id, user.id));
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 // ---------- планы ----------
 
 export async function createPlan(fd: FormData) {
@@ -76,6 +86,7 @@ export async function createPlan(fd: FormData) {
     methodKey: ASDIC.key,
     methodVersion: ASDIC.version,
     title,
+    client: String(fd.get("client") ?? "").trim().slice(0, 80),
     company: String(fd.get("company") ?? "").trim(),
     pointA: String(fd.get("pointA") ?? "").trim(),
     pointB: String(fd.get("pointB") ?? "").trim(),

@@ -192,7 +192,7 @@ export default function Home() {
               </div>
               <p className="cap">Выгрузка в PDF, Word, Markdown и веб-страницу, четыре темы оформления, ваш логотип на титуле.</p>
             </div>
-            <a href="/primer/zerno-strategiya.html" target="_blank" className="card block min-w-0 overflow-hidden p-2 hover:border-[#444]">
+            <a href="/primer/zerno-strategiya.html" target="_blank" className="card block min-w-0 overflow-hidden p-2 hover:border-line-2">
               <img src="/home/pages-dark.webp" alt="Страницы примера стратегии «Зерно: рост 2027» в тёмной теме" className="w-full rounded-[8px]" loading="lazy" />
             </a>
           </div>

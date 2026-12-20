@@ -74,13 +74,13 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
           </p>
         )}
         {sp.changed && <p className="card p-4 text-head">Тариф меняется. Новые кредиты появятся после списания разницы, обычно в течение минуты.</p>}
-        {sp.err && <p className="card border-red p-4 text-red">{one(sp.err)}</p>}
+        {sp.err && <p className="card border-red p-4 text-red-text">{one(sp.err)}</p>}
 
         <section className="grid gap-4 md:grid-cols-3">
           <div className="card p-5">
             <div className="cap">Тариф</div>
             <div className="mt-1 text-2xl text-head">{w.tier.name}</div>
-            {user.subscriptionStatus === "past_due" && <p className="cap mt-1 text-red">Платёж не прошёл. Обновите карту в кабинете оплаты.</p>}
+            {user.subscriptionStatus === "past_due" && <p className="cap mt-1 text-red-text">Платёж не прошёл. Обновите карту в кабинете оплаты.</p>}
             {hasSub && (
               <form action={openPortal} className="mt-3">
                 <button className="btn">Карта, счета, отмена</button>

@@ -48,7 +48,7 @@ export function ReadinessTest() {
                 key={o}
                 type="button"
                 onClick={() => pick(i)}
-                className={`w-full rounded-[10px] border px-4 py-3 text-left text-[15px] transition-colors hover:border-[#777] ${answers[q.id] === i ? "border-head text-head" : "border-line text-text"}`}
+                className={`w-full rounded-[10px] border px-4 py-3 text-left text-[15px] transition-colors hover:border-line-2 ${answers[q.id] === i ? "border-head text-head" : "border-line text-text"}`}
               >
                 {o}
               </button>
@@ -75,13 +75,13 @@ export function ReadinessTest() {
             <input name="email" type="email" className="field" required autoComplete="email" placeholder="name@company.ru" />
           </label>
           <label className="flex items-start gap-3">
-            <input type="checkbox" name="consent_data" required className="mt-1 size-4 flex-none accent-white" />
+            <input type="checkbox" name="consent_data" required className="mt-1 size-4 flex-none accent-head" />
             <span className="text-[14px] leading-[21px]">
               Даю согласие на обработку моей почты, чтобы сохранить результат теста. <Link className="link" href="/trust#data" target="_blank">Как мы храним данные</Link>
             </span>
           </label>
           <label className="flex items-start gap-3">
-            <input type="checkbox" name="consent_news" className="mt-1 size-4 flex-none accent-white" />
+            <input type="checkbox" name="consent_news" className="mt-1 size-4 flex-none accent-head" />
             <span className="text-[14px] leading-[21px]">Хочу получать письма ASDIC™ о стратегии и новых инструментах, не чаще раза в месяц. Можно отказаться в любой момент.</span>
           </label>
           <ErrorNote text={state?.error} />

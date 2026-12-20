@@ -39,7 +39,7 @@ export default async function DecidePage({ params }: PageProps<"/plans/[planId]/
           ← Все вопросы проверки
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="chip text-red">Красный вопрос: решает человек</span>
+          <span className="chip text-red-text">Красный вопрос: решает человек</span>
           {c.kind && <span className="chip">{KIND[c.kind]}</span>}
         </div>
         <h1 className="mt-2">{c.title}</h1>

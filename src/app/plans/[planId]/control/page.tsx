@@ -12,10 +12,10 @@ import { fmtNum, parseNum, ruDay } from "@/lib/num";
 const STATE_COLOR: Record<GoalState, string> = {
   done: "text-green",
   on_track: "text-green",
-  behind: "text-amber",
-  far_behind: "text-red",
+  behind: "text-amber-text",
+  far_behind: "text-red-text",
   no_data: "text-muted",
-  no_number: "text-amber",
+  no_number: "text-amber-text",
 };
 
 /** Контроль: после закрытия Strategy план сверяется с фактом по окну (неделя, месяц, квартал) */
@@ -96,7 +96,7 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
       )}
 
       {late && (
-        <div className="rounded-lg border border-amber/60 bg-amber/10 px-4 py-3 text-head">
+        <div className="note-warn">
           Пора внести факт за {ruDay(late.date)}: не заполнено целей {late.missing}.
         </div>
       )}
@@ -135,7 +135,7 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
               {"expected" in st && st.expected != null && (
                 <p className="text-sm">
                   К этой дате по плану: <span className="text-head">{fmtNum(Math.round(st.expected * 100) / 100)}</span> {unit}. Отклонение:{" "}
-                  <span className={st.deviation! >= 0 === st.b! >= st.a! ? "text-green" : "text-red"}>
+                  <span className={st.deviation! >= 0 === st.b! >= st.a! ? "text-green" : "text-red-text"}>
                     {st.deviation! > 0 ? "+" : ""}
                     {fmtNum(Math.round(st.deviation! * 100) / 100)} {unit}
                   </span>

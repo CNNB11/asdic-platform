@@ -92,7 +92,7 @@ export function SurveyEditor(p: Props) {
           return (
             <div key={q.id} className="grid gap-2">
               {showBlock && <div className="cap mt-3">{q.block}</div>}
-              <div className={`card ${isOpen ? "border-[#555]" : ""}`}>
+              <div className={`card ${isOpen ? "border-line-2" : ""}`}>
                 <button type="button" className="flex w-full items-start gap-3 p-4 text-left" onClick={() => setOpen(isOpen ? null : q.id)}>
                   <span className="cap w-6 pt-0.5 tabular-nums">{i + 1}</span>
                   <span className="grid flex-1 gap-1">
@@ -191,12 +191,12 @@ export function SurveyEditor(p: Props) {
                             + Вариант
                           </button>
                           <label className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" className="accent-white" checked={!!q.other} onChange={(e) => upd(i, { other: e.target.checked || undefined })} />
+                            <input type="checkbox" className="accent-head" checked={!!q.other} onChange={(e) => upd(i, { other: e.target.checked || undefined })} />
                             «Другое: уточните»
                           </label>
                           {q.type === "single" && (
                             <label className="flex items-center gap-2 text-sm">
-                              <input type="checkbox" className="accent-white" checked={!!q.segment} onChange={(e) => upd(i, { segment: e.target.checked || undefined })} />
+                              <input type="checkbox" className="accent-head" checked={!!q.segment} onChange={(e) => upd(i, { segment: e.target.checked || undefined })} />
                               Сегмент для фильтров и сравнения
                             </label>
                           )}
@@ -241,7 +241,7 @@ export function SurveyEditor(p: Props) {
                             <label key={o.id} className="chip cursor-pointer">
                               <input
                                 type="checkbox"
-                                className="accent-white"
+                                className="accent-head"
                                 checked={q.showIf!.anyOf.includes(o.id)}
                                 onChange={(e) => upd(i, { showIf: { q: parent.id, anyOf: e.target.checked ? [...q.showIf!.anyOf, o.id] : q.showIf!.anyOf.filter((x) => x !== o.id) } })}
                               />
@@ -254,11 +254,11 @@ export function SurveyEditor(p: Props) {
 
                     <div className="flex flex-wrap items-center gap-4 text-sm">
                       <label className="flex items-center gap-2">
-                        <input type="checkbox" className="accent-white" checked={!!q.required} onChange={(e) => upd(i, { required: e.target.checked || undefined })} />
+                        <input type="checkbox" className="accent-head" checked={!!q.required} onChange={(e) => upd(i, { required: e.target.checked || undefined })} />
                         Обязательный
                       </label>
                       <label className="flex items-center gap-2">
-                        <input type="checkbox" className="accent-white" checked={!!q.callReady} onChange={(e) => upd(i, { callReady: e.target.checked || undefined })} />
+                        <input type="checkbox" className="accent-head" checked={!!q.callReady} onChange={(e) => upd(i, { callReady: e.target.checked || undefined })} />
                         Вопрос «готовы к звонку»
                       </label>
                       <label className="flex items-center gap-2">
@@ -283,7 +283,7 @@ export function SurveyEditor(p: Props) {
                       <button type="button" className="btn btn-ghost" onClick={() => add(i)}>
                         + Вопрос ниже
                       </button>
-                      <button type="button" className="btn btn-ghost ml-auto text-red" onClick={() => remove(i)}>
+                      <button type="button" className="btn btn-ghost ml-auto text-red-text" onClick={() => remove(i)}>
                         Удалить вопрос
                       </button>
                     </div>
@@ -321,7 +321,7 @@ export function SurveyEditor(p: Props) {
         </button>
         {dirty && !pending && <span className="cap">Есть несохранённые изменения</span>}
         {!dirty && state?.ok && <span className="cap">{state.ok}</span>}
-        {state?.error && <span className="text-sm text-red">{state.error}</span>}
+        {state?.error && <span className="text-sm text-red-text">{state.error}</span>}
       </div>
     </form>
   );

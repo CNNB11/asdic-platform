@@ -7,7 +7,7 @@ import { Asdic } from "./ui";
 export async function SiteHeader() {
   const user = await currentUser();
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-black/90 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:px-6">
         <Link href="/" className="flex items-center gap-2.5 text-head">
           <Mark size={28} />
