@@ -4,7 +4,10 @@ import { PDFDocument } from "pdf-lib";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** HTML → PDF. Колонтитулы на всех страницах, кроме обложки (у неё нулевые поля через @page :first). */
+/**
+ * HTML → PDF. Документ стратегии сам задаёт поля, фон и колонтитулы через CSS (@page), для него chrome не передаётся.
+ * С chrome (анкеты) колонтитулы ставит Chromium на всех страницах, кроме обложки.
+ */
 export async function htmlToPdf(html: string, chrome?: { left: string; right: string; footer: string; confidential: boolean }): Promise<Buffer> {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium",
@@ -13,9 +16,10 @@ export async function htmlToPdf(html: string, chrome?: { left: string; right: st
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "load" });
+    const opts = { preferCSSPageSize: true, printBackground: true } as const;
+    if (!chrome) return Buffer.from(await page.pdf(opts));
     const box = "font-family:sans-serif;font-size:7.5px;color:#8a8a87;width:100%;padding:0 18mm;display:flex;justify-content:space-between;letter-spacing:.04em";
     const right = chrome?.confidential ? `<span style="color:#e4343f;text-transform:uppercase;letter-spacing:.14em">${esc(chrome.right)}</span>` : `<span>${esc(chrome?.right ?? "")}</span>`;
-    const opts = { preferCSSPageSize: true, printBackground: true } as const;
     // Обложка без колонтитулов, остальное с ними; потом склеиваем
     const cover = await page.pdf({ ...opts, pageRanges: "1" });
     let body: Uint8Array | null = null;

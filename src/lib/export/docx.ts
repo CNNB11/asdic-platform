@@ -1,6 +1,6 @@
 import "server-only";
 import { AlignmentType, BorderStyle, Document, ExternalHyperlink, Footer, Header, HeadingLevel, ImageRun, Packer, PageBreak, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
-import { docParts, type DocModel } from "./model";
+import { docMarks, docParts, type DocModel } from "./model";
 import { readStored } from "@/lib/sources";
 import { fmtNum } from "@/lib/num";
 import { DEFAULT_NDA } from "./html";
@@ -14,7 +14,8 @@ const t = (text: string, o: { color?: string; size?: number; sup?: boolean; bold
 export async function renderDocx(m: DocModel): Promise<Buffer> {
   const ps: (Paragraph | Table)[] = [];
   const full = m.kind === "full";
-  const conf = !!(m.paid && m.brand?.confidential);
+  const marks = docMarks(m);
+  const conf = marks.conf;
   const logo = await logoRun(m);
   if (logo) ps.push(new Paragraph({ children: [logo] }));
   else if (m.paid) ps.push(new Paragraph({ children: [t(m.brand?.companyName || m.company.split(/[.\n]/)[0].slice(0, 80))] }));
@@ -131,7 +132,7 @@ export async function renderDocx(m: DocModel): Promise<Buffer> {
       {
         properties: { titlePage: true },
         headers: { default: new Header({ children: [new Paragraph({ children: [t(m.brand?.companyName || m.planTitle, { color: GREY, size: 15 }), ...(conf ? [t("   КОНФИДЕНЦИАЛЬНО", { color: RED, size: 15 })] : [])] })] }), first: new Header({ children: [] }) },
-        footers: { default: new Footer({ children: m.paid ? [] : [new Paragraph({ children: [t("Сделано на платформе ASDIC™ · бесплатная версия", { color: GREY, size: 14 })] })] }), first: new Footer({ children: [] }) },
+        footers: { default: new Footer({ children: marks.platform || marks.method ? [new Paragraph({ children: [t([marks.platform, marks.method].filter(Boolean).join(" · "), { color: GREY, size: 14 })] })] : [] }), first: new Footer({ children: [] }) },
         children: ps,
       },
     ],

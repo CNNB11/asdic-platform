@@ -1,11 +1,11 @@
-import { docParts, type DocModel } from "./model";
+import { docMarks, docParts, type DocModel } from "./model";
 import { fmtNum } from "@/lib/num";
 
 export function renderMarkdown(m: DocModel): string {
   const out: string[] = [];
   const full = m.kind === "full";
   out.push(`# ${m.planTitle}`, "", full ? "## Стратегия развития: путь A → B" : `## ${m.stageNum}. ${m.stageTitle} (${m.stageTitleRu})`, "", `*${m.question}*`, "");
-  if (m.paid && m.brand?.confidential) out.push("**КОНФИДЕНЦИАЛЬНО**", "");
+  if (docMarks(m).conf) out.push("**КОНФИДЕНЦИАЛЬНО**", "");
   out.push(`Подготовлено ${m.preparedAt}${m.brand?.preparedFor ? ` для ${m.brand.preparedFor}` : ""}. Ответственный: ${m.preparedBy}.`, "", m.paid ? `${m.methodLine}.` : `${m.methodLine}. ASDIC™ — метод SWISSIN.`, "");
   const c = !full ? m.conclusion : undefined;
   if (c) {
