@@ -48,13 +48,21 @@ const STAGES = [
 ];
 
 const TOOLS: { t: string; d: string; price: string; href?: string; cta?: string; soon?: boolean; img?: string }[] = [
-  { t: "Тест готовности стратегии", d: "10 вопросов и светофор по пяти этапам: где у вас пробел и с чего начать.", price: "Бесплатно, без регистрации", href: "/test", cta: "Пройти тест" },
+  { t: "Тест готовности стратегии", d: "10 вопросов и оценка по пяти этапам: где у вас пробел и с чего начать.", price: "Бесплатно, без регистрации", href: "/test", cta: "Пройти тест" },
   { t: "Светофор решений", d: "Четыре вопроса о задаче: что можно поручить ИИ, а что должен решать человек.", price: "Бесплатно, без регистрации", href: "/classify", cta: "Открыть" },
   { t: "Калькулятор цели", d: "Желаемая выручка к дате превращается в заявки и продажи в месяц и в день, с оценкой, реальна ли цель.", price: "Бесплатно, без регистрации", href: "/calc", cta: "Посчитать" },
   { t: "Бренд-борд", d: "Знак, три палитры с объяснением (ваша, по трендам и против конкурентов), шрифт, пример применения.", price: `≈ ${estimate("image")} кредита`, href: "/signup", cta: "Начать план", img: "/home/brand-board.webp" },
   { t: "Каналы и контент-план", d: "Какие каналы нужны сейчас, какие позже, а какие не нужны вовсе, и контент-план на 90 дней.", price: `от ${estimate("draft_sources")} кредитов`, href: "/signup", cta: "Начать план", img: "/home/channels.webp" },
   { t: "Анкеты", d: "Опрос клиентов или бриф по ссылке, без рекламы. Кабинет результатов с графиками, ответы одной кнопкой уходят в план.", price: "1 анкета бесплатно", href: "/signup?next=%2Fsurveys", cta: "Создать анкету" },
 ];
+
+const TIER_FOR: Record<string, string> = {
+  free: "Попробовать",
+  pro: "Для своего бизнеса",
+  team: "Для отдела маркетинга",
+  consultant: "Для консультантов",
+};
+const TIER_ROUTE: Record<string, string> = { free: "owner", pro: "owner", team: "team", consultant: "consultant" };
 
 const FAQ = [
   {
@@ -327,29 +335,66 @@ export default function Home() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {TIERS.map((t) => {
-                const rec = t.key === "pro";
+                const rec = t.key === "consultant";
                 return (
-                  <div key={t.key} className="card grid content-start gap-4 p-5" style={rec ? { borderColor: "var(--head)" } : undefined}>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3>{t.name}</h3>
-                      {rec && <span className="chip text-head">Рекомендуем</span>}
-                    </div>
+                  <div key={t.key} className="card flex flex-col gap-4 p-5" style={rec ? { borderColor: "var(--head)", boxShadow: "inset 0 0 0 1px var(--head)" } : undefined}>
+                    <span className={`lbl ${rec ? "text-head" : ""}`}>{TIER_FOR[t.key]}</span>
+                    <h3>{t.name}</h3>
                     <div>
-                      <span className="text-[34px] leading-[40px] text-head">${t.priceMonth}</span>
-                      <span className="cap"> / месяц</span>
+                      <span className="kpi text-head">${t.priceMonth}</span>
+                      <span className="cap">в месяц{t.credits ? ` · ${t.credits.toLocaleString("ru-RU")} кредитов` : ""}</span>
                     </div>
-                    <p className="cap">{t.blurb}</p>
-                    <ul className="grid gap-1.5 text-[15px] leading-[22px]">
+                    <ul className="lvs" style={{ margin: 0 }}>
                       {t.features.map((f) => (
-                        <li key={f}>— {f}</li>
+                        <li key={f}>{f}</li>
                       ))}
                     </ul>
-                    <Link href="/signup" className={`btn mt-2 justify-center ${rec ? "btn-primary" : ""}`}>
+                    <Link href={`/signup?as=${TIER_ROUTE[t.key]}`} className={`btn mt-auto justify-center ${rec ? "btn-primary btn-plain" : ""}`}>
                       {t.priceMonth ? "Начать с Free" : "Начать бесплатно"}
                     </Link>
                   </div>
                 );
               })}
+            </div>
+            <div className="card card-p min-w-0">
+              <h3>Что стоит на готовом документе</h3>
+              <div className="tb-wrap mt-4">
+                <table className="tb" style={{ minWidth: 620 }}>
+                  <thead>
+                    <tr>
+                      <th>Тариф</th>
+                      <th>Знак платформы</th>
+                      <th>Знак метода</th>
+                      <th>Гриф NDA</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="text-head">Free</td>
+                      <td>Водяной знак «Сделано в {PLATFORM_NAME}»</td>
+                      <td>«По методу ASDIC™»</td>
+                      <td>Нет</td>
+                    </tr>
+                    <tr>
+                      <td className="text-head">Pro, Команда, Консультант</td>
+                      <td>Нет</td>
+                      <td>«По методу ASDIC™», одна строка в подвале</td>
+                      <td>Есть, включён сразу</td>
+                    </tr>
+                    <tr>
+                      <td className="text-head">
+                        Агентство · свой бренд <span className="chip ml-1">скоро</span>
+                      </td>
+                      <td>Нет</td>
+                      <td>Нет, только знак агентства</td>
+                      <td>Есть, включён сразу</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className="cap mt-4">
+                Логотип платформы на документ не ставится: документ принадлежит консультанту и его клиенту. Гриф NDA знак метода не убирает, это два разных переключателя.
+              </p>
             </div>
           </div>
         </section>
@@ -379,10 +424,10 @@ export default function Home() {
         <section className="border-t border-line">
           <div className="mx-auto grid max-w-6xl justify-items-start gap-5 px-4 py-16 md:px-6 md:py-24">
             <h2 className="max-w-3xl md:text-[40px] md:leading-[46px]">Узнайте, с какого этапа начинать именно вам</h2>
-            <p className="prose-w">Десять вопросов, три минуты и светофор по каждому этапу. Результат сразу ведёт в нужное место плана.</p>
+            <p className="prose-w">Десять вопросов, три минуты и оценка по каждому этапу. Результат сразу ведёт в нужное место плана.</p>
             <div className="flex flex-wrap gap-3">
-              <Link href="/test" className="btn btn-primary px-5 py-3 text-[16px]">Пройти тест</Link>
-              <Link href="/signup" className="btn px-5 py-3 text-[16px]">Начать бесплатно</Link>
+              <Link href="/test" className="btn btn-primary btn-lg">Пройти тест</Link>
+              <Link href="/signup" className="btn btn-lg">Начать бесплатно</Link>
             </div>
           </div>
         </section>
