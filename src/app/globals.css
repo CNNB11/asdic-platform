@@ -349,7 +349,7 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
   /* страница уровня: слева содержание, справа подпись, цена шага и справка */
   .dcg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 22px; }
   .dcg > * { min-width: 0; }
-  .dcg-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+  .dcg-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; }
   @media (min-width: 1100px) { .dcg { grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; } .dcg-side { position: sticky; top: 84px; } }
   .sign-card { border-color: color-mix(in srgb, var(--red) 50%, var(--line)); }
   .sign-card.is-signed { border-color: var(--line-2); }

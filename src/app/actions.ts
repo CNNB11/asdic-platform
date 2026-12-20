@@ -587,6 +587,74 @@ export async function reopenStage(planId: string, stageKey: string) {
   revalidatePath(`/plans/${planId}`, "layout");
 }
 
+// ---------- вывод этапа ----------
+
+/** Вывод этапа: сохранить черновик или подписать. Любая правка подписанного вывода снова делает его черновиком. */
+export async function saveStageSummary(planId: string, stageKey: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { user, method } = await requirePlan(planId);
+  if (!method.stages.some((s) => s.key === stageKey)) return { error: "Этап не найден" };
+  const { summaryFromForm, summaryGaps } = await import("@/lib/summary");
+  const data = summaryFromForm(fd);
+  const sign = fd.get("intent") === "sign";
+  if (!data.thesis && !data.takeaway && !data.numbers.length && !data.tasks.length && !data.chart) return { error: "Вывод пустой: напишите хотя бы главный вывод" };
+  if (sign) {
+    const gaps = summaryGaps(data);
+    if (gaps.length) return { error: `Чтобы подписать, не хватает: ${gaps.join(", ")}.` };
+  }
+  const now = new Date();
+  const signed = sign ? { status: "signed", signedBy: user.name, signedAt: now } : { status: "draft", signedBy: null, signedAt: null };
+  await db
+    .insert(schema.stageSummaries)
+    .values({ id: newId(), planId, stageKey, data, origin: "manual", updatedBy: user.name, ...signed })
+    .onConflictDoUpdate({ target: [schema.stageSummaries.planId, schema.stageSummaries.stageKey], set: { data, updatedBy: user.name, updatedAt: now, ...signed } });
+  revalidatePath(`/plans/${planId}`, "layout");
+  redirect(`/plans/${planId}/${stageKey}${sign ? "#summary" : "/summary?saved=1"}`);
+}
+
+/** Черновик вывода от ИИ по проверенным записям этапа. Заменяет текущий черновик, подписанный вывод не трогает. */
+export async function draftStageSummary(planId: string, stageKey: string) {
+  const { user, plan, method } = await requirePlan(planId);
+  const stage = method.stages.find((s) => s.key === stageKey);
+  if (!stage) redirect(`/plans/${planId}`);
+  const back = `/plans/${planId}/${stageKey}/summary`;
+  const [cur] = await db.select().from(schema.stageSummaries).where(and(eq(schema.stageSummaries.planId, planId), eq(schema.stageSummaries.stageKey, stageKey)));
+  if (cur?.status === "signed") redirect(back);
+  await gate(user, "stage_summary");
+  const { draftSummary } = await import("@/lib/ai/summary");
+  let data: Awaited<ReturnType<typeof draftSummary>> = null;
+  let failed = false;
+  try {
+    data = await draftSummary(plan, method, stage, user.id);
+  } catch (e) {
+    console.error("stage_summary", e instanceof Error ? e.message : e);
+    failed = true;
+  }
+  if (failed) redirect(`${back}?ai=error`);
+  if (!data) redirect(`${back}?ai=few`);
+  const now = new Date();
+  await db
+    .insert(schema.stageSummaries)
+    .values({ id: newId(), planId, stageKey, data, origin: "ai", updatedBy: user.name })
+    .onConflictDoUpdate({ target: [schema.stageSummaries.planId, schema.stageSummaries.stageKey], set: { data, origin: "ai", status: "draft", signedBy: null, signedAt: null, updatedBy: user.name, updatedAt: now } });
+  revalidatePath(`/plans/${planId}`, "layout");
+  redirect(`${back}?ai=ok`);
+}
+
+/** Снять подпись, чтобы править вывод */
+export async function unsignStageSummary(planId: string, stageKey: string) {
+  await requirePlan(planId);
+  await db.update(schema.stageSummaries).set({ status: "draft", signedBy: null, signedAt: null, updatedAt: new Date() }).where(and(eq(schema.stageSummaries.planId, planId), eq(schema.stageSummaries.stageKey, stageKey)));
+  revalidatePath(`/plans/${planId}`, "layout");
+  redirect(`/plans/${planId}/${stageKey}/summary`);
+}
+
+export async function deleteStageSummary(planId: string, stageKey: string) {
+  await requirePlan(planId);
+  await db.delete(schema.stageSummaries).where(and(eq(schema.stageSummaries.planId, planId), eq(schema.stageSummaries.stageKey, stageKey)));
+  revalidatePath(`/plans/${planId}`, "layout");
+  redirect(`/plans/${planId}/${stageKey}#summary`);
+}
+
 // ---------- визуальные концепции ----------
 
 /** Контекст для вёрстки: проверенные и подписанные записи плана, сама концепция и, для бренд-борда, тренды */

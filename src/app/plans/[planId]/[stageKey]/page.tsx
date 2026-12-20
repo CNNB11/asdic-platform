@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requirePlan } from "@/lib/access";
-import { planClosures, planItems, planSources } from "@/lib/data";
+import { planClosures, planItems, planSources, planSummaries } from "@/lib/data";
+import { SummaryView } from "@/components/StageSummary";
 import { planProgress } from "@/lib/progress";
 import { displayValue, itemTitle } from "@/method";
 import { ItemBadge, MODE_LABEL, ModeDot, OP_LABEL, fmtDate } from "@/components/ui";
@@ -46,6 +47,8 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
   const doneCount = st.sections.filter((s) => s.complete).length;
   const w = await wallet(user.id);
   const sourcesCount = (await planSources(planId)).length;
+  const sum = (await planSummaries(planId)).find((x) => x.stageKey === stageKey);
+  const sumSigned = sum?.status === "signed";
   const price = (red: boolean, web: boolean) => `${estimate(draftKind(red, web))} кр.`;
 
   return (
@@ -261,6 +264,33 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
           </div>
         </aside>
       </div>
+      {st.unlocked && (
+        <section id="summary" className={`max-w-4xl ${sum ? (sumSigned ? "draft-ok !p-6" : "draft !p-6") : "card p-6"}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <i className={`dot dot-red ${sumSigned ? "is-done" : ""}`} aria-hidden="true" />
+              <span className={sum && !sumSigned ? "draft-lb" : "lbl"}>Вывод этапа · {sumSigned ? "подписан" : sum ? (sum.origin === "ai" ? "черновик ИИ, ждёт подписи" : "черновик, ждёт подписи") : "пока нет"}</span>
+            </div>
+            <Link href={`${base}/${stageKey}/summary`} className={sumSigned ? "btn btn-ghost btn-sm" : sum ? "btn btn-red btn-sm" : "btn btn-sm"}>
+              {sumSigned ? "Открыть" : sum ? "Проверить и подписать" : "Написать вывод"}
+            </Link>
+          </div>
+          {sum ? (
+            <div className="mt-5">
+              <SummaryView d={sum.data} compact />
+            </div>
+          ) : (
+            <p className="prose-w mt-3">
+              Первая страница этапа в документе: один вывод, три цифры, один график и три задачи. Напишите её сами или возьмите черновик ИИ по проверенным записям за {estimate("stage_summary")} кр. В документ попадает только подписанный вывод.
+            </p>
+          )}
+          {sumSigned && sum && (
+            <p className="cap mt-4">
+              Подписал(а) {sum.signedBy}, {fmtDate(sum.signedAt)}.
+            </p>
+          )}
+        </section>
+      )}
       {chk && st.unlocked && (
         <section id="check" className={`card grid max-w-4xl gap-3 p-6 ${chk.redOpen ? "border-red/60" : ""}`}>
           <div className="flex flex-wrap items-baseline justify-between gap-3">

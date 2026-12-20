@@ -27,6 +27,7 @@ const KIND: Record<string, string> = {
   image_trends: "Тренды визуала (раз в месяц на план)",
   image_edit: "Точечная правка макета",
   source_summary: "Описание загруженного файла",
+  stage_summary: "Черновик вывода этапа",
 };
 
 const one = (s: string | string[] | undefined) => (Array.isArray(s) ? s[0] : s);

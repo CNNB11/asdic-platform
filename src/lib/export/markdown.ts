@@ -1,5 +1,21 @@
-import { docMarks, docParts, type DocModel } from "./model";
+import { docMarks, docParts, type DocModel, type DocSummary } from "./model";
 import { fmtNum } from "@/lib/num";
+
+/** Подписанный вывод этапа: тезис, пояснение, цифры, график таблицей, задачи */
+function summaryMd(x: DocSummary): string[] {
+  const out = [`**Вывод этапа: ${x.thesis}**`, ""];
+  if (x.takeaway) out.push(x.takeaway, "");
+  if (x.numbers.length) out.push(x.numbers.map((n) => `${n.label}: **${n.value}**`).join(" · "), "");
+  if (x.chart) {
+    out.push(`| ${x.chart.title || "Показатель"} | ${x.chart.unit || "Значение"} |`, "| --- | --- |");
+    x.chart.rows.forEach((r) => out.push(`| ${r.label} | ${fmtNum(r.value)} |`));
+    out.push("");
+  }
+  x.tasks.forEach((t, i) => out.push(`${i + 1}. ${t.title}${t.owner || t.due ? ` (${[t.owner, t.due ? `до ${t.due}` : ""].filter(Boolean).join(", ")})` : ""}`));
+  if (x.tasks.length) out.push("");
+  out.push(`*Вывод подписал(а) ${[x.signedBy, x.signedAt].filter(Boolean).join(", ")}.*`, "");
+  return out;
+}
 
 export function renderMarkdown(m: DocModel): string {
   const out: string[] = [];
@@ -7,6 +23,7 @@ export function renderMarkdown(m: DocModel): string {
   out.push(`# ${m.planTitle}`, "", full ? "## Стратегия развития: путь A → B" : `## ${m.stageNum}. ${m.stageTitle} (${m.stageTitleRu})`, "", `*${m.question}*`, "");
   if (docMarks(m).conf) out.push("**КОНФИДЕНЦИАЛЬНО**", "");
   out.push(`Подготовлено ${m.preparedAt}${m.brand?.preparedFor ? ` для ${m.brand.preparedFor}` : ""}. Ответственный: ${m.preparedBy}.`, "", m.paid ? `${m.methodLine}.` : `${m.methodLine}. ASDIC™ — метод SWISSIN.`, "");
+  if (!full && m.summary) out.push(...summaryMd(m.summary));
   const c = !full ? m.conclusion : undefined;
   if (c) {
     out.push(`## Вывод этапа: ${c.headline}`, "", `*${c.kicker}*`, "");
@@ -75,6 +92,7 @@ export function renderMarkdown(m: DocModel): string {
   }
   for (const p of docParts(m)) {
     if (full) out.push(`# ${p.num}. ${p.titleRu} (${p.title})`, "", `*${p.question}*`, "");
+    if (full && p.summary) out.push(...summaryMd(p.summary));
   for (const s of p.sections) {
     out.push(`## ${s.title}`, "", `*${s.modeLabel}.* ${s.description}`, "");
     if (!s.items.length) out.push("Записей пока нет.", "");

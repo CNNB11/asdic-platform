@@ -102,6 +102,7 @@ const PRICES: Record<string, number> = {
   image_edit: 6,
   source_summary: 1,
   doc_digest: 2,
+  stage_summary: 2,
   survey_build: 4,
   survey_insights: 5,
   survey_invite: 1,

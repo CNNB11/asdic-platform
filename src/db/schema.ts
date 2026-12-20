@@ -273,6 +273,41 @@ export const stageClosures = pgTable("stage_closures", {
   createdAt: ts("created_at"),
 });
 
+/** Вывод этапа: одна страница, с которой этап открывается в документе. Черновик пишет человек или ИИ, подписывает человек. */
+export interface StageSummaryData {
+  /** Заголовок-вывод, одна фраза */
+  thesis: string;
+  /** Одно-два предложения пояснения */
+  takeaway: string;
+  /** До трёх главных цифр этапа */
+  numbers: { value: string; label: string }[];
+  /** Один график: полосы одного цвета с подписью значения */
+  chart: { title: string; unit: string; rows: { label: string; value: number }[] } | null;
+  /** До трёх главных задач: что, кто, срок (ГГГГ-ММ-ДД) */
+  tasks: { title: string; owner: string; due: string }[];
+}
+
+export const stageSummaries = pgTable(
+  "stage_summaries",
+  {
+    id: id(),
+    planId: text("plan_id").notNull().references(() => plans.id, { onDelete: "cascade" }),
+    stageKey: text("stage_key").notNull(),
+    data: jsonb("data").$type<StageSummaryData>().notNull(),
+    /** manual — написал человек, ai — черновик ИИ */
+    origin: text("origin").notNull().default("manual"),
+    /** draft | signed */
+    status: text("status").notNull().default("draft"),
+    /** Имя подписавшего, как в записях плана */
+    signedBy: text("signed_by"),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    updatedBy: text("updated_by").notNull(),
+    createdAt: ts("created_at"),
+    updatedAt: ts("updated_at"),
+  },
+  (t) => [uniqueIndex("stage_summaries_plan_stage").on(t.planId, t.stageKey)],
+);
+
 /** Журнал каждого вызова Claude: модель, токены, стоимость, длительность, ошибка. Замена LangSmith для MVP. */
 export const aiCalls = pgTable("ai_calls", {
   id: id(),

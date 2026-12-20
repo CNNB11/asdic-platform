@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { PlanBrand } from "@/db/schema";
+import type { PlanBrand, StageSummaryData } from "@/db/schema";
 import { displayValue, findStage, itemTitle, type Method, type Stage } from "@/method";
 import { sectionStatus } from "@/lib/progress";
 import { MODE_LABEL } from "@/components/ui";
@@ -31,8 +31,17 @@ export interface DocSection {
 }
 
 /** Глава документа: один этап метода */
+/** Подписанный вывод этапа: в документ попадает только после подписи человека */
+export interface DocSummary extends StageSummaryData {
+  signedBy: string;
+  /** ДД.ММ.ГГГГ */
+  signedAt: string;
+}
+
 export interface DocPart {
   key?: string;
+  /** Вывод этапа, подписанный человеком. Нет — страницу этапа открывает слой ИИ или счёт записей */
+  summary?: DocSummary;
   num: string;
   title: string;
   titleRu: string;
@@ -127,6 +136,8 @@ export interface DocModel {
   dashboard?: Dashboard;
   /** Вывод этапа на первой странице документа этапа */
   conclusion?: Conclusion;
+  /** Подписанный вывод этапа: тезис, цифры, график, задачи. Стоит выше материалов к выводу */
+  summary?: DocSummary;
   /** Слой для быстрого чтения, который пишет ИИ: главный вывод, заголовки-выводы, цифры, решения, риски */
   digest?: Digest;
   /** Платный тариф на момент сборки: белый лейбл, без водяного знака */
@@ -347,11 +358,26 @@ function base(plan: Plan, method: Method, userName: string, paid: boolean) {
   };
 }
 
+/** Подписанные выводы этапов и строки «не закрыто» для тех, что не подписаны (только у этапов, где есть записи) */
+async function stageSummaries(plan: Plan, stages: Stage[], parts: DocPart[]) {
+  const rows = await db.select().from(schema.stageSummaries).where(eq(schema.stageSummaries.planId, plan.id));
+  const signed = new Map<string, DocSummary>();
+  const open: string[] = [];
+  stages.forEach((stage, i) => {
+    const r = rows.find((x) => x.stageKey === stage.key);
+    if (r?.status === "signed") signed.set(stage.key, { ...r.data, signedBy: r.signedBy ?? "", signedAt: r.signedAt ? new Date(r.signedAt).toLocaleDateString("ru-RU") : "" });
+    else if (parts[i]?.sections.some((x) => x.items.length)) open.push(`Вывод этапа «${stage.titleRu ?? stage.title}»: ${r ? "черновик не подписан" : "не написан"}`);
+  });
+  return { signed, open };
+}
+
 export async function buildStageModel(plan: Plan, method: Method, stageKey: string, userName: string, paid = false): Promise<DocModel> {
   const stage = findStage(method, stageKey);
   const { parts, sources, outstanding, cites } = await collect(plan, [stage], paid);
   const all = await db.select().from(schema.items).where(eq(schema.items.planId, plan.id));
   const conclusion = await buildConclusion(plan, method, stage, all, cites);
+  const sums = await stageSummaries(plan, [stage], parts);
+  outstanding.unshift(...sums.open);
   {
     const { itemChecks, blocking } = await import("@/lib/checks");
     const checks = await itemChecks(method, all);
@@ -365,6 +391,7 @@ export async function buildStageModel(plan: Plan, method: Method, stageKey: stri
   return {
     kind: "stage",
     conclusion,
+    summary: sums.signed.get(stage.key),
     ...base(plan, method, userName, paid),
     style: await resolveStyle(plan),
     stageNum: stage.num,
@@ -380,6 +407,9 @@ export async function buildStageModel(plan: Plan, method: Method, stageKey: stri
 /** Полная стратегия: все этапы, сводка с цифрами, графики и SWOT */
 export async function buildFullModel(plan: Plan, method: Method, userName: string, paid = false): Promise<DocModel> {
   const { parts, sources, outstanding, items } = await collect(plan, method.stages, paid);
+  const sums = await stageSummaries(plan, method.stages, parts);
+  parts.forEach((p, i) => (p.summary = sums.signed.get(method.stages[i].key)));
+  outstanding.unshift(...sums.open);
   return {
     kind: "full",
     ...base(plan, method, userName, paid),

@@ -16,3 +16,8 @@ export async function planClosures(planId: string) {
 
 export type Item = typeof schema.items.$inferSelect;
 export type Source = typeof schema.sources.$inferSelect;
+
+export async function planSummaries(planId: string) {
+  return db.select().from(schema.stageSummaries).where(eq(schema.stageSummaries.planId, planId));
+}
+export type StageSummary = typeof schema.stageSummaries.$inferSelect;

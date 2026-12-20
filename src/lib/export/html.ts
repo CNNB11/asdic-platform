@@ -1,7 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { docMarks, docParts, type Dashboard, type DeepBlocks, type DocItem, type DocModel, type DocPart, type DocSection, type Kpi } from "./model";
+import { docMarks, docParts, type Dashboard, type DeepBlocks, type DocItem, type DocModel, type DocPart, type DocSection, type DocSummary, type Kpi } from "./model";
 import { guardAccent, luminance, themeOf, THEME_ACCENTS, type Theme } from "./themes";
 import { embeddedFontCss } from "@/lib/images/fonts";
 import { readStored } from "@/lib/sources";
@@ -238,6 +238,7 @@ a{color:inherit}
 .tsk li::before{content:counter(t,decimal-leading-zero);font:400 8.5pt/1 var(--mono);color:var(--dim)}
 .tsk li>span{font:400 7pt/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);text-align:right;max-width:52mm}
 .tsk li p{color:var(--mut);font-size:9.5pt;margin-top:.6mm}
+.sch{margin-top:6mm;break-inside:avoid}.sch>.hbr{margin-top:2.6mm}
 .opn{margin-top:5mm;font-size:9pt}.opn th{width:34%;padding:2.2mm 4mm 2.2mm 0;vertical-align:top;text-align:left;font:inherit;color:var(--ink);text-transform:none;letter-spacing:0;border:0;border-top:.25mm solid var(--line2)}.opn td{padding:2.2mm 0;vertical-align:top;border:0;border-top:.25mm solid var(--line2);color:var(--mut)}.opn tr{break-inside:avoid}.opn p+p{margin-top:1mm}.opn i{font:400 7pt/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;font-style:normal;color:var(--dim);margin-right:2mm;white-space:nowrap}
 /* знаки: серый квадрат подписано, серое кольцо проверено, пунктир черновик, красный квадрат ждёт подписи */
 .stp{display:grid;grid-template-columns:2.8mm 1fr;gap:.6mm 2mm;align-items:start}
@@ -285,7 +286,7 @@ tr{break-inside:avoid}
 .nda{margin-top:6mm;font-size:8.5pt;color:var(--mut);border-top:.25mm solid var(--line2);padding-top:2.4mm;break-inside:avoid}
 .nda .cap{color:var(--ink);display:block;margin-bottom:.8mm}
 /* пояснения: уровни и записи */
-.xh{margin-top:9mm;padding-top:3mm;border-top:.25mm solid var(--line2)}
+.xh{margin-top:9mm;padding-top:3mm;border-top:.25mm solid var(--line2);break-after:avoid}
 .sec{margin-top:8mm}
 .sec>.mg{margin-top:.8mm}
 .sec.emp{margin-top:5mm;break-inside:avoid}.sec.emp h4{color:var(--mut)}
@@ -494,18 +495,34 @@ ${!g && (m.pointA || m.pointB) ? `<div class="wz"><div><span class="cap">Точ�
 }
 
 /** Первая страница документа этапа: вывод, на чём он стоит, решения и предположения */
+/** График и задачи подписанного вывода этапа: полосы одного цвета со значением у каждой, задачи с исполнителем и сроком */
+function summaryExtras(x: DocSummary) {
+  const max = x.chart ? Math.max(...x.chart.rows.map((r) => r.value)) : 0;
+  const chart = x.chart
+    ? `<div class="sch"><div class="cap">${e(x.chart.title || "График")}${x.chart.unit ? ` · ${e(x.chart.unit)}` : ""}</div><div class="hbr">${x.chart.rows.map((r) => `<div><span>${e(r.label)}</span><span class="tr"><i style="width:${pct(r.value, max)}"></i></span><span class="vl"><b>${fmtNum(r.value)}</b></span></div>`).join("")}</div></div>`
+    : "";
+  const tasks = x.tasks.length
+    ? `<div class="sch"><div class="cap">${x.tasks.length === 1 ? "Главная задача" : "Главные задачи"}</div><ol class="tsk" style="margin-top:2mm">${x.tasks.map((t) => `<li><div>${e(t.title)}</div><span>${e([t.owner, t.due ? `до ${ruDay(t.due).replace(/\s*г\.$/, "")}` : ""].filter(Boolean).join(" · "))}</span></li>`).join("")}</ol></div>`
+    : "";
+  return chart + tasks;
+}
+const signedLine = (x: DocSummary) => [x.signedBy, x.signedAt].filter(Boolean).join(", ");
+
 function conclusionPage(c: Ctx) {
   const { m } = c;
   const x = m.conclusion!;
+  const sm = m.summary;
+  const headline = sm?.thesis || x.headline;
   const i = Number(m.stageNum) - 1;
   return `<section id="conclusion" class="pg"><div class="bd">
 <div class="rn">${STAGES5.map(([l, n], j) => `<span${j === i ? ` class="on"` : ""}>${l}<em> · ${n}</em></span>`).join("")}</div>
 <div class="mg"><div class="big">${e(letterOf(m.stageNum))}</div><div class="mn"><span class="cap">Этап ${e(m.stageNum)} из 5</span><span>${e(m.stageTitle)}</span></div><div class="mn"><span class="cap">Вопрос этапа</span><span>${e(m.question)}</span></div>
-<div class="stp${x.draft ? " w" : ""}"><i></i><b>${x.draft ? "Вывод не подписан" : "Вывод подписан"}</b><span>${e(x.signed ?? "Пока это материалы к выводу, а не вывод.")}</span></div></div>
-<div class="cap">Вывод этапа · ${e(x.kicker)}</div>
-<h1 class="ths${x.headline.length > 90 ? " s" : ""}">${e(x.headline)}</h1>
-${x.statement ? `<p class="lead">${e(clip(x.statement, 700))}</p>` : ""}
-${nums(x.stats.map((s) => ({ value: s.value, label: s.label })))}
+<div class="stp${sm ? "" : x.draft ? " w" : ""}"><i></i><b>${sm || !x.draft ? "Вывод подписан" : "Вывод не подписан"}</b><span>${e(sm ? signedLine(sm) : (x.signed ?? "Пока это материалы к выводу, а не вывод."))}</span></div></div>
+<div class="cap">Вывод этапа · ${e(sm ? m.stageTitleRu : x.kicker)}</div>
+<h1 class="ths${headline.length > 90 ? " s" : ""}">${e(headline)}</h1>
+${sm ? (sm.takeaway ? `<p class="lead">${e(sm.takeaway)}</p>` : "") : x.statement ? `<p class="lead">${e(clip(x.statement, 700))}</p>` : ""}
+${nums((sm?.numbers.length ? sm.numbers : x.stats).map((s) => ({ value: s.value, label: s.label })))}
+${sm ? summaryExtras(sm) : ""}
 ${x.check ? `<div class="fl"><span class="cap">Проверка фактов и противоречий</span><p>${e(x.check)}</p></div>` : ""}
 ${x.decisions.length ? `<div class="cap" style="margin-top:8mm">Решения, которые подписал человек</div><ol class="tsk" style="margin-top:2mm">${x.decisions.map((q) => `<li><div>${e(q.title)}<p>${e(clip(q.text, 300))}</p></div><span>${e(q.by)}</span></li>`).join("")}</ol>` : ""}
 ${x.assumptions.map((a) => `<div class="hyp"><span class="cap">Принято без доказательств, причина записана</span><p>${e(clip(a, 300))}</p></div>`).join("")}
@@ -592,14 +609,17 @@ function part(c: Ctx, p: DocPart, i: number) {
     { value: String(n.waits + n.drafts), label: n.waits + n.drafts ? "ждут проверки или подписи" : "черновиков и неподписанных решений нет" },
   ];
   const waits = p.sections.flatMap((s) => s.items.filter((it) => it.status.kind === "unsigned").map((it) => it.title));
-  const title = g?.actionTitle ?? p.titleRu;
+  const sm = p.summary;
+  const title = sm?.thesis || (g?.actionTitle ?? p.titleRu);
+  const numbers = sm?.numbers.length ? sm.numbers : g?.numbers.length ? g.numbers : null;
   const head = c.full
     ? `<div class="rn">${STAGES5.map(([l, nm], j) => `<span${j === cur ? ` class="on"` : ""}>${l}<em> · ${nm}</em></span>`).join("")}</div>
-<div class="mg"><div class="big">${e(letterOf(p.num))}</div><div class="mn"><span class="cap">Этап ${e(p.num)} из 5</span><span>${e(p.title)}</span></div><div class="mn"><span class="cap">Вопрос этапа</span><span>${e(p.question)}</span></div>${g ? `<div class="mn"><span class="cap">Записей</span><span>${n.all}, подписано решений ${n.signed}</span></div>` : ""}</div>
+<div class="mg"><div class="big">${e(letterOf(p.num))}</div><div class="mn"><span class="cap">Этап ${e(p.num)} из 5</span><span>${e(p.title)}</span></div><div class="mn"><span class="cap">Вопрос этапа</span><span>${e(p.question)}</span></div>${g || sm ? `<div class="mn"><span class="cap">Записей</span><span>${n.all}, подписано решений ${n.signed}</span></div>` : ""}${sm ? `<div class="stp"><i></i><b>Вывод подписан</b><span>${e(signedLine(sm))}</span></div>` : ""}</div>
 <div class="cap">Вывод этапа · ${e(p.titleRu)}</div>
 <h1 class="ths${title.length > 90 ? " s" : ""}">${e(title)}</h1>
-${nums(g?.numbers.length ? g.numbers.map((x) => ({ value: x.value, label: x.label })) : computed)}
-<p class="lead">${e(g?.takeaway ?? p.question)}</p>
+${nums(numbers ? numbers.map((x) => ({ value: x.value, label: x.label })) : computed)}
+<p class="lead">${e(sm?.takeaway || (g?.takeaway ?? p.question))}</p>
+${sm ? summaryExtras(sm) : ""}
 ${waits.length ? `<div class="wt">${waits.slice(0, 3).map((w) => `<div class="stp w"><i></i><b>Ждёт подписи: ${e(w)}</b></div>`).join("")}${waits.length > 3 ? `<span class="sd">И ещё ${waits.length - 3}.</span>` : ""}</div>` : ""}
 <div class="cap xh xp">Пояснение</div>`
     : `<div class="cap">Пояснение · ${e(p.titleRu)}</div><h2>${e(p.question)}</h2>`;
