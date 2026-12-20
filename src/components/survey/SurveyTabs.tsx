@@ -2,23 +2,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const TABS = [
-  { href: "", label: "Вопросы" },
-  { href: "/send", label: "Рассылка" },
-  { href: "/results", label: "Результаты" },
-  { href: "/plan", label: "В план ASDIC" },
-];
-
-export function SurveyTabs({ base }: { base: string }) {
+/** Вкладки анкеты со счётчиками: сколько вопросов, скольким отправлено, сколько ответов */
+export function SurveyTabs({ base, counts }: { base: string; counts: { questions: number; sent: number; done: number } }) {
   const path = usePathname();
+  const tabs = [
+    { href: "", label: "Вопросы", n: counts.questions },
+    { href: "/send", label: "Отправка", n: counts.sent },
+    { href: "/results", label: "Ответы", n: counts.done },
+    { href: "/plan", label: "В план ASDIC™", n: null },
+  ];
   return (
-    <nav className="flex gap-1 overflow-x-auto border-b border-line">
-      {TABS.map((t) => {
+    <nav className="seg w-fit" aria-label="Разделы анкеты">
+      {tabs.map((t) => {
         const href = base + t.href;
-        const on = t.href === "" ? path === base : path.startsWith(href);
+        const on = t.href === "" ? path === base : path.startsWith(href) || (t.href === "/results" && path.startsWith(`${base}/r/`));
         return (
-          <Link key={t.href} href={href} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${on ? "border-head text-head" : "border-transparent hover:text-head"}`}>
+          <Link key={t.href} href={href} aria-current={on ? "page" : undefined}>
             {t.label}
+            {t.n != null && <span className="num dim"> {t.n}</span>}
           </Link>
         );
       })}

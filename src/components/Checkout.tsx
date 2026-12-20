@@ -41,7 +41,7 @@ export function CheckoutButton(p: { priceId: string; token: string; env: string;
     loadPaddle(p.token, p.env).catch(() => {});
   }, [p.token, p.env]);
   return (
-    <span className="grid gap-1">
+    <span className="grid grid-cols-1 justify-items-start gap-1">
       <button
         type="button"
         className={p.className ?? "btn btn-primary"}
@@ -66,7 +66,7 @@ export function CheckoutButton(p: { priceId: string; token: string; env: string;
       >
         {busy ? "Открываю…" : p.children}
       </button>
-      {err && <span className="cap text-red-text">{err}</span>}
+      {err && <span className="field-err">{err}</span>}
     </span>
   );
 }

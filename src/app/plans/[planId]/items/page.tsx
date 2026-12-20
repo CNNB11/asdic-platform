@@ -42,7 +42,7 @@ export default async function AllItemsPage({ params }: PageProps<"/plans/[planId
               </Link>
             </div>
             <div className="tb-wrap mt-3">
-              <table className="tb">
+              <table className="tb tb-stack">
                 <thead>
                   <tr>
                     <th>Запись</th>
@@ -71,7 +71,7 @@ export default async function AllItemsPage({ params }: PageProps<"/plans/[planId
                           </td>
                           <td className="whitespace-nowrap">{ORIGIN_LABEL[it.origin] ?? it.origin}</td>
                           <td className="n">{fmtDate(it.updatedAt)}</td>
-                          <td className="n">
+                          <td className="n end">
                             <ItemBadge red={sec.mode === "red"} status={it.reviewStatus} />
                           </td>
                         </tr>

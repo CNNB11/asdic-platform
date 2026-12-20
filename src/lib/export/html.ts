@@ -1,7 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { docMarks, docParts, type Dashboard, type DeepBlocks, type DocItem, type DocModel, type DocPart, type DocSection, type Kpi } from "./model";
+import { docMarks, docParts, type Dashboard, type DeepBlocks, type DocItem, type DocModel, type DocPart, type DocSection, type DocSummary, type Kpi } from "./model";
 import { guardAccent, luminance, themeOf, THEME_ACCENTS, type Theme } from "./themes";
 import { embeddedFontCss } from "@/lib/images/fonts";
 import { readStored } from "@/lib/sources";
@@ -80,7 +80,7 @@ function themeFonts(families: string[]) {
 
 let baseFonts: Promise<string> | null = null;
 /** Space Grotesk для текста и JetBrains Mono для мелких подписей: лежат в репозитории */
-function coreFonts() {
+export function coreFonts() {
   baseFonts ??= Promise.all(["SpaceGrotesk-Regular", "JetBrainsMono-latin", "JetBrainsMono-cyrillic"].map((f) => readFile(path.join(process.cwd(), "src/fonts", `${f}.woff2`)))).then(
     ([sg, ml, mc]) =>
       `@font-face{font-family:SG;src:url(data:font/woff2;base64,${sg.toString("base64")}) format("woff2");font-weight:400}
@@ -110,7 +110,8 @@ interface Ctx {
 }
 
 /** Печатная и экранная версия документа: бланк A4 со служебным полем, выводы сверху, пояснения ниже */
-export async function renderHtml(m: DocModel, themeOverride?: string): Promise<string> {
+/** web.pdfHref — адрес PDF для читателя по ссылке: в верхней строке появляется «Скачать PDF» */
+export async function renderHtml(m: DocModel, themeOverride?: string, web?: { pdfHref?: string }): Promise<string> {
   const sty = styleOf(m, themeOverride);
   const [core, extraFonts, logo] = await Promise.all([coreFonts(), themeFonts([sty.head, sty.body]), logoUri(m)]);
   const serifHead = /serif|playfair|lora|literata|cormorant|garamond/i.test(sty.head) && !/sans/i.test(sty.head);
@@ -139,7 +140,7 @@ export async function renderHtml(m: DocModel, themeOverride?: string): Promise<s
     full && d?.deep ? deepSection(d.deep) : "",
     parts.map((p, i) => part(c, p, i)).join(""),
     finalPage(c),
-    m.outstanding.length ? `<section id="open" class="pg xp"><div class="bd"><div class="mg"><div class="cap">Приложение</div><div class="mn"><span>Пункты метода, которые на момент сборки не выполнены.</span></div></div><div class="cap">Не закрыто</div><h2>Что стоит закрыть перед отправкой</h2><ol class="tsk">${m.outstanding.map((o) => `<li><div>${e(o)}</div></li>`).join("")}</ol></div></section>` : "",
+    m.outstanding.length ? `<section id="open" class="pg xp"><div class="bd"><div class="mg"><div class="cap">Приложение</div><div class="mn"><span>Пункты метода, которые на момент сборки не выполнены.</span></div></div><div class="cap">Не закрыто</div><h2>Что стоит закрыть перед отправкой</h2>${openHtml(m.outstanding)}</div></section>` : "",
     m.sources.length ? sourcesBlock(m) : "",
   ].join("");
 
@@ -147,14 +148,14 @@ export async function renderHtml(m: DocModel, themeOverride?: string): Promise<s
   const mb = `font:7pt/1.3 JBM,monospace;letter-spacing:.08em;text-transform:uppercase;color:${t.dim}`;
   const top = `vertical-align:top;padding-top:11mm;white-space:nowrap;${mb}`;
   const bot = `vertical-align:bottom;padding:2.4mm 0 8.5mm;border-top:.25mm solid ${t.line2};margin-top:6mm;${mb}`;
-  const ndaLine = marks.conf ? `Конфиденциально${m.brand?.preparedFor ? ` · для ${clip(m.brand.preparedFor, 36)}` : ""}` : "";
+  const ndaLine = marks.conf ? `Конфиденциально${m.brand?.preparedFor ? ` · получатель: ${clip(m.brand.preparedFor, 24)}` : ""}` : "";
   const named = full ? parts.map((p, i) => `@page p${i}{@top-right{content:${cs(`${letterOf(p.num)} · ${p.titleRu}`)}}}.p${i}{page:p${i}}`).join("\n") : "";
 
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(m.planTitle)} · ${e(full ? "Стратегия" : m.stageTitle)}</title><style>
 ${core}
 ${extraFonts}
 @page{size:A4;margin:28mm 18mm 21mm 20mm;background:${t.paper};
-@top-left{content:${cs(`${company || m.planTitle} · ${m.planTitle}`.replace(/^(.+) · \1$/, "$1").slice(0, 70))};${top}}
+@top-left{content:${cs(clip(`${company || m.planTitle} · ${m.planTitle}`.replace(/^(.+) · \1$/, "$1"), 70))};${top}}
 @top-right{content:${cs(docTitle)};${top};color:${t.ink}}
 @bottom-left{content:${cs([marks.platform, marks.method, ndaLine].filter(Boolean).join(" · "))};${bot};white-space:nowrap}
 @bottom-right{content:counter(page) " / " counter(pages);${bot};color:${t.ink};white-space:nowrap}}
@@ -198,6 +199,7 @@ a{color:inherit}
 .cover .ln i{display:block;height:.8mm;border-radius:.4mm;background:linear-gradient(90deg,var(--cvl),var(--cvt))}
 .tk{display:grid;grid-template-columns:repeat(5,1fr);margin-top:1.6mm;font:400 6.5pt/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--cvm)}
 .tk span{border-left:.25mm solid var(--cvl);padding:1mm 0 0 1.6mm}
+.tk em{font-style:normal}
 .cover .cf{margin-top:13mm;display:flex;align-items:flex-end;gap:6mm;font-size:9.5pt;line-height:1.5;color:var(--cvm)}
 .cover .cf b{font-weight:400;color:var(--cvi)}
 .cover .by{display:flex;align-items:center;gap:3.5mm;text-align:right}
@@ -238,6 +240,8 @@ a{color:inherit}
 .tsk li::before{content:counter(t,decimal-leading-zero);font:400 8.5pt/1 var(--mono);color:var(--dim)}
 .tsk li>span{font:400 7pt/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);text-align:right;max-width:52mm}
 .tsk li p{color:var(--mut);font-size:9.5pt;margin-top:.6mm}
+.sch{margin-top:6mm;break-inside:avoid}.sch>.hbr{margin-top:2.6mm}
+.opn{margin-top:5mm;font-size:9pt}.opn th{width:34%;padding:2.2mm 4mm 2.2mm 0;vertical-align:top;text-align:left;font:inherit;color:var(--ink);text-transform:none;letter-spacing:0;border:0;border-top:.25mm solid var(--line2)}.opn td{padding:2.2mm 0;vertical-align:top;border:0;border-top:.25mm solid var(--line2);color:var(--mut)}.opn tr{break-inside:avoid}.opn p+p{margin-top:1mm}.opn i{font:400 7pt/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;font-style:normal;color:var(--dim);margin-right:2mm;white-space:nowrap}
 /* знаки: серый квадрат подписано, серое кольцо проверено, пунктир черновик, красный квадрат ждёт подписи */
 .stp{display:grid;grid-template-columns:2.8mm 1fr;gap:.6mm 2mm;align-items:start}
 .stp>i{width:2.6mm;height:2.6mm;border-radius:.5mm;background:var(--done);margin-top:.9mm}
@@ -284,7 +288,7 @@ tr{break-inside:avoid}
 .nda{margin-top:6mm;font-size:8.5pt;color:var(--mut);border-top:.25mm solid var(--line2);padding-top:2.4mm;break-inside:avoid}
 .nda .cap{color:var(--ink);display:block;margin-bottom:.8mm}
 /* пояснения: уровни и записи */
-.xh{margin-top:9mm;padding-top:3mm;border-top:.25mm solid var(--line2)}
+.xh{margin-top:9mm;padding-top:3mm;border-top:.25mm solid var(--line2);break-after:avoid}
 .sec{margin-top:8mm}
 .sec>.mg{margin-top:.8mm}
 .sec.emp{margin-top:5mm;break-inside:avoid}.sec.emp h4{color:var(--mut)}
@@ -294,6 +298,9 @@ tr{break-inside:avoid}
 article{margin-top:5mm;padding-top:3.4mm;border-top:.25mm solid var(--line2)}
 article>.mg{margin-top:.3mm}
 .fl{margin-top:2.2mm;break-inside:avoid}
+.mt{display:flex;flex-wrap:wrap;gap:.6mm 5mm;margin-top:1.4mm;font-size:9pt;color:var(--mut);break-after:avoid}
+.mt i{font:400 7pt/1.4 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-style:normal;margin-right:.8mm}
+article h4{break-after:avoid}
 .fl p{white-space:pre-line;overflow-wrap:break-word}
 .bdg{font:400 7pt/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--a);border:.25mm solid var(--line2);padding:.6mm 1.6mm;border-radius:.8mm;vertical-align:.4mm;margin-left:1.2mm;white-space:nowrap}
 .ref{color:var(--dim);font-size:7pt}
@@ -326,6 +333,7 @@ body{font-size:15px}
 .webnav .links{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 0;min-width:0}.webnav .links a:first-child{margin-left:auto}
 .webnav .links a{color:var(--mut);text-decoration:none;white-space:nowrap;padding:7px 10px;border-radius:8px}
 .webnav .links a:hover{color:var(--ink);background:var(--soft)}
+.webnav>a.pdf{flex:none;color:var(--ink);text-decoration:none;white-space:nowrap;padding:6px 11px;border:1px solid var(--line2);border-radius:9px}
 .webnav label{display:inline-flex;border:1px solid var(--line2);border-radius:9px;padding:2px;cursor:pointer;flex:none}
 .webnav label span{padding:5px 10px;border-radius:7px;color:var(--mut);white-space:nowrap}
 .sw:not(:checked)~.webnav label span:first-child,.sw:checked~.webnav label span:last-child{background:var(--ink);color:var(--paper)}
@@ -351,10 +359,10 @@ body{font-size:15px}
 .hbr>div{grid-template-columns:minmax(0,1fr) 34mm}.hbr>div>:first-child{grid-column:1/-1}
 .st5>a{grid-template-columns:8mm minmax(0,1fr)}.st5>a>:nth-child(n+3){grid-column:2}
 .wz{grid-template-columns:minmax(0,1fr)}.wz>s{display:none}
-.tsk li{grid-template-columns:9mm minmax(0,1fr)}.tsk li>span{grid-column:2;text-align:left;max-width:none}
-.tk{font-size:5.5pt;letter-spacing:0}.tk span{overflow:hidden;white-space:nowrap}
+.tsk li{grid-template-columns:9mm minmax(0,1fr)}.tsk li>span{grid-column:2;text-align:left;max-width:none}.opn th,.opn td{display:block;width:auto}.opn th{padding-bottom:0}.opn td{border-top:0;padding-top:1mm}
+.tk em{display:none}
 .cover .cf{flex-direction:column;align-items:flex-start}.cover .by{text-align:left;flex-direction:row-reverse}
-.webnav{padding:8px 10px;gap:8px}.webnav .links{display:none}.webnav label{margin-left:auto}.webnav .brand{max-width:none;flex:1 1 0}.webnav .brand>.gr{display:none}
+.webnav{padding:8px 10px;gap:8px}.webnav>a.pdf{min-height:40px;display:inline-flex;align-items:center}.webnav label span{padding:9px 10px}.webnav .links{display:none}.webnav label{margin-left:auto}.webnav .brand{max-width:none;flex:1 1 0}.webnav .brand>.gr{display:none}
 .gantt{min-width:640px}table.cp{min-width:560px}
 }
 }
@@ -363,7 +371,7 @@ ${themeCss(sty)}
 </style></head><body class="t-${t.key}">
 ${marks.platform ? `<div class="wm"><span>${e(marks.platform)}</span></div>` : ""}
 <input type="checkbox" id="brief" class="sw" aria-label="Показать только выводы">
-<nav class="webnav"><span class="brand">${logo ? `<img class="lgo${logoFx(c, false)}" src="${logo}" alt="">` : ""}<span>${e(company || m.planTitle)}</span>${marks.conf ? `<span class="gr">Конфиденциально</span>` : ""}</span><span class="links">${nav.map((n) => `<a href="#${n.id}">${e(n.title)}</a>`).join("")}</span><label for="brief"><span>Подробно</span><span>Коротко</span></label></nav>
+<nav class="webnav"><span class="brand">${logo ? `<img class="lgo${logoFx(c, false)}" src="${logo}" alt="">` : ""}<span>${e(company || m.planTitle)}</span>${marks.conf ? `<span class="gr">Конфиденциально</span>` : ""}</span><span class="links">${nav.map((n) => `<a href="#${n.id}">${e(n.title)}</a>`).join("")}</span>${web?.pdfHref ? `<a class="pdf" href="${e(web.pdfHref)}">Скачать PDF</a>` : ""}<label for="brief"><span>Подробно</span><span>Коротко</span></label></nav>
 <main class="doc">${body}</main>
 <div class="ftw"><span>${[marks.platform, marks.method].filter(Boolean).map(e).join(" · ")}</span><span>${e(ndaLine)}</span></div>
 </body></html>`;
@@ -415,8 +423,8 @@ function cover(c: Ctx) {
 <div class="hd">${logo ? `<img class="lgo${logoFx(c, true)}" src="${logo}" alt="">` : company ? `<b>${e(company)}</b>` : ""}<span class="sp"></span><span>${e(m.preparedAt)}</span></div>
 <div class="ct"><div class="cap">${full ? "Стратегия развития" : `Этап ${e(letterOf(m.stageNum))} · ${e(m.stageTitleRu)} · ${e(m.stageTitle)}`}</div><h1>${e(m.planTitle)}</h1><p>${e(clip(sub, 220))}</p></div>
 <div class="abx">${ends ? `<div class="ends">${ends}</div>` : ""}
-<div class="ln"><i></i><div class="tk">${stages.map(([l, n], i) => `<span${i === cur ? ` style="color:var(--cvi)"` : ""}>${e(l)} · ${e(n)}</span>`).join("")}</div></div></div>
-<div class="cf"><div>Подготовил(а) <b>${e(m.preparedBy)}</b>${m.brand?.preparedFor || company ? `<br>для <b>${e(m.brand?.preparedFor || company)}</b>` : ""}${marks.conf ? `<br><span class="gr">Конфиденциально</span>` : ""}</div><span class="sp"></span>${by}</div>
+<div class="ln"><i></i><div class="tk">${stages.map(([l, n], i) => `<span${i === cur ? ` style="color:var(--cvi)"` : ""}>${e(l)}<em> · ${e(n)}</em></span>`).join("")}</div></div></div>
+<div class="cf"><div>Подготовил(а) <b>${e(m.preparedBy)}</b>${m.brand?.preparedFor || company ? `<br>Получатель: <b>${e(m.brand?.preparedFor || company)}</b>` : ""}${marks.conf ? `<br><span class="gr">Конфиденциально</span>` : ""}</div><span class="sp"></span>${by}</div>
 </div>`;
 }
 
@@ -490,18 +498,34 @@ ${!g && (m.pointA || m.pointB) ? `<div class="wz"><div><span class="cap">Точ�
 }
 
 /** Первая страница документа этапа: вывод, на чём он стоит, решения и предположения */
+/** График и задачи подписанного вывода этапа: полосы одного цвета со значением у каждой, задачи с исполнителем и сроком */
+function summaryExtras(x: DocSummary) {
+  const max = x.chart ? Math.max(...x.chart.rows.map((r) => r.value)) : 0;
+  const chart = x.chart
+    ? `<div class="sch"><div class="cap">${e(x.chart.title || "График")}${x.chart.unit ? ` · ${e(x.chart.unit)}` : ""}</div><div class="hbr">${x.chart.rows.map((r) => `<div><span>${e(r.label)}</span><span class="tr"><i style="width:${pct(r.value, max)}"></i></span><span class="vl"><b>${fmtNum(r.value)}</b></span></div>`).join("")}</div></div>`
+    : "";
+  const tasks = x.tasks.length
+    ? `<div class="sch"><div class="cap">${x.tasks.length === 1 ? "Главная задача" : "Главные задачи"}</div><ol class="tsk" style="margin-top:2mm">${x.tasks.map((t) => `<li><div>${e(t.title)}</div><span>${e([t.owner, t.due ? `до ${ruDay(t.due).replace(/\s*г\.$/, "")}` : ""].filter(Boolean).join(" · "))}</span></li>`).join("")}</ol></div>`
+    : "";
+  return chart + tasks;
+}
+const signedLine = (x: DocSummary) => [x.signedBy, x.signedAt].filter(Boolean).join(", ");
+
 function conclusionPage(c: Ctx) {
   const { m } = c;
   const x = m.conclusion!;
+  const sm = m.summary;
+  const headline = sm?.thesis || x.headline;
   const i = Number(m.stageNum) - 1;
   return `<section id="conclusion" class="pg"><div class="bd">
 <div class="rn">${STAGES5.map(([l, n], j) => `<span${j === i ? ` class="on"` : ""}>${l}<em> · ${n}</em></span>`).join("")}</div>
 <div class="mg"><div class="big">${e(letterOf(m.stageNum))}</div><div class="mn"><span class="cap">Этап ${e(m.stageNum)} из 5</span><span>${e(m.stageTitle)}</span></div><div class="mn"><span class="cap">Вопрос этапа</span><span>${e(m.question)}</span></div>
-<div class="stp${x.draft ? " w" : ""}"><i></i><b>${x.draft ? "Вывод не подписан" : "Вывод подписан"}</b><span>${e(x.signed ?? "Пока это материалы к выводу, а не вывод.")}</span></div></div>
-<div class="cap">Вывод этапа · ${e(x.kicker)}</div>
-<h1 class="ths${x.headline.length > 90 ? " s" : ""}">${e(x.headline)}</h1>
-${x.statement ? `<p class="lead">${e(clip(x.statement, 700))}</p>` : ""}
-${nums(x.stats.map((s) => ({ value: s.value, label: s.label })))}
+<div class="stp${sm ? "" : x.draft ? " w" : ""}"><i></i><b>${sm || !x.draft ? "Вывод подписан" : "Вывод не подписан"}</b><span>${e(sm ? signedLine(sm) : (x.signed ?? "Пока это материалы к выводу, а не вывод."))}</span></div></div>
+<div class="cap">Вывод этапа · ${e(sm ? m.stageTitleRu : x.kicker)}</div>
+<h1 class="ths${headline.length > 90 ? " s" : ""}">${e(headline)}</h1>
+${sm ? (sm.takeaway ? `<p class="lead">${e(sm.takeaway)}</p>` : "") : x.statement ? `<p class="lead">${e(clip(x.statement, 700))}</p>` : ""}
+${nums((sm?.numbers.length ? sm.numbers : x.stats).map((s) => ({ value: s.value, label: s.label })))}
+${sm ? summaryExtras(sm) : ""}
 ${x.check ? `<div class="fl"><span class="cap">Проверка фактов и противоречий</span><p>${e(x.check)}</p></div>` : ""}
 ${x.decisions.length ? `<div class="cap" style="margin-top:8mm">Решения, которые подписал человек</div><ol class="tsk" style="margin-top:2mm">${x.decisions.map((q) => `<li><div>${e(q.title)}<p>${e(clip(q.text, 300))}</p></div><span>${e(q.by)}</span></li>`).join("")}</ol>` : ""}
 ${x.assumptions.map((a) => `<div class="hyp"><span class="cap">Принято без доказательств, причина записана</span><p>${e(clip(a, 300))}</p></div>`).join("")}
@@ -588,14 +612,17 @@ function part(c: Ctx, p: DocPart, i: number) {
     { value: String(n.waits + n.drafts), label: n.waits + n.drafts ? "ждут проверки или подписи" : "черновиков и неподписанных решений нет" },
   ];
   const waits = p.sections.flatMap((s) => s.items.filter((it) => it.status.kind === "unsigned").map((it) => it.title));
-  const title = g?.actionTitle ?? p.titleRu;
+  const sm = p.summary;
+  const title = sm?.thesis || (g?.actionTitle ?? p.titleRu);
+  const numbers = sm?.numbers.length ? sm.numbers : g?.numbers.length ? g.numbers : null;
   const head = c.full
     ? `<div class="rn">${STAGES5.map(([l, nm], j) => `<span${j === cur ? ` class="on"` : ""}>${l}<em> · ${nm}</em></span>`).join("")}</div>
-<div class="mg"><div class="big">${e(letterOf(p.num))}</div><div class="mn"><span class="cap">Этап ${e(p.num)} из 5</span><span>${e(p.title)}</span></div><div class="mn"><span class="cap">Вопрос этапа</span><span>${e(p.question)}</span></div>${g ? `<div class="mn"><span class="cap">Записей</span><span>${n.all}, подписано решений ${n.signed}</span></div>` : ""}</div>
+<div class="mg"><div class="big">${e(letterOf(p.num))}</div><div class="mn"><span class="cap">Этап ${e(p.num)} из 5</span><span>${e(p.title)}</span></div><div class="mn"><span class="cap">Вопрос этапа</span><span>${e(p.question)}</span></div>${g || sm ? `<div class="mn"><span class="cap">Записей</span><span>${n.all}, подписано решений ${n.signed}</span></div>` : ""}${sm ? `<div class="stp"><i></i><b>Вывод подписан</b><span>${e(signedLine(sm))}</span></div>` : ""}</div>
 <div class="cap">Вывод этапа · ${e(p.titleRu)}</div>
 <h1 class="ths${title.length > 90 ? " s" : ""}">${e(title)}</h1>
-${nums(g?.numbers.length ? g.numbers.map((x) => ({ value: x.value, label: x.label })) : computed)}
-<p class="lead">${e(g?.takeaway ?? p.question)}</p>
+${nums(numbers ? numbers.map((x) => ({ value: x.value, label: x.label })) : computed)}
+<p class="lead">${e(sm?.takeaway || (g?.takeaway ?? p.question))}</p>
+${sm ? summaryExtras(sm) : ""}
 ${waits.length ? `<div class="wt">${waits.slice(0, 3).map((w) => `<div class="stp w"><i></i><b>Ждёт подписи: ${e(w)}</b></div>`).join("")}${waits.length > 3 ? `<span class="sd">И ещё ${waits.length - 3}.</span>` : ""}</div>` : ""}
 <div class="cap xh xp">Пояснение</div>`
     : `<div class="cap">Пояснение · ${e(p.titleRu)}</div><h2>${e(p.question)}</h2>`;
@@ -614,9 +641,13 @@ const ST: Record<DocItem["status"]["kind"], [string, string]> = { signed: ["", "
 function itemHtml(it: DocItem) {
   const [cls, label] = ST[it.status.kind] ?? ST.approved;
   const refs = [...new Set(it.fields.flatMap((f) => f.refs))].sort((a, b) => a - b);
+  // Короткие поля идут одной строкой под заголовком, длинные читаются абзацами: запись не растягивается в анкету
+  const short = it.fields.filter((f) => f.short);
+  const long = it.fields.filter((f) => !f.short);
   return `<article><div class="mg"><div class="stp${cls}"><i></i><b>${label}</b><span>${e(it.status.text)}</span></div>${refs.length ? `<div class="mn"><span class="cap">Источники</span><span>${refs.map((n) => `[${n}]`).join(" ")}</span></div>` : ""}</div>
 <h4>${e(it.title)}${it.badge ? `<span class="bdg">${e(it.badge)}</span>` : ""}</h4>
-${it.fields.map((f) => `<div class="fl"><span class="cap">${e(f.label)}</span><p>${e(f.value)}${f.refs.map((n) => `<sup class="ref">[${n}]</sup>`).join("")}</p></div>`).join("")}
+${short.length ? `<p class="mt">${short.map((f) => `<span><i>${e(f.label)}</i> ${e(f.value)}</span>`).join("")}</p>` : ""}
+${long.map((f) => `<div class="fl"><span class="cap">${e(f.label)}</span><p>${e(f.value)}${f.refs.map((n) => `<sup class="ref">[${n}]</sup>`).join("")}</p></div>`).join("")}
 ${it.options?.length ? `<div class="fl"><span class="cap">Рассмотренные варианты</span><p>${it.options.map((o) => (o.chosen ? `<span class="chs">${e(o.title)} (выбран)</span>` : `<span class="opt">${e(o.title)}</span>`)).join("; ")}</p></div>` : ""}</article>`;
 }
 
@@ -651,6 +682,23 @@ ${nxt}
 ${marks.conf ? `<div class="nda"><span class="cap">Конфиденциально</span>${e(b?.ndaText || DEFAULT_NDA)}</div>` : ""}
 <p class="nda" style="border:0;padding-top:0">Решения на ключевых уровнях приняли и подписали ответственные люди. Цифры целей плановые, факт сверяется на этапе «Контроль». Документ не является гарантией результата.</p>
 </div></section>`;
+}
+
+/** Приложение «Не закрыто»: строки вида «Уровень: что именно» собираем по уровням, чтобы 58 пунктов занимали страницу, а не четыре. */
+function openHtml(list: string[]): string {
+  const groups = new Map<string, { sign: string[]; check: string[]; rest: string[] }>();
+  for (const line of list) {
+    const cut = line.indexOf(": ");
+    const head = cut > 0 ? line.slice(0, cut) : "Общее";
+    const body = cut > 0 ? line.slice(cut + 2) : line;
+    const g = groups.get(head) ?? { sign: [], check: [], rest: [] };
+    if (body.endsWith(" не подписано")) g.sign.push(body.slice(0, -" не подписано".length));
+    else if (body.endsWith(" не проверено человеком")) g.check.push(body.slice(0, -" не проверено человеком".length));
+    else g.rest.push(body);
+    groups.set(head, g);
+  }
+  const row = (label: string, xs: string[]) => (xs.length ? `<p><i>${label} · ${xs.length}</i>${xs.map(e).join("; ")}</p>` : "");
+  return `<table class="opn">${[...groups].map(([head, g]) => `<tr><th>${e(head)}</th><td>${row("Ждёт подписи", g.sign)}${row("Не проверено", g.check)}${g.rest.map((x) => `<p>${e(x.charAt(0).toUpperCase() + x.slice(1))}</p>`).join("")}</td></tr>`).join("")}</table>`;
 }
 
 function sourcesBlock(m: DocModel) {

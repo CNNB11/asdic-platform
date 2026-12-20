@@ -14,6 +14,8 @@ interface Props {
   /** client: ссылка для заказчика, без личных данных и без кнопок */
   mode: "owner" | "client";
   insightsAction?: React.ReactNode;
+  /** Кнопка «Принять выводы» для владельца */
+  acceptAction?: React.ReactNode;
 }
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -27,7 +29,7 @@ function qsOf(filters: Filter[], cmp?: string) {
 }
 
 /** Кабинет результатов: воронка, выводы ИИ, фильтры и сравнение сегментов, график на каждый вопрос */
-export function Dashboard({ survey, rs, recips, filters, cmp, href, mode, insightsAction }: Props) {
+export function Dashboard({ survey, rs, recips, filters, cmp, href, mode, insightsAction, acceptAction }: Props) {
   const qs = survey.questions;
   const done = rs.filter((r) => r.status === "completed");
   const view = applyFilters(done, filters);
@@ -55,111 +57,117 @@ export function Dashboard({ survey, rs, recips, filters, cmp, href, mode, insigh
   };
 
   return (
-    <div className="grid gap-6">
-      <section className="card grid gap-5 p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3>Воронка ответов</h3>
-          {f.medianSec != null && <span className="cap">Медиана прохождения {Math.max(1, Math.round(f.medianSec / 60))} мин</span>}
-        </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {stages.map((s, i) => (
-            <div key={s.l} className="rounded-xl border border-line p-3">
-              <div className="cap">{s.l}</div>
-              <div className="text-[28px] leading-9 text-head tabular-nums">{s.n}</div>
-              {i > 0 && (
-                <div className="cap">
-                  {pct(s.n, stages[i - 1].n)}% от предыдущего{i > 1 ? ` · ${pct(s.n, s.base)}% от всех` : ""}
+    <div className="grid grid-cols-1 gap-6">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stages.map((s, i) => (
+          <div key={s.l} className="card card-p">
+            <div className="lbl">{s.l}</div>
+            <b className="kpi mt-2 font-normal text-head">{s.n}</b>
+            {i > 0 ? (
+              <>
+                <div className="ln" style={{ "--v": `${Math.min(100, pct(s.n, s.base))}%` } as React.CSSProperties}>
+                  <i />
                 </div>
-              )}
-            </div>
-          ))}
-        </div>
-        <div className="grid gap-5 md:grid-cols-2">
-          <div>
-            <div className="cap mb-2">Законченные анкеты по дням</div>
-            <DailyChart days={daily(rs)} />
-          </div>
-          <div>
-            <div className="cap mb-2">Где бросают</div>
-            {drops.length === 0 ? (
-              <p className="cap">Незаконченных анкет нет</p>
+                <div className="text-[13.5px]">{s.n > s.base ? "часть пришла по общей ссылке" : `${pct(s.n, s.base)}% от «${stages[0].l.toLowerCase()}»`}</div>
+              </>
             ) : (
-              <ul className="grid gap-1.5">
+              <div className="mt-3 text-[13.5px]">{f.medianSec != null ? `обычно отвечают за ${Math.max(1, Math.round(f.medianSec / 60))} мин` : "точка отсчёта"}</div>
+            )}
+          </div>
+        ))}
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <section className={ins ? (ins.accepted ? "draft-ok" : mode === "owner" ? "draft" : "card") : "card"} style={{ padding: 22 }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {!ins ? <h3>Главные выводы</h3> : ins.accepted ? <div className="lbl">Выводы · проверил(а) {ins.accepted.by}</div> : mode === "owner" ? <div className="draft-lb">Выводы ИИ · не проверены</div> : <div className="lbl">Выводы · подготовлены ИИ</div>}
+            {insightsAction}
+          </div>
+          {!ins ? (
+            <p className="mt-3 text-[14.5px]">{mode === "owner" ? "ИИ прочитает все ответы и даст 3–5 выводов с цифрами, сгруппирует текстовые ответы по темам и подскажет, каких данных не хватает. Выводы останутся черновиком, пока вы их не примете." : "Выводы ещё не готовы."}</p>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-4">
+              {ins.warning && <p className="note-warn">{ins.warning}</p>}
+              <ol className="grid grid-cols-1 gap-4">
+                {ins.findings.map((x, i) => (
+                  <li key={i} className="grid grid-cols-[26px_minmax(0,1fr)] gap-x-2">
+                    <span className="cap num pt-1">{String(i + 1).padStart(2, "0")}</span>
+                    <div>
+                      <div className="text-[17px] leading-snug text-head">{x.title}</div>
+                      <div className="mt-1 text-[14.5px]">{x.detail}</div>
+                      <div className="dim mt-1 text-[13.5px]">на {x.basedOn} ответах</div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <p className="text-[13.5px]">
+                Сводка от {new Date(ins.at).toLocaleDateString("ru-RU")} по {ins.n} анкетам{done.length !== ins.n ? `; с тех пор ответов стало ${done.length}` : ""}.
+              </p>
+              {mode === "owner" && !ins.accepted && acceptAction}
+            </div>
+          )}
+        </section>
+
+        <div className="grid grid-cols-1 content-start gap-6">
+          <section className="card card-p">
+            <div className="lbl mb-3">Законченные анкеты по дням</div>
+            <DailyChart days={daily(rs)} />
+          </section>
+          <section className="card card-p">
+            <div className="lbl">Где бросают</div>
+            {drops.length === 0 ? (
+              <p className="mt-2 text-[14.5px]">Незаконченных анкет нет.</p>
+            ) : (
+              <ul className="lvs" style={{ marginBottom: 0 }}>
                 {drops.map((d) => (
-                  <li key={d.q.id} className="text-sm">
-                    <span className="text-head">{d.n}</span> остановились на вопросе «{d.q.text}»
+                  <li key={d.q.id}>
+                    <span className="min-w-0">«{d.q.text}»</span>
+                    <em className="num">{d.n}</em>
                   </li>
                 ))}
               </ul>
             )}
-            {f.unsubscribed > 0 && <p className="cap mt-2">Отписались: {f.unsubscribed}</p>}
-          </div>
+            {f.unsubscribed > 0 && <p className="mt-2 text-[13.5px]">Отписались: {f.unsubscribed}</p>}
+          </section>
+          {mode === "owner" && ins && ins.gaps.length > 0 && (
+            <section className="card card-p">
+              <div className="lbl">Чего не хватает</div>
+              <ul className="lvs" style={{ marginBottom: 0 }}>
+                {ins.gaps.map((g, i) => (
+                  <li key={i}>{g}</li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-      </section>
-
-      <section className="card grid gap-3 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3>Главные выводы</h3>
-          {insightsAction}
-        </div>
-        {!ins ? (
-          <p className="cap">{mode === "owner" ? "ИИ прочитает все ответы и даст 3–5 выводов с цифрами, сгруппирует текстовые ответы по темам и подскажет, каких данных не хватает." : "Выводы ещё не готовы."}</p>
-        ) : (
-          <>
-            {ins.warning && <p className="rounded-lg border border-amber/50 px-3 py-2 text-sm">{ins.warning}</p>}
-            <ol className="grid list-decimal gap-3 pl-5">
-              {ins.findings.map((x, i) => (
-                <li key={i}>
-                  <div className="text-head">{x.title}</div>
-                  <div className="text-sm">{x.detail}</div>
-                  <div className="cap">на {x.basedOn} ответах</div>
-                </li>
-              ))}
-            </ol>
-            <p className="cap">
-              Сводка от {new Date(ins.at).toLocaleDateString("ru-RU")} по {ins.n} анкетам{done.length !== ins.n ? `; с тех пор ответов стало ${done.length}` : ""}.
-            </p>
-            {mode === "owner" && ins.gaps.length > 0 && (
-              <div className="grid gap-1">
-                <div className="cap">Чего не хватает</div>
-                <ul className="grid list-disc gap-1 pl-5 text-sm">
-                  {ins.gaps.map((g, i) => (
-                    <li key={i}>{g}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </>
-        )}
-      </section>
+      </div>
 
       {segQs.length > 0 && (
-        <section className="grid gap-3">
+        <section className="grid grid-cols-1 gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="cap">Сравнить сегменты:</span>
-            <Link href={`${href}${qsOf(filters)}`} className={`chip ${!cmpQ ? "border-line-2 text-head" : ""}`}>
+            <span className="lbl">Сравнить сегменты</span>
+            <Link href={`${href}${qsOf(filters)}`} className={`chip chip-wrap ${!cmpQ ? "chip-ok" : ""}`}>
               нет
             </Link>
             {segQs.map((q) => (
-              <Link key={q.id} href={`${href}${qsOf(filters, q.id)}`} className={`chip ${cmpQ?.id === q.id ? "border-line-2 text-head" : ""}`}>
+              <Link key={q.id} href={`${href}${qsOf(filters, q.id)}`} className={`chip chip-wrap ${cmpQ?.id === q.id ? "chip-ok" : ""}`}>
                 {q.text}
               </Link>
             ))}
           </div>
-          <details className="card p-4" open={filters.length > 0}>
+          <details className="card card-p" open={filters.length > 0}>
             <summary className="cursor-pointer text-head">
               Фильтр{filters.length ? `: ${view.length} из ${done.length} анкет` : ""}
             </summary>
-            <div className="mt-3 grid gap-3">
+            <div className="mt-3 grid grid-cols-1 gap-3">
               {segQs.map((q) => (
-                <div key={q.id} className="grid gap-1.5">
-                  <span className="cap">{q.text}</span>
+                <div key={q.id} className="grid grid-cols-1 gap-1.5">
+                  <span className="text-[14px]">{q.text}</span>
                   <div className="flex flex-wrap gap-1.5">
                     {q.options!.map((o) => {
                       const on = filters.some((x) => x.q === q.id && x.v === o.id);
                       return (
-                        <Link key={o.id} href={toggle(q.id, o.id)} className={`chip ${on ? "border-head text-head" : ""}`} scroll={false}>
-                          {on ? "✓ " : ""}
+                        <Link key={o.id} href={toggle(q.id, o.id)} className={`chip chip-wrap ${on ? "chip-ok" : ""}`} aria-current={on ? "true" : undefined} scroll={false} style={on ? { borderColor: "var(--head)" } : undefined}>
                           {o.label}
                         </Link>
                       );
@@ -177,9 +185,9 @@ export function Dashboard({ survey, rs, recips, filters, cmp, href, mode, insigh
         </section>
       )}
 
-      {view.length > 0 && view.length < MIN_SAMPLE && <p className="cap">В выборке меньше {MIN_SAMPLE} анкет: доли ненадёжны.</p>}
+      {view.length > 0 && view.length < MIN_SAMPLE && <p className="note-warn">В выборке меньше {MIN_SAMPLE} анкет: доли ненадёжны.</p>}
 
-      <section className="grid gap-4">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {qs
           .filter((q) => q.type !== "info" && q.type !== "consent" && !q.personal && q.type !== "email" && q.type !== "phone")
           .map((q) => {
@@ -187,31 +195,31 @@ export function Dashboard({ survey, rs, recips, filters, cmp, href, mode, insigh
             const themes = ins?.themes[q.id];
             const others = q.other && mode === "owner" ? otherTexts(q, view) : [];
             return (
-              <article key={q.id} className="card grid gap-3 p-5">
+              <article key={q.id} className="card card-p grid grid-cols-1 content-start gap-3">
                 <div>
-                  {q.block && <div className="cap">{q.block}</div>}
+                  {q.block && <div className="lbl mb-1.5">{q.block}</div>}
                   <h3 className="text-[18px] leading-6">{q.text}</h3>
-                  <div className="cap">
+                  <div className="mt-1 text-[13.5px]">
                     Ответили {st.answered}
-                    {q.type === "multi" ? " · можно было выбрать несколько, отсортировано по частоте" : ""}
+                    {q.type === "multi" ? " · можно было выбрать несколько" : ""}
                     {q.showIf ? " · вопрос видят не все" : ""}
                   </div>
                 </div>
                 {st.answered === 0 ? (
-                  <p className="cap">Ответов нет</p>
+                  <p className="dim text-[14px]">Ответов нет</p>
                 ) : (
                   <>
                     {st.bars.length > 0 && <BarChart bars={st.bars} base={st.base} series={q.id === cmpQ?.id ? ["Выборка"] : series.map((s) => s.label)} />}
                     {st.numbers && (
-                      <p className="cap">
+                      <p className="text-[14px]">
                         Среднее {st.numbers.mean.toFixed(1)} · медиана {st.numbers.median} · от {st.numbers.min} до {st.numbers.max}
                       </p>
                     )}
                     {themes?.length ? (
-                      <ul className="grid gap-2">
+                      <ul className="grid grid-cols-1 gap-2">
                         {themes.map((t, i) => (
                           <li key={i} className="border-l border-line pl-3">
-                            <span className="text-head">{t.theme}</span> <span className="cap">{t.count}</span>
+                            <span className="text-head">{t.theme}</span> <span className="dim num">{t.count}</span>
                             {t.quotes.map((x, j) => (
                               <div key={j} className="text-sm">
                                 «{x}»
@@ -221,21 +229,21 @@ export function Dashboard({ survey, rs, recips, filters, cmp, href, mode, insigh
                         ))}
                       </ul>
                     ) : mode === "owner" && st.texts?.length ? (
-                      <ul className="grid gap-1.5">
+                      <ul className="grid grid-cols-1 gap-1.5">
                         {st.texts.slice(-8).reverse().map((t, i) => (
                           <li key={i} className="border-l border-line pl-3 text-sm">
                             «{t.slice(0, 400)}»
                           </li>
                         ))}
-                        {st.texts.length > 8 && <li className="cap">…и ещё {st.texts.length - 8}. Темы с цитатами появятся после «Выводов ИИ».</li>}
+                        {st.texts.length > 8 && <li className="text-[13.5px]">…и ещё {st.texts.length - 8}. Темы с цитатами появятся после «Выводов ИИ».</li>}
                       </ul>
                     ) : st.texts?.length ? (
-                      <p className="cap">Развёрнутые ответы: {st.texts.length}. Темы появятся после разбора ИИ.</p>
+                      <p className="text-[14px]">Развёрнутые ответы: {st.texts.length}. Темы появятся после разбора ИИ.</p>
                     ) : null}
                     {others.length > 0 && (
                       <details>
-                        <summary className="cap cursor-pointer">«Другое»: {others.length}</summary>
-                        <ul className="mt-2 grid gap-1 text-sm">
+                        <summary className="cursor-pointer text-[14px]">«Другое»: {others.length}</summary>
+                        <ul className="mt-2 grid grid-cols-1 gap-1 text-[14px]">
                           {others.slice(0, 30).map((t, i) => (
                             <li key={i}>«{t.slice(0, 200)}»</li>
                           ))}

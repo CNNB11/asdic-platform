@@ -10,52 +10,52 @@ export default async function SurveyEditPage({ params, searchParams }: PageProps
   const sp = await searchParams;
   const { survey } = await requireSurvey(surveyId);
   const base = await appUrl();
-  const levels = ASDIC.stages.flatMap((st) => st.sections.map((s) => ({ key: s.key, label: `${st.title} → ${s.title}` })));
+  const levels = ASDIC.stages.flatMap((st) => st.sections.map((s) => ({ key: s.key, label: `${st.titleRu ?? st.title} · ${s.title}` })));
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       {sp.err === "empty" && <p className="note-err">Добавьте хотя бы один вопрос, чтобы запустить анкету.</p>}
-      <section className="card grid gap-4 p-5">
-        <div className="grid gap-1.5">
-          <span className="text-head">Ссылка для участников</span>
-          <span className="cap">{survey.status === "live" ? "Отправьте в мессенджер или через вкладку «Рассылка»." : "Начнёт принимать ответы после запуска."}</span>
+      <section className="card card-p grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 content-start gap-1.5">
+          <span className="lbl">Ссылка для участников</span>
+          <span className="text-[14px]">{survey.status === "live" ? "Отправьте в мессенджер или через вкладку «Отправка»." : "Начнёт принимать ответы после запуска сбора."}</span>
           <CopyLink url={`${base}/s/${survey.token}`} />
         </div>
-        <div className="grid gap-1.5">
-          <span className="text-head">Ссылка для заказчика</span>
-          <span className="cap">Кабинет результатов только для чтения, без личных данных участников.</span>
+        <div className="grid grid-cols-1 content-start gap-1.5">
+          <span className="lbl">Ссылка для заказчика</span>
+          <span className="text-[14px]">Результаты только для чтения, без личных данных участников.</span>
           <div className="flex flex-wrap items-center gap-2">
             <CopyLink url={`${base}/r/${survey.shareToken}`} />
             <form action={rotateShare.bind(null, surveyId)}>
-              <button className="cap hover:text-head">Сменить ссылку</button>
+              <button className="btn btn-ghost btn-sm">Сменить ссылку</button>
             </form>
           </div>
         </div>
       </section>
       <SurveyEditor action={saveSurvey.bind(null, surveyId)} title={survey.title} intro={survey.intro} thanks={survey.thanks} questions={survey.questions} scoring={survey.scoring} levels={levels} />
-      <details className="card p-5">
+      <details className="card card-p">
         <summary className="cursor-pointer text-head">Вводные анкеты</summary>
-        <dl className="mt-3 grid gap-3 text-sm">
+        <dl className="mt-4 grid grid-cols-1 gap-4 text-[14.5px]">
           <div>
-            <dt className="cap">Кто клиент и ниша</dt>
+            <dt className="lbl">Кто клиент и ниша</dt>
             <dd>{survey.client}</dd>
           </div>
           <div>
-            <dt className="cap">Зачем опрос</dt>
+            <dt className="lbl">Зачем опрос</dt>
             <dd>{survey.purpose}</dd>
           </div>
           <div>
-            <dt className="cap">Кому адресован</dt>
+            <dt className="lbl">Кому адресован</dt>
             <dd>{survey.audience}</dd>
           </div>
           {survey.extra && (
             <div>
-              <dt className="cap">Дополнительно</dt>
+              <dt className="lbl">Дополнительно</dt>
               <dd>{survey.extra}</dd>
             </div>
           )}
         </dl>
         <form action={deleteSurvey.bind(null, surveyId)} className="mt-5">
-          <button className="cap text-red-text hover:underline">Удалить анкету вместе с ответами</button>
+          <button className="btn btn-ghost btn-sm">Удалить анкету вместе с ответами</button>
         </form>
       </details>
     </div>

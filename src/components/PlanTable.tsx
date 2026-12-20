@@ -43,7 +43,7 @@ export function Waits({ red, yellow }: { red: number; yellow: number }) {
 export function PlanTable({ briefs, showClient = false }: { briefs: PlanBrief[]; showClient?: boolean }) {
   return (
     <div className="tb-wrap">
-      <table className="tb">
+      <table className="tb tb-stack">
         <thead>
           <tr>
             <th>План</th>
@@ -65,14 +65,14 @@ export function PlanTable({ briefs, showClient = false }: { briefs: PlanBrief[];
                   этап {b.letter} · {b.stageTitle}
                 </div>
               </td>
-              <td>
+              <td className="wide">
                 <PathLine b={b} />
               </td>
               <td>
                 <Waits red={b.red} yellow={b.yellow} />
               </td>
               <td className="n mut">{fmtDate(b.plan.updatedAt)}</td>
-              <td className="n">
+              <td className="n end">
                 <Link href={`/plans/${b.plan.id}/${b.stageKey}`} className="btn btn-sm">
                   Открыть
                 </Link>

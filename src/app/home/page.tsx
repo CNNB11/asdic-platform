@@ -4,7 +4,9 @@ import { and, count, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { plural, workQueue, type PlanBrief } from "@/lib/queue";
-import { tierOf } from "@/lib/billing/tiers";
+import { draftKind, estimate, tierOf } from "@/lib/billing/tiers";
+import { profileGaps } from "@/lib/profile";
+import { ASDIC } from "@/method/asdic";
 import { PLATFORM_MAKER, PLATFORM_NAME } from "@/lib/platform";
 import { TopBar } from "@/components/TopBar";
 import { Globe } from "@/components/Globe";
@@ -48,8 +50,27 @@ export default async function HomePage() {
     : [{ n: 0 }];
   const [{ n: boards }] = planIds.length ? await db.select({ n: count() }).from(schema.visuals).where(inArray(schema.visuals.planId, planIds)) : [{ n: 0 }];
 
+  const [{ n: sources }] = planIds.length ? await db.select({ n: count() }).from(schema.sources).where(inArray(schema.sources.planId, planIds)) : [{ n: 0 }];
+  const [{ n: accepted }] = planIds.length ? await db.select({ n: count() }).from(schema.items).where(and(inArray(schema.items.planId, planIds), inArray(schema.items.reviewStatus, ["approved", "signed"]))) : [{ n: 0 }];
+
   const { queue, briefs } = await workQueue(plans);
   const last = briefs[0];
+  // Первый запуск: четыре шага до первой принятой записи. Пропадает, когда все пройдены или планов уже несколько.
+  const first = plans[plans.length - 1];
+  const firstHref = first ? `/plans/${first.id}` : "/plans#new";
+  const drafts = Math.floor(user.creditsExtra / estimate(draftKind(false, false)));
+  const guide = [
+    { done: plans.length > 0, title: "Создайте план", hint: "Две минуты: компания, где бизнес сейчас и куда хотите прийти.", href: "/plans#new", cta: "Создать план" },
+    { done: !!first && profileGaps(first).length === 0, title: "Расскажите о компании", hint: "Пять коротких ответов. Без них ИИ не пишет черновики, чтобы ничего не додумывать.", href: `${firstHref}/profile`, cta: "Заполнить профиль" },
+    { done: sources > 0 || surveys.length > 0, title: "Дайте материалы", hint: "Файл, ссылка, заметка или анкета клиентам. ИИ опирается на них и показывает цитату к каждому выводу.", href: `${firstHref}/sources`, cta: "Добавить материалы" },
+    { done: accepted > 0, title: "Примите первую запись", hint: "ИИ готовит черновик уровня, вы проверяете и принимаете. Решения с красным знаком подписываете сами.", href: first ? `${firstHref}/${ASDIC.stages[0].key}` : "/plans#new", cta: "Открыть этап «Анализ»" },
+  ];
+  const guideDone = guide.filter((g) => g.done).length;
+  const guideNext = guide.findIndex((g) => !g.done);
+  const showGuide = plans.length <= 1 && guideNext >= 0;
+  // Пока нет профиля или материалов, красное решение в очереди преждевременно: первым идёт шаг из подсказки
+  const welcome = showGuide && plans.length === 1 && guideNext < guide.length - 1 ? guide[guideNext] : null;
+  const stepsLeft = guide.length - guideDone;
   const today = new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
   const recent = [
     ...plans.slice(0, 3).map((p) => ({ at: p.updatedAt, title: `План «${p.title}»`, kind: "Стратегия", href: `/plans/${p.id}` })),
@@ -71,7 +92,7 @@ export default async function HomePage() {
       ),
       cover: "#000",
       kicker: "Стратегия",
-      version: "метод 0.5",
+      version: `метод ${ASDIC.version.split(".").slice(0, 2).join(".")}`,
       desc: "Стратегия из точки A в точку B за пять этапов. На выходе документ для команды.",
       facts: [
         ["2–6 ч", "на план"],
@@ -123,7 +144,7 @@ export default async function HomePage() {
       cover: "linear-gradient(140deg,#ff6fb1,#d9357f)",
       kicker: "Бренд",
       version: "v0.8",
-      desc: "Бренд-доска: палитры против конкурентов, шрифт и концепции.",
+      desc: "Бренд-борд: палитры против конкурентов, шрифт и концепции.",
       facts: [
         ["15 мин", "доска"],
         ["3", "палитры"],
@@ -131,7 +152,7 @@ export default async function HomePage() {
       ],
       feeds: [2],
       foot: "Делается внутри плана, на этапе D",
-      action: { label: "Открыть в плане", href: last ? `/plans/${last.plan.id}/design` : "/plans" },
+      action: { label: "Открыть", href: "/visuals" },
       mine: boards > 0,
     },
     {
@@ -148,7 +169,7 @@ export default async function HomePage() {
       ],
       feeds: [3],
       foot: "Делается внутри плана, на этапе I",
-      action: { label: "Открыть в плане", href: last ? `/plans/${last.plan.id}/interaction` : "/plans" },
+      action: { label: "Открыть", href: "/content" },
     },
     {
       key: "laws",
@@ -178,7 +199,16 @@ export default async function HomePage() {
           <Globe variant="home" />
           <div className="hero-x">
             <div className="lbl">{today}</div>
-            {queue.length > 0 ? (
+            {welcome ? (
+              <>
+                <h1 className="mt-2.5">
+                  До первой записи {stepsLeft} {plural(stepsLeft, "шаг", "шага", "шагов")}
+                </h1>
+                <p className="mut mt-3 max-w-[46ch]">
+                  Сейчас шаг {guideNext + 1}: {welcome.title.toLowerCase()}. {welcome.hint}
+                </p>
+              </>
+            ) : queue.length > 0 ? (
               <>
                 <h1 className="mt-2.5">
                   Вас {plural(queue.length, "ждёт", "ждут", "ждут")} {queue.length} {plural(queue.length, "дело", "дела", "дел")}
@@ -231,12 +261,49 @@ export default async function HomePage() {
                 </span>
                 <span>из {String(last.stagesTotal).padStart(2, "0")}</span>
               </span>
-              <Link href={`/plans/${last.plan.id}/${last.stageKey}`} className="btn btn-primary">
-                Продолжить план
+              <Link href={welcome ? welcome.href : `/plans/${last.plan.id}/${last.stageKey}`} className="btn btn-primary">
+                {welcome ? welcome.cta : "Продолжить план"}
               </Link>
             </div>
           )}
         </section>
+
+        {showGuide && (
+          <section className="card card-p mt-6" id="start">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2>С чего начать</h2>
+              <span className="lbl">
+                шаг {guideNext + 1} из {guide.length}
+              </span>
+            </div>
+            <div className="ln max-w-md" style={{ ["--v" as string]: `${Math.round((guideDone / guide.length) * 100)}%` }}>
+              <i />
+            </div>
+            <ol className="queue">
+              {guide.map((g, i) => (
+                <li key={g.title} className={g.done ? "opacity-60" : ""}>
+                  <span className="num mut w-[22px] shrink-0">{String(i + 1).padStart(2, "0")}</span>
+                  <span className={`min-w-0 ${g.done || i !== guideNext ? "flex-1" : "flex-[1_1_220px]"}`}>
+                    <span className="block text-head">{g.title}</span>
+                    {!g.done && <span className="mut block text-[14px] leading-[1.4]">{g.hint}</span>}
+                  </span>
+                  {g.done ? (
+                    <span className="chip chip-ok">готово</span>
+                  ) : i === guideNext ? (
+                    <Link href={g.href} className="btn btn-sm max-sm:ml-[34px] max-sm:mr-auto">
+                      {g.cta}
+                    </Link>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+            {!user.tier || user.tier === "free" ? (
+              <p className="cap mt-3">
+                На счёте {user.creditsExtra} кредитов: этого хватит примерно на {drafts} {plural(drafts, "черновик", "черновика", "черновиков")} по вашим материалам. Писать записи вручную можно без кредитов.
+              </p>
+            ) : null}
+          </section>
+        )}
 
         <div className="sect">
           <h2>{consultant ? "Клиенты" : "Мои планы"}</h2>

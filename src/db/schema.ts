@@ -246,6 +246,30 @@ export const documents = pgTable("documents", {
   createdAt: ts("created_at"),
 });
 
+/**
+ * Личная ссылка клиенту на версию документа: открывается без входа, только чтение.
+ * У каждого получателя своя ссылка: видно, кто открыл, и её можно отозвать, не трогая остальных.
+ */
+export const documentLinks = pgTable("document_links", {
+  id: id(),
+  planId: text("plan_id").notNull().references(() => plans.id, { onDelete: "cascade" }),
+  documentId: text("document_id").notNull().references(() => documents.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  /** Имя получателя: стоит в письме и в грифе «Конфиденциально · получатель» */
+  recipient: text("recipient").notNull().default(""),
+  email: text("email").notNull().default(""),
+  /** ready — документ готов, decide — в документе есть решения, которые ждут клиента */
+  kind: text("kind").notNull().default("ready"),
+  /** Без срока, если пусто */
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  openedAt: timestamp("opened_at", { withTimezone: true }),
+  opens: integer("opens").notNull().default(0),
+  createdBy: text("created_by").notNull(),
+  createdAt: ts("created_at"),
+});
+
 /** Факт по цели на дату сверки Контроля. Одна запись на цель и дату. */
 export const goalCheckins = pgTable(
   "goal_checkins",
@@ -272,6 +296,41 @@ export const stageClosures = pgTable("stage_closures", {
   note: text("note").notNull().default(""),
   createdAt: ts("created_at"),
 });
+
+/** Вывод этапа: одна страница, с которой этап открывается в документе. Черновик пишет человек или ИИ, подписывает человек. */
+export interface StageSummaryData {
+  /** Заголовок-вывод, одна фраза */
+  thesis: string;
+  /** Одно-два предложения пояснения */
+  takeaway: string;
+  /** До трёх главных цифр этапа */
+  numbers: { value: string; label: string }[];
+  /** Один график: полосы одного цвета с подписью значения */
+  chart: { title: string; unit: string; rows: { label: string; value: number }[] } | null;
+  /** До трёх главных задач: что, кто, срок (ГГГГ-ММ-ДД) */
+  tasks: { title: string; owner: string; due: string }[];
+}
+
+export const stageSummaries = pgTable(
+  "stage_summaries",
+  {
+    id: id(),
+    planId: text("plan_id").notNull().references(() => plans.id, { onDelete: "cascade" }),
+    stageKey: text("stage_key").notNull(),
+    data: jsonb("data").$type<StageSummaryData>().notNull(),
+    /** manual — написал человек, ai — черновик ИИ */
+    origin: text("origin").notNull().default("manual"),
+    /** draft | signed */
+    status: text("status").notNull().default("draft"),
+    /** Имя подписавшего, как в записях плана */
+    signedBy: text("signed_by"),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    updatedBy: text("updated_by").notNull(),
+    createdAt: ts("created_at"),
+    updatedAt: ts("updated_at"),
+  },
+  (t) => [uniqueIndex("stage_summaries_plan_stage").on(t.planId, t.stageKey)],
+);
 
 /** Журнал каждого вызова Claude: модель, токены, стоимость, длительность, ошибка. Замена LangSmith для MVP. */
 export const aiCalls = pgTable("ai_calls", {
@@ -438,6 +497,8 @@ export interface SurveyInsights {
   themes: Record<string, { theme: string; count: number; quotes: string[] }[]>;
   gaps: string[];
   warning?: string;
+  /** Кто и когда проверил выводы ИИ. Пока пусто, выводы показываются как черновик. */
+  accepted?: { at: string; by: string };
 }
 
 export interface SurveyMail {

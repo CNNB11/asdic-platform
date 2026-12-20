@@ -1,6 +1,6 @@
 import "server-only";
 import { planClosures, planItems } from "@/lib/data";
-import { planProgress } from "@/lib/progress";
+import { planProgress, tally } from "@/lib/progress";
 import { getMethod, methodForDepth } from "@/method";
 import type { schema } from "@/db";
 
@@ -67,9 +67,8 @@ export async function workQueue(plans: Plan[], limit = 12): Promise<{ queue: Que
     }
     const cur = prog.current;
     const idx = Math.max(0, prog.stages.findIndex((s) => s.stage.key === cur.stage.key));
-    const curDone = cur.sections.filter((s) => s.complete).length;
     // Последний этап, закрытый человеком, считаем пройденным целиком
-    const stageShare = cur.closure ? 1 : cur.sections.length ? curDone / cur.sections.length : 0;
+    const stageShare = cur.closure ? 1 : tally(cur.sections).share;
     briefs.push({
       plan,
       who,

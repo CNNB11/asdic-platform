@@ -20,6 +20,9 @@ import { templateOf } from "@/lib/surveys/templates";
 import { importRecipients, parsePasted } from "@/lib/surveys/excel";
 import { importResponses, readTable } from "@/lib/surveys/importer";
 import { appUrl, mailProvider, renderMail, sendMail } from "@/lib/surveys/mail";
+import { letterMarks } from "@/lib/mail/letter";
+import { isPaidUser } from "@/lib/billing/credits";
+import { PLATFORM_NAME } from "@/lib/platform";
 
 export type SurveyFormState = { error?: string; ok?: string } | undefined;
 
@@ -133,6 +136,14 @@ export async function runInsights(id: string) {
     err = (e as Error).message;
   }
   redirect(`/surveys/${id}/results${err ? `?err=${encodeURIComponent(err.slice(0, 200))}` : ""}`);
+}
+
+/** Человек проверил выводы ИИ: с этого момента они показываются как принятые */
+export async function acceptInsights(id: string) {
+  const { user, survey } = await requireSurvey(id);
+  if (!survey.insights) return;
+  await db.update(schema.surveys).set({ insights: { ...survey.insights, accepted: { at: new Date().toISOString(), by: user.name } } }).where(eq(schema.surveys.id, id));
+  revalidatePath(`/surveys/${id}`, "layout");
 }
 
 export async function setContact(surveyId: string, responseId: string, fd: FormData) {
@@ -290,7 +301,8 @@ export async function saveMail(id: string, _: SurveyFormState, fd: FormData): Pr
 
 /** Приглашения новым получателям или напоминания тем, кто не ответил (не больше двух, не чаще раза в 2 дня) */
 export async function sendBatch(id: string, kind: "invite" | "reminder"): Promise<void> {
-  const { survey } = await requireSurvey(id);
+  const { user, survey } = await requireSurvey(id);
+  const marks = letterMarks(isPaidUser(user) ? "paid" : "free", PLATFORM_NAME);
   if (!mailProvider()) redirect(`/surveys/${id}/send?err=nomail`);
   if (survey.status !== "live") redirect(`/surveys/${id}/send?err=notlive`);
   const m = survey.mail ?? {};
@@ -316,7 +328,7 @@ export async function sendBatch(id: string, kind: "invite" | "reminder"): Promis
   let failed = 0;
   for (const r of targets.slice(0, 500)) {
     const link = `${base}/s/${survey.token}?r=${r.token}`;
-    const mail = renderMail(tpl, r, link, `${base}/u/${r.token}`, `${base}/api/s/o/${r.token}`);
+    const mail = renderMail(tpl, r, link, `${base}/u/${r.token}`, `${base}/api/s/o/${r.token}`, { fromName: m.fromName, marks });
     try {
       await sendMail({ to: r.email, fromName: m.fromName ?? "", subject: mail.subject, html: mail.html, text: mail.text, unsubscribeUrl: `${base}/api/u/${r.token}` });
       await db

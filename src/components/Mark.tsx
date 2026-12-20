@@ -47,7 +47,7 @@ export function MarkSmall({ size = 16, className = "" }: { size?: number; classN
 export function AsdicLockup({ size = 19, className = "" }: { size?: number; className?: string }) {
   const m = Math.round(size * 1.62);
   return (
-    <span className={`inline-flex items-center whitespace-nowrap text-head ${className}`} style={{ fontSize: size, gap: "0.26em", lineHeight: 1 }}>
+    <span dir="ltr" className={`inline-flex items-center whitespace-nowrap text-head ${className}`} style={{ fontSize: size, gap: "0.26em", lineHeight: 1 }}>
       {m <= 24 ? <MarkSmall size={m} /> : <Mark size={m} />}
       <span>
         ASDIC<sup style={{ fontSize: "0.4em", top: "-1.1em", marginLeft: "0.06em" }}>™</sup>
@@ -82,7 +82,7 @@ export function PlatformLockup({ size = 19, by = true, className = "" }: { size?
   const isMethodesk = PLATFORM_NAME.toLowerCase() === "methodesk";
   const showBy = by && PLATFORM_MAKER && PLATFORM_MAKER.toLowerCase() !== PLATFORM_NAME.toLowerCase();
   return (
-    <span className={`inline-flex items-baseline whitespace-nowrap text-head ${className}`} style={{ fontSize: size, gap: "0.3em", lineHeight: 1, letterSpacing: "-0.01em" }}>
+    <span dir="ltr" className={`inline-flex items-baseline whitespace-nowrap text-head ${className}`} style={{ fontSize: size, gap: "0.3em", lineHeight: 1, letterSpacing: "-0.01em" }}>
       {isMethodesk && (
         <span className="inline-flex flex-none" style={{ transform: "translateY(0.125em)" }}>
           <MethodeskMark height={Math.round(size * 0.74)} />

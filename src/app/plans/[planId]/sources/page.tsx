@@ -43,7 +43,7 @@ export default async function SourcesPage({ params }: PageProps<"/plans/[planId]
               <p className="empty mt-4">Источников пока нет. Загрузите файл или вставьте текст справа: без них ИИ будет писать только предположения.</p>
             ) : (
               <div className="tb-wrap mt-3">
-                <table className="tb">
+                <table className="tb tb-stack">
                   <thead>
                     <tr>
                       <th>Источник</th>
@@ -75,7 +75,7 @@ export default async function SourcesPage({ params }: PageProps<"/plans/[planId]
                           {s.size ? ` · ${size(s.size)}` : ""}
                           <span className="cap block">{fmtDate(s.createdAt)}</span>
                         </td>
-                        <td className="n">{citedN.get(s.id) ? `цитат: ${citedN.get(s.id)}` : <span className="dim">нигде</span>}</td>
+                        <td className="n" data-l="В записях">{citedN.get(s.id) ? `цитат: ${citedN.get(s.id)}` : <span className="dim">нигде</span>}</td>
                         <td className="n">
                           <span className="inline-flex items-center gap-2">
                             <span className={`chip ${s.error ? "" : "chip-ok"}`}>{s.error ? "Не прочитан" : "Прочитан"}</span>

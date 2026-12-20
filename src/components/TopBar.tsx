@@ -44,8 +44,6 @@ export async function TopBar({ userName, children, sub }: { userName: string; ch
     plans,
     clients,
     asdicHref: last ? `/plans/${last.id}` : "/start",
-    visualsHref: last ? `/plans/${last.id}/design` : "/plans",
-    contentHref: last ? `/plans/${last.id}/interaction` : "/plans",
   };
   return (
     <>

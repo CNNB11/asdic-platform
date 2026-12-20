@@ -288,9 +288,12 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
 
           <div className="card card-p grid gap-2">
             <span className="lbl">Действия</span>
-            <Link href={`${base}/items/${item.id}/edit`} className={`btn w-full ${red ? "btn-red" : ""}`}>
-              {red ? "Изменить и подписать заново" : "Править"}
-            </Link>
+            {/* У неподписанного решения кнопка «Проверить и подписать» уже стоит выше: второй такой же здесь не нужно */}
+            {(!red || item.reviewStatus === "signed") && (
+              <Link href={`${base}/items/${item.id}/edit`} className={`btn w-full ${red ? "btn-red" : ""}`}>
+                {red ? "Изменить и подписать заново" : "Править"}
+              </Link>
+            )}
             <Link href={`${base}/items/${item.id}/ai?kind=improve_sources`} className="btn w-full">
               Улучшить по источникам <small>{estimate("improve_sources")} кр.</small>
             </Link>

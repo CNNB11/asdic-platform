@@ -76,25 +76,25 @@ export function Classifier({ redList }: { redList: { stage: string; items: strin
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   return (
-    <div className="grid gap-6">
-      <label className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-5">
+      <label className="grid grid-cols-1 gap-1.5">
         <span className="text-head">Задача</span>
         <textarea value={task} onChange={(e) => setTask(e.target.value)} rows={2} className="field" placeholder="Например: написать пресс-релиз о запуске в Саудовской Аравии" />
       </label>
 
       {QUESTIONS.map((q, i) => (
-        <fieldset key={q.k} className="card grid gap-3 p-4">
+        <fieldset key={q.k} className="card card-p grid grid-cols-1 gap-3">
           <legend className="sr-only">{q.t}</legend>
           <div>
-            <span className="cap">
+            <span className="lbl">
               {i + 1}. {q.t}
             </span>
-            <p className="mt-0.5 text-head">{q.q}</p>
+            <p className="mt-1.5 text-head">{q.q}</p>
           </div>
           {q.k === "judgment" && (
             <details>
-              <summary className="cap cursor-pointer">Закрытый список красных решений</summary>
-              <ul className="mt-2 grid gap-1 text-sm">
+              <summary className="cursor-pointer text-[14px] text-text hover:text-head">Закрытый список красных решений</summary>
+              <ul className="mt-2 grid grid-cols-1 gap-1 text-[14px] text-text">
                 {redList.map((s) => (
                   <li key={s.stage}>
                     <span className="text-head">{s.stage}:</span> {s.items.join(", ")}
@@ -104,9 +104,9 @@ export function Classifier({ redList }: { redList: { stage: string; items: strin
               <p className="cap mt-2">Всё, чего нет в списке, красное только если необратимо и выходит наружу.</p>
             </details>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="seg w-fit" role="group" aria-label={q.t}>
             {(["yes", "no", "unsure"] as const).map((v) => (
-              <button key={v} type="button" onClick={() => setA({ ...a, [q.k]: v })} className={`chip ${a[q.k] === v ? "border-head bg-head text-bg" : ""}`}>
+              <button key={v} type="button" onClick={() => setA({ ...a, [q.k]: v })} className={a[q.k] === v ? "on" : ""} aria-pressed={a[q.k] === v}>
                 {{ yes: "Да", no: "Нет", unsure: "Не уверен" }[v]}
               </button>
             ))}
@@ -114,39 +114,39 @@ export function Classifier({ redList }: { redList: { stage: string; items: strin
         </fieldset>
       ))}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <fieldset className="card grid content-start gap-2 p-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <fieldset className="card card-p grid grid-cols-1 content-start gap-2.5">
           <legend className="sr-only">Что поднимает цвет</legend>
-          <span className="cap">Поднимает на ступень</span>
+          <span className="lbl">Поднимает на ступень</span>
           {RAISE.map((r) => (
             <label key={r} className="flex items-start gap-2.5">
-              <input type="checkbox" checked={raise.includes(r)} onChange={() => toggle(raise, setRaise, r)} className="mt-1.5 accent-head" />
+              <input type="checkbox" checked={raise.includes(r)} onChange={() => toggle(raise, setRaise, r)} className="check mt-0.5" />
               <span>{r}</span>
             </label>
           ))}
         </fieldset>
-        <fieldset className="card grid content-start gap-2 p-4">
+        <fieldset className="card card-p grid grid-cols-1 content-start gap-2.5">
           <legend className="sr-only">Что опускает цвет</legend>
-          <span className="cap">Опускает на ступень</span>
+          <span className="lbl">Опускает на ступень</span>
           {LOWER.map((r) => (
             <label key={r} className="flex items-start gap-2.5">
-              <input type="checkbox" checked={lower.includes(r)} onChange={() => toggle(lower, setLower, r)} className="mt-1.5 accent-head" />
+              <input type="checkbox" checked={lower.includes(r)} onChange={() => toggle(lower, setLower, r)} className="check mt-0.5" />
               <span>{r}</span>
             </label>
           ))}
         </fieldset>
       </div>
 
-      <section className={`card p-5 ${done ? (color === 2 ? "border-red/70" : color === 1 ? "border-amber/60" : "border-green/60") : ""}`} aria-live="polite">
+      <section className={`card card-p ${done ? "!border-line-2" : ""}`} aria-live="polite">
         {done ? (
           <>
             <div className="flex items-center gap-3">
               <i className={`dot ${DOT[color]}`} />
-              <h2>{NAMES[color]}</h2>
+              <h2 className="text-[26px] leading-[32px]">{NAMES[color]}</h2>
             </div>
-            {task && <p className="cap mt-1">{task}</p>}
+            {task && <p className="mt-1 text-[14px] text-text">{task}</p>}
             <p className="mt-3 text-head">{MEANING[color]}</p>
-            <ul className="mt-3 grid gap-1">
+            <ul className="lvs !mb-0">
               {why.map((w) => (
                 <li key={w}>{w}</li>
               ))}
@@ -154,7 +154,7 @@ export function Classifier({ redList }: { redList: { stage: string; items: strin
             <p className="cap mt-4">Цвет задаёт не сложность задачи, а цена непроверенной ошибки ИИ: что случится, если ИИ ошибся и никто этого не заметил.</p>
           </>
         ) : (
-          <p>Ответьте на четыре вопроса, чтобы получить цвет.</p>
+          <p className="text-text">Ответьте на четыре вопроса, чтобы получить цвет.</p>
         )}
       </section>
     </div>

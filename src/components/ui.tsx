@@ -4,7 +4,7 @@ import { displayValue } from "@/method";
 /** ASDIC™: знак ™ 0,3 высоты строки, верх по верху букв, цвет основного текста */
 export function Asdic() {
   return (
-    <span className="whitespace-nowrap">
+    <span className="whitespace-nowrap" dir="ltr">
       ASDIC<sup style={{ fontSize: "0.42em", top: "-0.95em", color: "var(--text)", marginLeft: "0.05em" }}>™</sup>
     </span>
   );
@@ -139,7 +139,7 @@ export function ErrorNote({ text }: { text?: string | null }) {
 }
 
 // Часовой пояс дат на страницах. По умолчанию UTC+3 (Москва, Эр-Рияд); на сервере меняется переменной APP_TIME_ZONE.
-const TIME_ZONE = (typeof process !== "undefined" && process.env.APP_TIME_ZONE) || "Europe/Moscow";
+export const TIME_ZONE = (typeof process !== "undefined" && process.env.APP_TIME_ZONE) || "Europe/Moscow";
 
 export function fmtDate(d: Date | string | null | undefined) {
   if (!d) return "";

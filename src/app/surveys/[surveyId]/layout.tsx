@@ -1,47 +1,61 @@
 import Link from "next/link";
+import { and, count, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
 import { TopBar } from "@/components/TopBar";
 import { requireSurvey } from "@/lib/surveys/data";
 import { setSurveyStatus } from "@/app/surveys/actions";
 import { SurveyTabs } from "@/components/survey/SurveyTabs";
 
-const STATUS: Record<string, string> = { draft: "Черновик", live: "Принимает ответы", closed: "Закрыта" };
+const STATUS: Record<string, string> = { draft: "Черновик", live: "Идёт сбор", closed: "Закрыта" };
 
 export default async function SurveyLayout({ children, params }: LayoutProps<"/surveys/[surveyId]">) {
   const { surveyId } = await params;
   const { user, survey } = await requireSurvey(surveyId);
   const base = `/surveys/${surveyId}`;
+  const [[{ done }], [{ sent }]] = await Promise.all([
+    db.select({ done: count() }).from(schema.surveyResponses).where(and(eq(schema.surveyResponses.surveyId, surveyId), eq(schema.surveyResponses.status, "completed"))),
+    db.select({ sent: count() }).from(schema.surveyRecipients).where(eq(schema.surveyRecipients.surveyId, surveyId)),
+  ]);
+  const asked = survey.questions.filter((q) => q.type !== "info").length;
   return (
     <>
       <TopBar userName={user.name}>
-        <Link href="/surveys" className="cap hover:text-head">
-          ← Анкеты
-        </Link>
+        <div className="crumbs">
+          <Link href="/surveys">Анкеты</Link>
+          <span className="dim">/</span>
+          <b className="truncate">{survey.title}</b>
+        </div>
       </TopBar>
-      <div className="mx-auto grid max-w-5xl gap-6 px-4 py-8 md:px-6">
-        <header className="grid gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={`chip ${survey.status === "live" ? "border-green text-head" : ""}`}>
-              {survey.status === "live" && <i className="dot dot-green" style={{ borderRadius: 99 }} />}
-              {STATUS[survey.status]}
-            </span>
-            <span className="cap">{survey.kind === "brief" ? "Бриф заказчика" : "Опрос покупателей"}</span>
+      <div className="page grid grid-cols-1 gap-6">
+        <header className="grid grid-cols-1 gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="cap flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className={`chip ${survey.status === "live" ? "chip-ok" : ""}`}>
+                  {STATUS[survey.status]}
+                </span>
+                <span>
+                  {survey.kind === "brief" ? "Бриф заказчика" : "Опрос покупателей"} · вопросов {asked}
+                </span>
+              </div>
+              <h1 className="mt-3 text-[28px] leading-[1.15] md:text-[34px]">{survey.title}</h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a href={`/s/${survey.token}?preview=1`} target="_blank" className="btn btn-sm">
+                Посмотреть как участник
+              </a>
+              {survey.status !== "live" ? (
+                <form action={setSurveyStatus.bind(null, surveyId, "live")}>
+                  <button className="btn btn-sm">{survey.status === "closed" ? "Открыть сбор снова" : "Запустить сбор"}</button>
+                </form>
+              ) : (
+                <form action={setSurveyStatus.bind(null, surveyId, "closed")}>
+                  <button className="btn btn-ghost btn-sm">Закрыть сбор</button>
+                </form>
+              )}
+            </div>
           </div>
-          <h1 className="text-[32px] leading-10">{survey.title}</h1>
-          <div className="flex flex-wrap items-center gap-2">
-            {survey.status !== "live" ? (
-              <form action={setSurveyStatus.bind(null, surveyId, "live")}>
-                <button className="btn btn-primary">{survey.status === "closed" ? "Открыть снова" : "Запустить анкету"}</button>
-              </form>
-            ) : (
-              <form action={setSurveyStatus.bind(null, surveyId, "closed")}>
-                <button className="btn">Закрыть приём ответов</button>
-              </form>
-            )}
-            <a href={`/s/${survey.token}?preview=1`} target="_blank" className="btn btn-ghost">
-              Предпросмотр
-            </a>
-          </div>
-          <SurveyTabs base={base} />
+          <SurveyTabs base={base} counts={{ questions: asked, sent, done }} />
         </header>
         {children}
       </div>

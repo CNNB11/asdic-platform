@@ -156,7 +156,7 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
             </div>
             <div className="flex flex-wrap gap-2">
               {ACCENT_RAMP.map((c) => (
-                <button key={c.hex} type="button" title={c.name} aria-label={c.name} aria-pressed={accent.toLowerCase() === c.hex.toLowerCase()} onClick={() => pick(c.hex)} className="size-7 rounded-full aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-head" style={{ background: c.hex }} />
+                <button key={c.hex} type="button" title={c.name} aria-label={c.name} aria-pressed={accent.toLowerCase() === c.hex.toLowerCase()} onClick={() => pick(c.hex)} className="size-7 rounded-full max-md:size-9 aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-head" style={{ background: c.hex }} />
               ))}
             </div>
             <p className="cap">Свой цвет красит обложку целиком, букву этапа, линии и графики.</p>

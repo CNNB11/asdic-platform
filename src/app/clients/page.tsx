@@ -69,7 +69,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
           </div>
         ) : (
           <div className="tb-wrap mt-4">
-            <table className="tb">
+            <table className="tb tb-stack">
               <thead>
                 <tr>
                   <th>Клиент</th>
@@ -91,15 +91,15 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
                         этап {c.lead.letter} · {c.lead.stageTitle}
                       </div>
                     </td>
-                    <td>
+                    <td className="wide">
                       <PathLine b={c.lead} />
                     </td>
                     <td>
                       <Waits red={c.red} yellow={c.yellow} />
                     </td>
-                    <td className="n">{c.plans.length}</td>
+                    <td className="n" data-l="Планов">{c.plans.length}</td>
                     <td className="n mut">{fmtDate(c.lead.plan.updatedAt)}</td>
-                    <td className="n">
+                    <td className="n end">
                       <Link href={`/clients/${encodeURIComponent(c.name)}`} className="btn btn-sm">
                         Открыть
                       </Link>

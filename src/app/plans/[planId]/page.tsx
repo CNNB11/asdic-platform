@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePlan } from "@/lib/access";
 import { planClosures, planItems } from "@/lib/data";
-import { planProgress } from "@/lib/progress";
+import { isOptionalEmpty, planProgress, tally } from "@/lib/progress";
 import { setDepth } from "@/app/actions";
 import { profileGaps } from "@/lib/profile";
 import { withChecks } from "@/lib/checks";
@@ -24,7 +24,7 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
   const base = `/plans/${planId}`;
 
   const all = prog.stages.flatMap((s) => s.sections);
-  const accepted = all.filter((s) => s.complete).length;
+  const total = tally(all);
   const open = prog.stages.filter((s) => s.unlocked && !s.closure);
   const decide = open.flatMap((s) => s.sections.filter((x) => x.section.mode === "red" && !x.complete));
   const drafts = open.reduce((n, s) => n + s.unreviewed, 0);
@@ -34,7 +34,7 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
 
   const picked = prog.stages.find((s) => s.stage.key === sp.s) ?? cur;
   const pIdx = prog.stages.indexOf(picked);
-  const pDone = picked.sections.filter((s) => s.complete).length;
+  const pTally = tally(picked.sections);
   const count = (m: string) => picked.sections.filter((s) => s.section.mode === m).length;
   const who = plan.client.trim() || plan.title;
 
@@ -77,8 +77,8 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
           </div>
           <div className="path5" style={{ ["--v" as string]: pathShare }}>
             {prog.stages.map((s, i) => {
-              const done = s.sections.filter((x) => x.complete).length;
-              const share = s.sections.length ? Math.round((done / s.sections.length) * 100) : 0;
+              const t = tally(s.sections);
+              const share = Math.round(t.share * 100);
               return (
                 <Link
                   key={s.stage.key}
@@ -86,7 +86,7 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
                   scroll={false}
                   className={`st ${s === picked ? "on" : ""} ${s.unlocked ? "" : "locked"}`}
                   style={{ ["--p" as string]: s.closure ? 100 : share }}
-                  aria-label={`${s.stage.titleRu ?? s.stage.title}: принято ${done} из ${s.sections.length}`}
+                  aria-label={`${s.stage.titleRu ?? s.stage.title}: принято ${t.done} из ${t.total}`}
                   aria-current={s === picked ? "true" : undefined}
                 >
                   <span className="ring">
@@ -94,7 +94,7 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
                   </span>
                   <b>{s.stage.titleRu ?? s.stage.title}</b>
                   <small>
-                    {done} из {s.sections.length}
+                    {t.done} из {t.total}
                   </small>
                 </Link>
               );
@@ -102,7 +102,7 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
           </div>
           <div className="mut mb-4 flex flex-wrap gap-2 text-[14px]">
             <span>
-              Принято {accepted} из {all.length} уровней
+              Принято {total.done} из {total.total} уровней
             </span>
             <span className="flex-1" />
             <Link href={`${base}/profile`} className="link">
@@ -158,7 +158,7 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
             Этап {LETTERS[pIdx]} · {pIdx + 1} из {prog.stages.length} · {picked.closure ? "пройден" : !picked.unlocked ? "впереди" : "в работе"}
           </div>
           <h2 className="mt-2 text-[30px]">{picked.stage.titleRu ?? picked.stage.title}</h2>
-          <div className="ln" style={{ ["--v" as string]: `${picked.sections.length ? Math.round((pDone / picked.sections.length) * 100) : 0}%` }}>
+          <div className="ln" style={{ ["--v" as string]: `${Math.round(pTally.share * 100)}%` }}>
             <i />
           </div>
           <div className="mut flex flex-wrap items-center gap-x-4 gap-y-1 text-[14.5px]">
@@ -177,12 +177,15 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
           </div>
           <ul className="lvs">
             {picked.sections.map((x) => {
-              const waits = picked.unlocked && !picked.closure && !x.complete && (x.section.mode === "red" || x.unreviewed > 0);
+              const openNow = picked.unlocked && !picked.closure && !x.complete;
+              const waits = openNow && (x.section.mode === "red" || x.unreviewed > 0 || x.blocked > 0);
+              // Те же состояния, что на странице этапа: уровень с открытыми проверками или без записей не «впереди»
+              const word = isOptionalEmpty(x) ? "необязательно" : x.complete ? "принято" : !openNow ? "впереди" : x.section.mode === "red" || x.unreviewed > 0 ? "ждёт вас" : x.blocked > 0 ? `проверки: ${x.blocked}` : x.items.length === 0 ? "пусто" : `нужно ещё ${x.needed}`;
               return (
                 <li key={x.section.key} className={x.complete ? "" : waits ? "wait" : "ahead"}>
                   <span className={`dot dot-${x.section.mode} ${x.complete ? "is-done" : ""}`} />
                   <span className="min-w-0 truncate">{x.section.title}</span>
-                  <em>{x.complete ? "принято" : waits ? "ждёт вас" : "впереди"}</em>
+                  <em>{word}</em>
                 </li>
               );
             })}

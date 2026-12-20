@@ -38,6 +38,18 @@ export function sectionStatus<T extends ItemLike>(section: Section, all: T[]): S
   return { section, items, reqs, needed, unreviewed, blocked, complete };
 }
 
+/** Необязательный уровень без записей: закрытию этапа он не мешает, но «принятым» его называть нельзя */
+export function isOptionalEmpty(s: SectionStatus) {
+  return s.complete && s.section.requirements.length === 0 && s.items.length === 0;
+}
+
+/** Счёт для экрана: принятые уровни из тех, что идут в зачёт. Пустые необязательные не считаем ни там, ни там. */
+export function tally(sections: SectionStatus[]) {
+  const counted = sections.filter((s) => !isOptionalEmpty(s));
+  const done = counted.filter((s) => s.complete).length;
+  return { done, total: counted.length, share: counted.length ? done / counted.length : 0 };
+}
+
 export function stageStatus<T extends ItemLike>(stage: Stage, all: T[]) {
   const sections = stage.sections.map((s) => sectionStatus(s, all));
   const color = { red: 0, yellow: 0, green: 0 };

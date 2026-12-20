@@ -30,6 +30,23 @@ export async function renderDocx(m: DocModel): Promise<Buffer> {
   ps.push(new Paragraph({ children: [t(m.methodLine, { color: GREY, size: 18 })] }));
   ps.push(new Paragraph({ children: [new PageBreak()] }));
 
+  /** Подписанный вывод этапа: тезис, пояснение, цифры, полосы графика строками, задачи */
+  const summaryPs = (x: NonNullable<DocModel["summary"]>) => {
+    ps.push(new Paragraph({ spacing: { before: 200 }, children: [t("Вывод этапа", { color: GREY, size: 20 })] }));
+    ps.push(new Paragraph({ children: [t(x.thesis, { size: 36 })] }));
+    if (x.takeaway) ps.push(new Paragraph({ spacing: { before: 120 }, children: [t(x.takeaway, { size: 24 })] }));
+    if (x.numbers.length) ps.push(new Paragraph({ spacing: { before: 160 }, children: [t(x.numbers.map((n) => `${n.label}: ${n.value}`).join(" · "), { size: 20 })] }));
+    if (x.chart) {
+      ps.push(new Paragraph({ spacing: { before: 200 }, children: [t(`${x.chart.title || "График"}${x.chart.unit ? `, ${x.chart.unit}` : ""}`, { bold: true })] }));
+      x.chart.rows.forEach((r) => ps.push(new Paragraph({ bullet: { level: 0 }, children: [t(`${r.label}: ${r.value.toLocaleString("ru-RU")}`)] })));
+    }
+    if (x.tasks.length) {
+      ps.push(new Paragraph({ spacing: { before: 200 }, children: [t("Главные задачи", { bold: true })] }));
+      x.tasks.forEach((k) => ps.push(new Paragraph({ bullet: { level: 0 }, children: [t(k.title), t(k.owner || k.due ? ` (${[k.owner, k.due ? `до ${k.due}` : ""].filter(Boolean).join(", ")})` : "", { color: GREY })] })));
+    }
+    ps.push(new Paragraph({ spacing: { before: 120 }, children: [t(`Вывод подписал(а) ${[x.signedBy, x.signedAt].filter(Boolean).join(", ")}`, { color: GREY, size: 18 })] }));
+  };
+  if (!full && m.summary) summaryPs(m.summary);
   const c = !full ? m.conclusion : undefined;
   if (c) {
     ps.push(new Paragraph({ children: [t(`Вывод этапа · ${c.kicker}`, { color: GREY, size: 20 })] }));
@@ -81,6 +98,7 @@ export async function renderDocx(m: DocModel): Promise<Buffer> {
   }
   for (const p of docParts(m)) {
   if (full) ps.push(new Paragraph({ heading: HeadingLevel.TITLE, pageBreakBefore: true, children: [t(`${p.num}. ${p.titleRu}`, { size: 44 })] }), new Paragraph({ children: [t(`${p.title} · ${p.question}`, { color: GREY })] }));
+  if (full && p.summary) summaryPs(p.summary);
   for (const s of p.sections) {
     const dot = s.mode === "red" ? RED : s.mode === "yellow" ? "F0A93B" : "3DBE8B";
     ps.push(new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 400 }, children: [t("■ ", { color: dot }), t(s.title)] }));

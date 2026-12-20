@@ -13,6 +13,8 @@ import { Submit } from "@/components/Submit";
 import { fmtDate } from "@/components/ui";
 import { itemTitle } from "@/method";
 import { THEME_KEYS, THEMES } from "@/lib/export/themes";
+import { DocLinks } from "@/components/DocLinks";
+import { appUrl, mailProvider } from "@/lib/surveys/mail";
 
 const FORMATS = [
   { f: "pdf", t: "PDF" },
@@ -47,6 +49,7 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
   const visSection = method.stages.flatMap((s) => s.sections).find((s) => s.key === "visuals");
   const docs = await db.select().from(schema.documents).where(eq(schema.documents.planId, planId)).orderBy(desc(schema.documents.version));
   const full = docs.filter((d) => d.stageKey === "full");
+  const links = await db.select().from(schema.documentLinks).where(eq(schema.documentLinks.planId, planId)).orderBy(desc(schema.documentLinks.createdAt));
   const ready = typeof sp.ready === "string" ? sp.ready : undefined;
   const shown = docs.find((d) => d.id === (typeof sp.doc === "string" ? sp.doc : ready)) ?? full[0] ?? docs[0];
   const saved = plan.brand?.theme ?? "minimal";
@@ -126,11 +129,27 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
             </section>
           )}
 
+          {shown && (
+            <DocLinks
+              planId={planId}
+              doc={shown}
+              docTitle={shownTitle}
+              links={links}
+              docs={docs}
+              base={await appUrl()}
+              from={plan.brand?.companyName?.trim() || user.name}
+              canSend={!!mailProvider()}
+              justMade={typeof sp.link === "string" ? sp.link : undefined}
+              sent={typeof sp.lsent === "string" ? sp.lsent : undefined}
+              err={typeof sp.lerr === "string" ? sp.lerr : undefined}
+            />
+          )}
+
           <section className="card card-p">
             <h3>Документы этапов</h3>
             <p className="mut mt-1">Отдельный документ по одному этапу: вывод этапа на первой странице, пояснения ниже.</p>
             <div className="tb-wrap mt-3">
-              <table className="tb">
+              <table className="tb tb-stack">
                 <thead>
                   <tr>
                     <th>Этап</th>
@@ -164,7 +183,7 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
                             <span className="mut">нет</span>
                           )}
                         </td>
-                        <td className="n">
+                        <td className="n end">
                           {st.unlocked ? (
                             <form action={generateDocument.bind(null, planId, st.stage.key)}>
                               <Submit className="btn btn-sm" pending="Собираю…">
@@ -245,7 +264,7 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
 function Versions({ planId, list, shownId, ready }: { planId: string; list: Doc[]; shownId?: string; ready?: string }) {
   return (
     <div className="tb-wrap mt-4">
-      <table className="tb">
+      <table className="tb tb-stack">
         <thead>
           <tr>
             <th>Версия</th>
@@ -273,7 +292,7 @@ function Versions({ planId, list, shownId, ready }: { planId: string; list: Doc[
                   ))}
                 </span>
               </td>
-              <td className="n">
+              <td className="n end">
                 <form action={deleteDocuments.bind(null, planId, [d.id])}>
                   <Submit className="link mut" pending="…">
                     Удалить
