@@ -20,34 +20,46 @@ export default async function CalcSavePage({ searchParams }: PageProps<"/calc/sa
   const after = `/s/goal_math/new?${query}`;
   return (
     <>
-      <TopBar userName={user.name} />
-      <main className="mx-auto grid max-w-3xl gap-8 px-4 py-10 md:px-6">
-        <div className="grid gap-3">
-          <Link href={`/calc?${query}`} className="cap link">
-            ← Калькулятор цели
+      <TopBar userName={user.name}>
+        <div className="crumbs">
+          <Link href={`/calc?${query}`} className="hidden sm:inline">
+            Калькулятор цели
           </Link>
+          <span className="dim hidden sm:inline">/</span>
+          <b className="truncate">Сохранить в план</b>
+        </div>
+      </TopBar>
+      <main className="page page-narrow grid grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 gap-3">
           <h1 className="text-[32px] leading-[38px]">В какой план сохранить расчёт?</h1>
           <p className="prose-w">
-            Расчёт ляжет в этап Strategy, уровень «Расчёт цели». Это красное решение: перед сохранением проверьте цифры и подпишите. Из расчёта потом одной кнопкой делаются цели по выручке, заявкам и продажам.
+            Расчёт ляжет в этап «Стратегия», уровень «Расчёт цели». Это решение человека: перед сохранением проверьте цифры и подпишите. Из расчёта потом одной кнопкой делаются цели по выручке, заявкам и продажам.
           </p>
         </div>
         {plans.length > 0 && (
-          <section className="grid gap-3">
-            <h3>Ваши планы</h3>
-            {plans.map((p) => (
-              <Link key={p.id} href={`/plans/${p.id}${after}`} className="card flex items-center justify-between gap-4 p-4 hover:border-line-2">
-                <span className="text-head">{p.title}</span>
-                <span className="cap">Сохранить сюда →</span>
-              </Link>
-            ))}
+          <section className="card card-p">
+            <span className="lbl">Ваши планы</span>
+            <ul className="lvs !mb-0">
+              {plans.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/plans/${p.id}${after}`} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <span className="min-w-0 text-head">
+                      {p.title}
+                      {p.client ? <span className="mut"> · {p.client}</span> : null}
+                    </span>
+                    <span className="btn btn-sm shrink-0">Сохранить сюда</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
-        <section className="card p-6">
-          <h3>{plans.length ? "Или новый план" : "Новый план"}</h3>
-          <p className="cap mt-1">Расчёт откроется сразу. Профиль компании заполните позже, перед работой с ИИ.</p>
-          <form action={createPlan} className="mt-5 grid gap-4">
+        <section className="card card-p">
+          <span className="lbl">{plans.length ? "Или новый план" : "Новый план"}</span>
+          <p className="mt-2 text-text">Расчёт откроется сразу. Профиль компании заполните позже, перед работой с ИИ.</p>
+          <form action={createPlan} className="mt-5 grid grid-cols-1 gap-4">
             <input type="hidden" name="after" value={after} />
-            <label className="grid gap-1.5">
+            <label className="grid grid-cols-1 gap-1.5">
               <span className="text-head">Название плана</span>
               <input name="title" className="field" placeholder="Например: Рост продаж 2027" required />
             </label>
