@@ -110,7 +110,8 @@ interface Ctx {
 }
 
 /** Печатная и экранная версия документа: бланк A4 со служебным полем, выводы сверху, пояснения ниже */
-export async function renderHtml(m: DocModel, themeOverride?: string): Promise<string> {
+/** web.pdfHref — адрес PDF для читателя по ссылке: в верхней строке появляется «Скачать PDF» */
+export async function renderHtml(m: DocModel, themeOverride?: string, web?: { pdfHref?: string }): Promise<string> {
   const sty = styleOf(m, themeOverride);
   const [core, extraFonts, logo] = await Promise.all([coreFonts(), themeFonts([sty.head, sty.body]), logoUri(m)]);
   const serifHead = /serif|playfair|lora|literata|cormorant|garamond/i.test(sty.head) && !/sans/i.test(sty.head);
@@ -331,6 +332,7 @@ body{font-size:15px}
 .webnav .links{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 0;min-width:0}.webnav .links a:first-child{margin-left:auto}
 .webnav .links a{color:var(--mut);text-decoration:none;white-space:nowrap;padding:7px 10px;border-radius:8px}
 .webnav .links a:hover{color:var(--ink);background:var(--soft)}
+.webnav>a.pdf{flex:none;color:var(--ink);text-decoration:none;white-space:nowrap;padding:6px 11px;border:1px solid var(--line2);border-radius:9px}
 .webnav label{display:inline-flex;border:1px solid var(--line2);border-radius:9px;padding:2px;cursor:pointer;flex:none}
 .webnav label span{padding:5px 10px;border-radius:7px;color:var(--mut);white-space:nowrap}
 .sw:not(:checked)~.webnav label span:first-child,.sw:checked~.webnav label span:last-child{background:var(--ink);color:var(--paper)}
@@ -368,7 +370,7 @@ ${themeCss(sty)}
 </style></head><body class="t-${t.key}">
 ${marks.platform ? `<div class="wm"><span>${e(marks.platform)}</span></div>` : ""}
 <input type="checkbox" id="brief" class="sw" aria-label="Показать только выводы">
-<nav class="webnav"><span class="brand">${logo ? `<img class="lgo${logoFx(c, false)}" src="${logo}" alt="">` : ""}<span>${e(company || m.planTitle)}</span>${marks.conf ? `<span class="gr">Конфиденциально</span>` : ""}</span><span class="links">${nav.map((n) => `<a href="#${n.id}">${e(n.title)}</a>`).join("")}</span><label for="brief"><span>Подробно</span><span>Коротко</span></label></nav>
+<nav class="webnav"><span class="brand">${logo ? `<img class="lgo${logoFx(c, false)}" src="${logo}" alt="">` : ""}<span>${e(company || m.planTitle)}</span>${marks.conf ? `<span class="gr">Конфиденциально</span>` : ""}</span><span class="links">${nav.map((n) => `<a href="#${n.id}">${e(n.title)}</a>`).join("")}</span>${web?.pdfHref ? `<a class="pdf" href="${e(web.pdfHref)}">Скачать PDF</a>` : ""}<label for="brief"><span>Подробно</span><span>Коротко</span></label></nav>
 <main class="doc">${body}</main>
 <div class="ftw"><span>${[marks.platform, marks.method].filter(Boolean).map(e).join(" · ")}</span><span>${e(ndaLine)}</span></div>
 </body></html>`;

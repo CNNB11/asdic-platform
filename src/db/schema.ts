@@ -246,6 +246,30 @@ export const documents = pgTable("documents", {
   createdAt: ts("created_at"),
 });
 
+/**
+ * Личная ссылка клиенту на версию документа: открывается без входа, только чтение.
+ * У каждого получателя своя ссылка: видно, кто открыл, и её можно отозвать, не трогая остальных.
+ */
+export const documentLinks = pgTable("document_links", {
+  id: id(),
+  planId: text("plan_id").notNull().references(() => plans.id, { onDelete: "cascade" }),
+  documentId: text("document_id").notNull().references(() => documents.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  /** Имя получателя: стоит в письме и в грифе «Конфиденциально · получатель» */
+  recipient: text("recipient").notNull().default(""),
+  email: text("email").notNull().default(""),
+  /** ready — документ готов, decide — в документе есть решения, которые ждут клиента */
+  kind: text("kind").notNull().default("ready"),
+  /** Без срока, если пусто */
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  openedAt: timestamp("opened_at", { withTimezone: true }),
+  opens: integer("opens").notNull().default(0),
+  createdBy: text("created_by").notNull(),
+  createdAt: ts("created_at"),
+});
+
 /** Факт по цели на дату сверки Контроля. Одна запись на цель и дату. */
 export const goalCheckins = pgTable(
   "goal_checkins",

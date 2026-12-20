@@ -139,7 +139,7 @@ export function ErrorNote({ text }: { text?: string | null }) {
 }
 
 // Часовой пояс дат на страницах. По умолчанию UTC+3 (Москва, Эр-Рияд); на сервере меняется переменной APP_TIME_ZONE.
-const TIME_ZONE = (typeof process !== "undefined" && process.env.APP_TIME_ZONE) || "Europe/Moscow";
+export const TIME_ZONE = (typeof process !== "undefined" && process.env.APP_TIME_ZONE) || "Europe/Moscow";
 
 export function fmtDate(d: Date | string | null | undefined) {
   if (!d) return "";

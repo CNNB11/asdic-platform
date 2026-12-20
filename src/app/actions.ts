@@ -22,6 +22,11 @@ import { normalizeNumInput } from "@/lib/num";
 import { deriveValues } from "@/lib/goalMath";
 import { PROFILE_FIELDS, profileGaps } from "@/lib/profile";
 import type { PlanProfile } from "@/db/schema";
+import { docLetter, linkState } from "@/lib/doclinks";
+import { docMarks, type DocModel } from "@/lib/export/model";
+import { letterHtml, letterMarks, letterText } from "@/lib/mail/letter";
+import { appUrl, mailProvider, sendMail } from "@/lib/surveys/mail";
+import { PLATFORM_NAME } from "@/lib/platform";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
@@ -513,6 +518,60 @@ const LOGO_TYPES: Record<string, { ext: string; check: (b: Buffer) => boolean }>
   "image/jpeg": { ext: ".jpg", check: (b) => b[0] === 0xff && b[1] === 0xd8 },
   "image/svg+xml": { ext: ".svg", check: (b) => /<svg[\s>]/i.test(b.subarray(0, 4096).toString("utf8")) },
 };
+
+// ---------- ссылка клиенту на документ ----------
+
+/** Личная ссылка на версию документа: без входа, только чтение, со сроком и именем получателя */
+export async function createDocLink(planId: string, fd: FormData) {
+  const { user } = await requirePlan(planId);
+  const docId = String(fd.get("doc") ?? "");
+  const [doc] = await db.select({ id: schema.documents.id }).from(schema.documents).where(and(eq(schema.documents.id, docId), eq(schema.documents.planId, planId)));
+  if (!doc) redirect(`/plans/${planId}/documents`);
+  const days = [7, 30, 90, 0].includes(Number(fd.get("days"))) ? Number(fd.get("days")) : 30;
+  const email = String(fd.get("email") ?? "").trim().slice(0, 200);
+  const id = newId();
+  await db.insert(schema.documentLinks).values({
+    id,
+    planId,
+    documentId: docId,
+    token: newId() + newId(),
+    recipient: String(fd.get("recipient") ?? "").trim().slice(0, 80),
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "",
+    kind: fd.get("kind") === "decide" ? "decide" : "ready",
+    expiresAt: days > 0 ? new Date(Date.now() + days * 86400_000) : null,
+    createdBy: user.name,
+  });
+  revalidatePath(`/plans/${planId}/documents`);
+  redirect(`/plans/${planId}/documents?doc=${docId}&link=${id}#links`);
+}
+
+export async function revokeDocLink(planId: string, linkId: string) {
+  await requirePlan(planId);
+  await db.update(schema.documentLinks).set({ revokedAt: new Date() }).where(and(eq(schema.documentLinks.id, linkId), eq(schema.documentLinks.planId, planId)));
+  revalidatePath(`/plans/${planId}/documents`);
+  redirect(`/plans/${planId}/documents#links`);
+}
+
+/** Письмо клиенту с платформы: только когда подключена почта и у ссылки есть адрес */
+export async function sendDocLink(planId: string, linkId: string) {
+  const { user, plan } = await requirePlan(planId);
+  const [row] = await db.select({ link: schema.documentLinks, doc: schema.documents }).from(schema.documentLinks).innerJoin(schema.documents, eq(schema.documents.id, schema.documentLinks.documentId)).where(and(eq(schema.documentLinks.id, linkId), eq(schema.documentLinks.planId, planId)));
+  const back = (q: string) => `/plans/${planId}/documents?${row ? `doc=${row.doc.id}&link=${linkId}&` : ""}${q}#links`;
+  if (!row || linkState(row.link) !== "active") redirect(back("lerr=gone"));
+  if (!mailProvider()) redirect(back("lerr=nomail"));
+  if (!row.link.email) redirect(back("lerr=noemail"));
+  const model = row.doc.model as DocModel;
+  const from = plan.brand?.companyName?.trim() || user.name;
+  const mail = docLetter(row.link, model, { url: `${await appUrl()}/d/${row.link.token}`, from, marks: letterMarks(docMarks(model).tier, PLATFORM_NAME) });
+  try {
+    await sendMail({ to: row.link.email, fromName: from, subject: mail.subject, html: letterHtml(mail.letter), text: letterText(mail.letter) });
+  } catch {
+    redirect(back("lerr=send"));
+  }
+  await db.update(schema.documentLinks).set({ sentAt: new Date() }).where(eq(schema.documentLinks.id, linkId));
+  revalidatePath(`/plans/${planId}/documents`);
+  redirect(back("lsent=1"));
+}
 
 /** Оформление выгрузки: логотип, данные обложки, цвет. Гриф NDA только на платном тарифе. */
 export async function saveBrand(planId: string, _: FormState, fd: FormData): Promise<FormState> {

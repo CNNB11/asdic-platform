@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { letterHtml } from "@/lib/mail/letter";
 
 /**
  * Отправка писем через сервис транзакционной почты с домена пользователя.
@@ -13,7 +14,8 @@ export interface Mail {
   subject: string;
   html: string;
   text: string;
-  unsubscribeUrl: string;
+  /** Для рассылок: заголовок отписки одним нажатием. Личным письмам (документ клиенту) он не нужен */
+  unsubscribeUrl?: string;
 }
 
 export function mailProvider(): { id: string; name: string } | null {
@@ -28,7 +30,7 @@ export async function sendMail(m: Mail) {
   const p = mailProvider();
   if (!p) throw new Error("Почта не подключена");
   const from = process.env.MAIL_FROM!;
-  const unsub = { "List-Unsubscribe": `<${m.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
+  const unsub: Record<string, string> = m.unsubscribeUrl ? { "List-Unsubscribe": `<${m.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {};
   const fromName = m.fromName.replace(/[<>"]/g, "").slice(0, 80);
   let res: Response;
   if (p.id === "resend") {
@@ -83,21 +85,26 @@ export async function appUrl() {
   return `${proto}://${host}`;
 }
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-/** Письмо из шаблона: {{name}} и {{link}} подставляются; в конце отписка и невидимая отметка «открыл» */
-export function renderMail(tpl: { subject: string; body: string }, r: { name: string }, link: string, unsubscribeUrl: string, pixelUrl: string) {
-  const name = r.name.trim() || "";
-  const greeting = name ? name : "Здравствуйте";
-  const text = tpl.body.replace(/\{\{\s*name\s*\}\}/g, greeting).replace(/\{\{\s*link\s*\}\}/g, link);
-  const body = (tpl.body.includes("{{link}}") ? text : `${text}\n\n${link}`) + `\n\n—\nЕсли не хотите получать письма об этом опросе: ${unsubscribeUrl}`;
-  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#222;max-width:560px">
-${esc(tpl.body.includes("{{link}}") ? text : `${text}\n\n${link}`)
-  .split(/\n{2,}/)
-  .map((p) => `<p>${p.replace(/\n/g, "<br>").replace(esc(link), `<a href="${esc(link)}" style="color:#000">${esc(link)}</a>`)}</p>`)
-  .join("\n")}
-<p style="font-size:12px;color:#888;margin-top:32px">Если не хотите получать письма об этом опросе, <a href="${esc(unsubscribeUrl)}" style="color:#888">отпишитесь</a>.</p>
-<img src="${esc(pixelUrl)}" width="1" height="1" alt="" style="display:block">
-</body></html>`;
-  return { subject: tpl.subject.replace(/\{\{\s*name\s*\}\}/g, greeting), text: body, html };
+/**
+ * Письмо анкеты из шаблона: {{name}} и {{link}} подставляются. Вид общий для всех писем платформы (src/lib/mail/letter.ts):
+ * шапка с именем отправителя, текст, кнопка с личной ссылкой, внизу отписка и невидимая отметка «открыл».
+ */
+export function renderMail(tpl: { subject: string; body: string }, r: { name: string }, link: string, unsubscribeUrl: string, pixelUrl: string, opts: { fromName?: string; marks?: string } = {}) {
+  const greeting = r.name.trim() || "Здравствуйте";
+  const fill = (s: string) => s.replace(/\{\{\s*name\s*\}\}/g, greeting);
+  const subject = fill(tpl.subject);
+  const hasLink = /\{\{\s*link\s*\}\}/.test(tpl.body);
+  const text = fill(tpl.body).replace(/\{\{\s*link\s*\}\}/g, link);
+  const plain = (hasLink ? text : `${text}\n\n${link}`) + `\n\n—\nЕсли не хотите получать письма об этом опросе: ${unsubscribeUrl}`;
+  const html = letterHtml({
+    from: opts.fromName?.trim() ?? "",
+    heading: subject,
+    paragraphs: text.split(/\n{2,}/),
+    button: { label: "Открыть анкету", url: link },
+    note: "Ссылка личная: по ней видно, что ответили именно вы. Не пересылайте её другим.",
+    marks: opts.marks,
+    unsubscribeUrl,
+    pixelUrl,
+  });
+  return { subject, text: plain, html };
 }

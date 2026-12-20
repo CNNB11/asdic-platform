@@ -3,7 +3,10 @@ import { addRecipients, draftInvite, removeRecipient, saveMail, sendBatch } from
 import { MailForm, RecipientsForm } from "@/components/survey/Forms";
 import { Submit } from "@/components/Submit";
 import { CopyLink } from "@/components/survey/CopyLink";
-import { appUrl, mailProvider } from "@/lib/surveys/mail";
+import { appUrl, mailProvider, renderMail } from "@/lib/surveys/mail";
+import { letterMarks } from "@/lib/mail/letter";
+import { isPaidUser } from "@/lib/billing/credits";
+import { PLATFORM_NAME } from "@/lib/platform";
 import { estimate, fmtCredits } from "@/lib/billing/tiers";
 import { fmtDate } from "@/components/ui";
 import { remindable } from "@/lib/surveys/stats";
@@ -19,13 +22,16 @@ const ERR: Record<string, string> = {
 export default async function SendPage({ params, searchParams }: PageProps<"/surveys/[surveyId]/send">) {
   const { surveyId } = await params;
   const sp = await searchParams;
-  const { survey } = await requireSurvey(surveyId);
+  const { user, survey } = await requireSurvey(surveyId);
   const recips = await loadRecipients(surveyId);
   const provider = mailProvider();
   const base = await appUrl();
   const fresh = recips.filter((r) => r.status === "new" || r.status === "failed").length;
   const canRemind = remindable(recips);
   const by = (s: string) => recips.filter((r) => r.status === s).length;
+  // Так письмо увидит получатель: тот же шаблон, что уходит при отправке, с примером имени и ссылки
+  const mail = survey.mail ?? {};
+  const preview = mail.subject && mail.body ? renderMail({ subject: mail.subject, body: mail.body }, { name: recips[0]?.name || "Мария" }, `${base}/s/${survey.token}`, "#", "", { fromName: mail.fromName, marks: letterMarks(isPaidUser(user) ? "paid" : "free", PLATFORM_NAME) }) : null;
   return (
     <div className="grid grid-cols-1 gap-6">
       {typeof sp.err === "string" && <p className="note-err">{ERR[sp.err] ?? sp.err}</p>}
@@ -87,10 +93,19 @@ export default async function SendPage({ params, searchParams }: PageProps<"/sur
           </div>
           <MailForm key={JSON.stringify(survey.mail ?? {})} action={saveMail.bind(null, surveyId)} mail={survey.mail ?? {}} />
         </section>
-        <section className="card card-p grid grid-cols-1 content-start gap-3">
-          <h3>Получатели</h3>
-          <RecipientsForm action={addRecipients.bind(null, surveyId)} />
-        </section>
+        <div className="grid grid-cols-1 content-start gap-6">
+          <section className="card card-p grid grid-cols-1 content-start gap-3">
+            <h3>Получатели</h3>
+            <RecipientsForm action={addRecipients.bind(null, surveyId)} />
+          </section>
+          <section className="card card-p grid grid-cols-1 content-start gap-3">
+            <div>
+              <h3>Так письмо увидит получатель</h3>
+              <p className="mut mt-1 text-[14px]">Показано сохранённое приглашение с примером имени. Кнопка ведёт на личную ссылку получателя.</p>
+            </div>
+            {preview ? <iframe title="Письмо получателю" sandbox="" srcDoc={preview.html} className="mail-frame" /> : <p className="empty">Заполните тему и текст и нажмите «Сохранить письмо»: здесь появится письмо таким, каким оно придёт.</p>}
+          </section>
+        </div>
       </div>
 
       <section className="card card-p grid grid-cols-1 gap-3">
