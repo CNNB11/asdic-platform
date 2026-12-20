@@ -43,7 +43,7 @@ export default async function AdminBillingPage({ searchParams }: PageProps<"/adm
       </TopBar>
       <main className="mx-auto grid max-w-6xl gap-8 px-4 py-8 md:px-6">
         {sp.ok && <p className="card p-4 text-head">{one(sp.ok)}</p>}
-        {sp.err && <p className="card border-red p-4 text-red">{one(sp.err)}</p>}
+        {sp.err && <p className="card border-red p-4 text-red-text">{one(sp.err)}</p>}
 
         <section className="grid gap-3 sm:grid-cols-3">
           <div className="card p-4">

@@ -3,34 +3,42 @@ import Link from "next/link";
 import { and, count, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { planClosures, planItems } from "@/lib/data";
-import { planProgress } from "@/lib/progress";
-import { getMethod, methodForDepth } from "@/method";
+import { plural, workQueue, type PlanBrief } from "@/lib/queue";
 import { tierOf } from "@/lib/billing/tiers";
-import { PLATFORM_NAME } from "@/lib/platform";
+import { PLATFORM_MAKER, PLATFORM_NAME } from "@/lib/platform";
 import { TopBar } from "@/components/TopBar";
-import { TOOL_THEME, ToolCover, type ToolKey } from "@/components/ToolCovers";
-import { ToolGrid } from "@/components/ToolGrid";
-import { Asdic, fmtDate } from "@/components/ui";
-
-/** Заголовок баннера. Текст выбирает владелец, здесь одно место для замены. */
-const HERO = {
-  kicker: PLATFORM_NAME,
-  title: ["Авторские", "бизнес-системы."],
-  sub: "Знания экспертов, скорость ИИ.",
-  // EN (для будущей английской версии): "Precision tools for business." / "Powered by AI. Bound by expertise."
-};
+import { Globe } from "@/components/Globe";
+import { Mark } from "@/components/Mark";
+import { fmtDate } from "@/components/ui";
 
 export const metadata: Metadata = { title: `Главная · ${PLATFORM_NAME}` };
 
-const plural = (n: number, one: string, few: string, many: string) => {
-  const m10 = n % 10, m100 = n % 100;
-  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
-};
+/** Сколько дел показываем в очереди на главной: остальные открываются в плане */
+const QUEUE_SHOWN = 5;
 
-/** Главный экран после входа: «продолжить, где остановились» и плитки инструментов. Каждый инструмент работает сам и вместе с ASDIC™. */
+interface Tool {
+  key: string;
+  name: React.ReactNode;
+  cover: string;
+  kicker: string;
+  version: string;
+  desc: string;
+  facts: [string, string][];
+  /** В какие этапы ASDIC™ инструмент отдаёт результат: индексы букв A S D I C */
+  feeds: number[];
+  foot: string;
+  action?: { label: string; href: string };
+  mine?: boolean;
+  soon?: boolean;
+  /** Доля пути на обложке, 0..100 */
+  progress?: number;
+}
+
+/** Главный экран после входа: сначала то, что ждёт человека, затем планы и инструменты. */
 export default async function HomePage() {
   const user = await requireUser();
+  const tier = tierOf(user.tier);
+  const consultant = tier.key === "consultant";
   const plans = await db.select().from(schema.plans).where(eq(schema.plans.ownerId, user.id)).orderBy(desc(schema.plans.updatedAt));
   const surveys = await db.select().from(schema.surveys).where(eq(schema.surveys.ownerId, user.id)).orderBy(desc(schema.surveys.updatedAt));
   const planIds = plans.map((p) => p.id);
@@ -40,292 +48,321 @@ export default async function HomePage() {
     : [{ n: 0 }];
   const [{ n: boards }] = planIds.length ? await db.select({ n: count() }).from(schema.visuals).where(inArray(schema.visuals.planId, planIds)) : [{ n: 0 }];
 
-  // Последний план: текущий этап и сколько записей ждут проверки
-  const last = plans[0];
-  let lastInfo: { stage: string; stageKey: string; done: string[]; toReview: number } | null = null;
-  if (last) {
-    const items = await planItems(last.id);
-    const prog = planProgress(methodForDepth(getMethod(last.methodKey), last.depth), items, await planClosures(last.id));
-    lastInfo = {
-      stage: prog.current.stage.title,
-      stageKey: prog.current.stage.key,
-      done: prog.stages.filter((s) => s.closure).map((s) => s.stage.key),
-      toReview: items.filter((i) => i.reviewStatus === "unreviewed").length,
-    };
-  }
-  const lastSurvey = surveys[0];
-  const continueSurvey = lastSurvey && (!last || lastSurvey.updatedAt > last.updatedAt);
-  const tier = tierOf(user.tier);
+  const { queue, briefs } = await workQueue(plans);
+  const last = briefs[0];
+  const today = new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
   const recent = [
     ...plans.slice(0, 3).map((p) => ({ at: p.updatedAt, title: `План «${p.title}»`, kind: "Стратегия", href: `/plans/${p.id}` })),
     ...surveys.slice(0, 3).map((s) => ({ at: s.updatedAt, title: `Анкета «${s.title}»`, kind: "Анкеты", href: `/surveys/${s.id}` })),
   ]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, 4);
-  const stageKeys = ["analysis", "strategy", "design", "interaction", "control"];
+
+  const tools: Tool[] = [
+    {
+      key: "asdic",
+      name: (
+        <>
+          <Mark size={44} />
+          <span>
+            ASDIC<sup className="align-top text-[0.4em]">™</sup>
+          </span>
+        </>
+      ),
+      cover: "#000",
+      kicker: "Стратегия",
+      version: "метод 0.5",
+      desc: "Стратегия из точки A в точку B за пять этапов. На выходе документ для команды.",
+      facts: [
+        ["2–6 ч", "на план"],
+        ["5", "этапов"],
+        [String(plans.length), plural(plans.length, "план", "плана", "планов")],
+      ],
+      feeds: [0, 1, 2, 3, 4],
+      foot: last ? `${last.who} · этап ${last.letter}` : "Планов пока нет",
+      action: last ? { label: "Продолжить", href: `/plans/${last.plan.id}/${last.stageKey}` } : { label: "Начать план", href: "/plans#new" },
+      mine: plans.length > 0,
+      progress: last?.percent,
+    },
+    {
+      key: "surveys",
+      name: "Анкеты",
+      cover: "linear-gradient(140deg,#5b7bff,#3148e0)",
+      kicker: "Сбор данных",
+      version: "v1.0",
+      desc: "Опрос клиентов или бриф по ссылке. Ответы одной кнопкой уходят в план.",
+      facts: [
+        ["5 мин", "собрать"],
+        [String(answers), plural(answers, "ответ", "ответа", "ответов")],
+        [String(surveys.length), plural(surveys.length, "анкета", "анкеты", "анкет")],
+      ],
+      feeds: [0],
+      foot: surveys.length ? `Последняя: ${surveys[0].title}` : "Анкет пока нет",
+      action: { label: surveys.length ? "Открыть" : "Создать анкету", href: "/surveys" },
+      mine: surveys.length > 0,
+    },
+    {
+      key: "calc",
+      name: "Калькулятор",
+      cover: "linear-gradient(140deg,#a27bff,#6d3fe0)",
+      kicker: "Цифры цели",
+      version: "v1.2",
+      desc: "Цель по выручке превращается в клиентов и заявки в день.",
+      facts: [
+        ["2 мин", "расчёт"],
+        ["0 кр.", "бесплатно"],
+        ["без", "регистрации"],
+      ],
+      feeds: [1],
+      foot: "Работает и без плана",
+      action: { label: "Посчитать", href: "/calc" },
+    },
+    {
+      key: "visuals",
+      name: "Визуалы",
+      cover: "linear-gradient(140deg,#ff6fb1,#d9357f)",
+      kicker: "Бренд",
+      version: "v0.8",
+      desc: "Бренд-доска: палитры против конкурентов, шрифт и концепции.",
+      facts: [
+        ["15 мин", "доска"],
+        ["3", "палитры"],
+        [String(boards), plural(boards, "макет", "макета", "макетов")],
+      ],
+      feeds: [2],
+      foot: "Делается внутри плана, на этапе D",
+      action: { label: "Открыть в плане", href: last ? `/plans/${last.plan.id}/design` : "/plans" },
+      mine: boards > 0,
+    },
+    {
+      key: "content",
+      name: "Контент",
+      cover: "linear-gradient(140deg,#35d0ec,#0e93b4)",
+      kicker: "Контент",
+      version: "v0.6",
+      desc: "Каналы и темы на 90 дней с готовыми заданиями для текстов.",
+      facts: [
+        ["20 мин", "план"],
+        ["90", "дней"],
+        ["I", "этап"],
+      ],
+      feeds: [3],
+      foot: "Делается внутри плана, на этапе I",
+      action: { label: "Открыть в плане", href: last ? `/plans/${last.plan.id}/interaction` : "/plans" },
+    },
+    {
+      key: "laws",
+      name: "Законы",
+      cover: "var(--panel-2)",
+      kicker: "Право",
+      version: "скоро",
+      desc: "Поиск по законам о рекламе. Ответ только со ссылкой на статью.",
+      facts: [
+        ["2", "рынка"],
+        ["100%", "со ссылкой"],
+        ["2027", "год"],
+      ],
+      feeds: [3],
+      foot: "Сообщим, когда откроется",
+      soon: true,
+    },
+  ];
 
   return (
     <>
-      <TopBar userName={user.name} />
-      <main className="mx-auto grid max-w-[1320px] gap-10 px-4 py-6 md:px-8 md:py-10">
-        <section className="home-hero">
-          <span className="text-[13px] tracking-[0.02em] text-[#f1d6d8]">{HERO.kicker}</span>
-          <h1 className="home-hero-title">
-            {HERO.title.map((line) => (
-              <span key={line}>{line} </span>
-            ))}
-          </h1>
-          <p className="max-w-[58ch] text-[18px] leading-[28px] text-[#f3e6e7] md:text-[22px] md:leading-[32px]">{HERO.sub}</p>
+      <TopBar userName={user.name}>
+        <b>Главная</b>
+      </TopBar>
+      <main className="page">
+        <section className="card hero">
+          <Globe variant="home" />
+          <div className="hero-x">
+            <div className="lbl">{today}</div>
+            {queue.length > 0 ? (
+              <>
+                <h1 className="mt-2.5">
+                  Вас {plural(queue.length, "ждёт", "ждут", "ждут")} {queue.length} {plural(queue.length, "дело", "дела", "дел")}
+                </h1>
+                <ul className="queue">
+                  {queue.slice(0, QUEUE_SHOWN).map((q) => (
+                    <li key={q.href + q.title}>
+                      <span className={`dot ${q.kind === "decide" ? "dot-red" : "dot-yellow"}`} />
+                      <span className="t">{q.title}</span>
+                      <em>{q.who}</em>
+                      <Link href={q.href} className={`btn btn-sm ${q.kind === "decide" ? "btn-red" : ""}`}>
+                        {q.kind === "decide" ? "Решить" : "Проверить"}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {queue.length > QUEUE_SHOWN && (
+                  <p className="mut mt-3 text-[14px]">
+                    И ещё {queue.length - QUEUE_SHOWN}: они откроются в самих планах.
+                  </p>
+                )}
+              </>
+            ) : plans.length > 0 ? (
+              <>
+                <h1 className="mt-2.5">Сейчас вас ничего не ждёт</h1>
+                <p className="mut mt-3 max-w-[44ch]">Решения подписаны, черновики проверены. Можно продолжить план или посмотреть готовый документ.</p>
+              </>
+            ) : (
+              <>
+                <h1 className="mt-2.5">Авторские бизнес-системы.</h1>
+                <p className="mut mt-3 max-w-[44ch]">
+                  Knowledge-led. AI-assisted. Начните с плана: он проведёт компанию из точки A в точку B за пять этапов.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-2.5">
+                  <Link href="/plans#new" className="btn btn-primary">
+                    Начать план
+                  </Link>
+                  <Link href="/test" className="btn">
+                    Тест готовности, 3 минуты
+                  </Link>
+                </div>
+              </>
+            )}
+          </div>
+          {last && (
+            <div className="hero-c">
+              <span className="cnt">
+                <span>
+                  {last.who} · этап {last.stageNum}
+                </span>
+                <span>из {String(last.stagesTotal).padStart(2, "0")}</span>
+              </span>
+              <Link href={`/plans/${last.plan.id}/${last.stageKey}`} className="btn btn-primary">
+                Продолжить план
+              </Link>
+            </div>
+          )}
         </section>
 
-        {continueSurvey ? (
-          <Continue title={`Продолжить: анкета «${lastSurvey.title}»`} sub={`${answers} ${plural(answers, "ответ", "ответа", "ответов")} · обновлено ${fmtDate(lastSurvey.updatedAt)}`} href={`/surveys/${lastSurvey.id}`} />
-        ) : last && lastInfo ? (
-          <Continue
-            title={`Продолжить: план «${last.title}»`}
-            sub={`Этап ${lastInfo.stage}${lastInfo.toReview ? ` · ${lastInfo.toReview} ${plural(lastInfo.toReview, "запись ждёт", "записи ждут", "записей ждут")} проверки` : ""}`}
-            href={`/plans/${last.id}/${lastInfo.stageKey}`}
-          />
-        ) : (
-          <Continue title="С чего начать?" sub="Пройдите тест готовности стратегии за 3 минуты: он покажет, с какого этапа начать." href="/test" cta="Пройти тест" />
-        )}
+        <div className="sect">
+          <h2>{consultant ? "Клиенты" : "Мои планы"}</h2>
+          <span className="mut">
+            {plans.length ? `${plans.length} ${plural(plans.length, "план", "плана", "планов")}` : "пока пусто"}
+            {tier.maxPlans != null ? ` из ${tier.maxPlans} в тарифе` : ""}
+          </span>
+          <span className="flex-1" />
+          {plans.length > 0 && (
+            <Link href={consultant ? "/clients" : "/plans"} className="link text-[14px]">
+              {consultant ? "Все клиенты" : "Все планы"}
+            </Link>
+          )}
+        </div>
+        <div className="grid-cards mt-3">
+          {briefs.slice(0, 3).map((b) => (
+            <PlanCard key={b.plan.id} b={b} />
+          ))}
+          <Link href="/plans#new" className="empty min-h-[124px] hover:text-head">
+            {consultant ? "Новый клиент" : "Новый план"}
+          </Link>
+        </div>
 
-        <ToolGrid
-          items={[
-            {
-              key: "asdic",
-              search: "ASDIC стратегия план контроль анализ",
-              live: true,
-              mine: plans.length > 0,
-              node: (
-                  <Tile
-                    tool="asdic"
-                    name={<Asdic />}
-                    version="метод 0.5"
-                    desc="Стратегия из точки A в точку B за пять этапов: анализ, стратегия, дизайн, каналы, контроль. На выходе документ для команды."
-                    who="Собственникам, маркетологам и консультантам"
-                    tags={["Стратегия", "План", "Контроль"]}
-                    status={
-                      <>
-                        {lastInfo ? (
-                          <span className="flex gap-1">
-                            {stageKeys.map((k, i) => (
-                              <span key={k} className={`stage-pip ${lastInfo.done.includes(k) ? "done" : k === lastInfo.stageKey ? "cur" : ""}`}>
-                                {"ASDIC"[i]}
-                              </span>
-                            ))}
-                          </span>
-                        ) : null}
-                        <span>
-                          {plans.length} {plural(plans.length, "план", "плана", "планов")}
-                        </span>
-                      </>
-                    }
-                    action={plans.length ? { label: "Продолжить", href: last && lastInfo ? `/plans/${last.id}/${lastInfo.stageKey}` : "/plans" } : { label: "Начать план", href: "/plans" }}
-                    more={plans.length ? [{ label: "Новый план", href: "/plans#new" }, { label: "Все планы", href: "/plans" }] : [{ label: "Все планы", href: "/plans" }]}
-                  />
-              ),
-            },
-            {
-              key: "surveys",
-              search: "анкеты опрос бриф рассылка клиенты",
-              live: true,
-              mine: surveys.length > 0,
-              node: (
-                  <Tile
-                    tool="surveys"
-                    name="Анкеты"
-                    desc="Опрос клиентов или бриф по ссылке, без рекламы. Кабинет результатов с графиками, ответы одной кнопкой уходят в план."
-                    who="Тем, кому нужны данные клиентов, а не догадки"
-                    tags={["Опросы", "Рассылка", "Тёплые контакты"]}
-                    status={
-                      <span>
-                        {surveys.length} {plural(surveys.length, "анкета", "анкеты", "анкет")} · {answers} {plural(answers, "ответ", "ответа", "ответов")}
-                      </span>
-                    }
-                    action={surveys.length ? { label: "Открыть", href: "/surveys" } : { label: "Создать анкету", href: "/surveys" }}
-                  />
-              ),
-            },
-            {
-              key: "calc",
-              search: "калькулятор цели продажи заявки доход",
-              live: true,
-              mine: false,
-              node: (
-                  <Tile
-                    tool="calc"
-                    name="Калькулятор цели"
-                    desc="Цель по доходу к сроку превращается в продажи и заявки в месяц и в день, с оценкой, реальна ли она."
-                    who="Всем, кто ставит цель на год"
-                    tags={["Цели", "Продажи", "Бесплатно"]}
-                    status={<span>Без регистрации</span>}
-                    action={{ label: "Посчитать", href: "/calc" }}
-                  />
-              ),
-            },
-            {
-              key: "visuals",
-              search: "визуалы бренд палитра шрифт логотип макеты",
-              live: true,
-              mine: boards > 0,
-              node: (
-                  <Tile
-                    tool="visuals"
-                    name="Визуалы"
-                    desc="Бренд-борд: палитры, шрифт, знак и макеты постов. Пока делается внутри плана, на этапе Design."
-                    who="Новым брендам и тем, кто обновляет стиль"
-                    tags={["Бренд", "Палитра", "Макеты"]}
-                    status={
-                      <span>
-                        {boards} {plural(boards, "макет", "макета", "макетов")} · в плане
-                      </span>
-                    }
-                    action={{ label: "Открыть в плане", href: last ? `/plans/${last.id}/design` : "/plans" }}
-                  />
-              ),
-            },
-            {
-              key: "content",
-              search: "контент-план контент каналы календарь промпты smm",
-              live: true,
-              mine: false,
-              node: (
-                  <Tile
-                    tool="content"
-                    name="Контент-план"
-                    desc="Каналы и темы на 90 дней. Пока внутри плана: этап Interaction в глубокой стратегии."
-                    who="Маркетологам и SMM"
-                    tags={["Каналы", "Календарь", "Промпты"]}
-                    status={<span>Отдельно скоро · в плане</span>}
-                    action={{ label: "Открыть в плане", href: last ? `/plans/${last.id}/interaction` : "/plans" }}
-                  />
-              ),
-            },
-            {
-              key: "laws",
-              search: "законы право КСА РФ реклама договор",
-              live: false,
-              mine: false,
-              node: (
-                  <Tile
-                    tool="laws"
-                    name="Законы"
-                    soon
-                    desc="Поиск по законам КСА и РФ: ответ только со ссылкой на статью, иначе честное «не нашёл»."
-                    who="Тем, кто запускает рекламу и договоры в КСА и РФ"
-                    tags={["КСА", "РФ", "Право"]}
-                    status={<span>Сообщим, когда откроется</span>}
-                  />
-              ),
-            },
-            {
-              key: "consultant",
-              search: "кабинет консультанта клиенты агентство",
-              live: tier.key === "consultant",
-              mine: tier.key === "consultant",
-              node: (
-                  <Tile
-                    tool="consultant"
-                    name="Кабинет консультанта"
-                    soon={tier.key !== "consultant"}
-                    desc="Клиенты в одном месте: у каждого свои планы и анкеты. Клиент подписывает красные решения по ссылке."
-                    who="Агентствам и консультантам"
-                    tags={["Клиенты", "Свой логотип"]}
-                    status={<span>Тариф Консультант</span>}
-                    action={{ label: tier.key === "consultant" ? "Ваш тариф" : "О тарифе", href: "/billing" }}
-                  />
-              ),
-            },
-          ]}
-        />
+        <div className="sect" id="tools">
+          <h2>Инструменты</h2>
+          <span className="mut">работают вместе и по отдельности</span>
+        </div>
+        <div className="tcs mt-3">
+          {tools.map((t, i) => (
+            <article key={t.key} className={`tc ${t.soon ? "tc-soon" : ""}`} style={{ ["--k" as string]: t.cover, ["--pr" as string]: `${t.progress ?? 0}%` }}>
+              <div className="tc-cover">
+                {t.soon ? <span className="tc-bg">Скоро</span> : t.mine ? <span className="tc-bg">Ваш</span> : null}
+                <span className="tc-no">{String(i + 1).padStart(2, "0")}</span>
+                {t.name}
+              </div>
+              <div className="tc-body">
+                <div className="tc-kk">
+                  <span>{t.kicker}</span>
+                  <span>
+                    {PLATFORM_MAKER || PLATFORM_NAME} · {t.version}
+                  </span>
+                </div>
+                <p>{t.desc}</p>
+                <div className="tc-fx">
+                  {t.facts.map(([big, small]) => (
+                    <div key={big + small}>
+                      <b>{big}</b>
+                      <span>{small}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="tc-fd">
+                  <span>Даёт в ASDIC</span>
+                  {"ASDIC".split("").map((c, j) => (
+                    <i key={j} className={t.feeds.includes(j) ? "on" : ""}>
+                      {c}
+                    </i>
+                  ))}
+                </div>
+                <div className="tc-ft">
+                  <span className="min-w-0 truncate">{t.foot}</span>
+                  {t.action && (
+                    <Link href={t.action.href} className="btn btn-sm">
+                      {t.action.label}
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
 
         {recent.length > 0 && (
-          <section className="grid gap-1">
-            <span className="cap mb-1">Последнее</span>
-            {recent.map((r) => (
-              <Link key={r.href} href={r.href} className="grid grid-cols-[110px_minmax(0,1fr)_auto] gap-3 border-t border-line py-2.5 text-[15px] hover:text-head">
-                <span className="cap">{fmtDate(r.at)}</span>
-                <span className="truncate text-head">{r.title}</span>
-                <span className="cap">{r.kind}</span>
-              </Link>
-            ))}
-          </section>
+          <>
+            <div className="sect">
+              <h2>Последнее</h2>
+            </div>
+            <div className="list-rows mt-3">
+              {recent.map((r) => (
+                <Link key={r.href} href={r.href} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[130px_minmax(0,1fr)_auto]">
+                  <span className="dim hidden text-[14px] sm:block">{fmtDate(r.at)}</span>
+                  <span className="truncate">{r.title}</span>
+                  <span className="lbl">{r.kind}</span>
+                </Link>
+              ))}
+            </div>
+          </>
         )}
       </main>
     </>
   );
 }
 
-function Continue({ title, sub, href, cta = "Открыть" }: { title: string; sub: string; href: string; cta?: string }) {
+/** Карточка плана: тонкая линия пути со шкалой A S D I C и то, что ждёт человека. */
+function PlanCard({ b }: { b: PlanBrief }) {
   return (
-    <div className="grid items-center gap-3 rounded-[12px] border border-[#3a1a1c] bg-[#140a0b] px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-      <div className="min-w-0">
-        <div className="text-[17px] text-head">{title}</div>
-        <div className="text-[14px] text-[#c9c9c6]">{sub}</div>
-      </div>
-      <Link href={href} className="btn border-red bg-red text-white hover:bg-red">
-        {cta} →
-      </Link>
-    </div>
-  );
-}
-
-function Tile(p: {
-  tool: ToolKey;
-  name: React.ReactNode;
-  version?: string;
-  desc: string;
-  who: string;
-  tags: string[];
-  status: React.ReactNode;
-  action?: { label: string; href: string };
-  more?: { label: string; href: string } | { label: string; href: string }[];
-  soon?: boolean;
-}) {
-  const t = TOOL_THEME[p.tool];
-  return (
-    <article className={`tile ${p.soon ? "tile-soon" : ""}`} style={{ ["--tool" as string]: t.accent }}>
-      <ToolCover tool={p.tool} />
-      <div className="grid gap-2 px-1.5">
-        <div className="flex items-center justify-between gap-2 text-[12px]">
-          <span className="tile-kicker">
-            {t.kicker}
-            {p.soon && <span className="soon-chip">скоро</span>}
-          </span>
-          <span className="text-[#9a9a96]">{p.version ? `${PLATFORM_NAME} · ${p.version}` : PLATFORM_NAME}</span>
-        </div>
-        <h3 className="text-[20px] leading-[26px] text-head">{p.name}</h3>
-        <p className="text-[14px] text-[#c9c9c6]">{p.desc}</p>
-        <p className="text-[13px] text-[#a9a9a5]">
-          <span className="text-[#e8e8e8]">Для кого: </span>
-          {p.who}
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {p.tags.map((tag) => (
-            <span key={tag} className="tile-tag">
-              {tag}
+    <Link href={`/plans/${b.plan.id}`} className="card card-p block hover:border-line-2">
+      <h3 className="truncate">{b.who}</h3>
+      <div className="ln" style={{ ["--v" as string]: `${b.percent}%` }}>
+        <i />
+        <div className="tk tk-5">
+          {"ASDIC".split("").map((c) => (
+            <span key={c} className={c === b.letter ? "on" : ""}>
+              {c}
             </span>
           ))}
         </div>
       </div>
-      <div className="tile-status">
-        <span className="flex min-w-0 flex-wrap items-center gap-2">{p.status}</span>
-        {p.action && (
-          <Link href={p.action.href} className="tile-btn">
-            {p.action.label}
-          </Link>
+      <div className="mut flex items-center gap-2 text-[14px]">
+        <span>
+          Этап {b.letter} · {b.stagePercent}%
+        </span>
+        <span className="flex-1" />
+        {b.red > 0 && (
+          <>
+            <span className="dot dot-red" />
+            {b.red}
+          </>
+        )}
+        {b.yellow > 0 && (
+          <>
+            <span className="dot dot-yellow" />
+            {b.yellow}
+          </>
         )}
       </div>
-      {p.more && (
-        <div className="flex flex-wrap gap-x-5 gap-y-1">
-          {(Array.isArray(p.more) ? p.more : [p.more]).map((m) => (
-            <Link key={m.href} href={m.href} className="tile-more">
-              {m.label} →
-            </Link>
-          ))}
-        </div>
-      )}
-    </article>
+    </Link>
   );
 }

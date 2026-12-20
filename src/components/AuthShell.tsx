@@ -1,20 +1,21 @@
-import { Mark } from "./Mark";
-import { Asdic } from "./ui";
+import Link from "next/link";
+import { PlatformLockup } from "./Mark";
 
-export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
+/** Вход и регистрация: одна карточка по центру, сверху имя платформы */
+export function AuthShell({ title, kicker, hint, children }: { title: string; kicker?: string; hint?: string; children: React.ReactNode }) {
   return (
-    <main className="mx-auto grid min-h-screen max-w-sm content-center gap-8 px-4">
-      <div className="flex items-center gap-3 text-head">
-        <Mark size={40} />
-        <span className="text-[27px]">
-          <Asdic />
-        </span>
+    <main className="mx-auto grid min-h-screen max-w-[440px] content-center gap-7 px-4 py-10">
+      <Link href="/" className="justify-self-start" title="На главную">
+        <PlatformLockup size={22} />
+      </Link>
+      <div className="card card-p grid gap-5">
+        <div>
+          {kicker && <div className="lbl">{kicker}</div>}
+          <h2 className="mt-2">{title}</h2>
+          <p className="mut mt-1 text-[14.5px]">{hint ?? "Красным отмечены решения, которые принимает только человек."}</p>
+        </div>
+        {children}
       </div>
-      <div>
-        <h2>{title}</h2>
-        <p className="cap mt-1">Путь из точки A в точку B. Красным отмечены решения, которые принимает только человек.</p>
-      </div>
-      {children}
     </main>
   );
 }

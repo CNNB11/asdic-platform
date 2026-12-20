@@ -26,7 +26,7 @@ export function DecisionForm({
         <legend className="mb-1.5 text-head">Решение</legend>
         {opts.map((o) => (
           <label key={o.v} className="flex items-start gap-2.5">
-            <input type="radio" name="decision" value={o.v} checked={choice === o.v} onChange={() => setChoice(o.v)} className="mt-1.5 accent-white" />
+            <input type="radio" name="decision" value={o.v} checked={choice === o.v} onChange={() => setChoice(o.v)} className="mt-1.5 accent-head" />
             <span>
               <span className="text-head">{o.t}</span>
               <span className="cap block">{o.d}</span>
@@ -53,10 +53,10 @@ export function DecisionForm({
         <input name="signature" className="field" autoComplete="off" required />
       </label>
       <label className="flex items-start gap-2.5">
-        <input type="checkbox" name="confirm" className="mt-1.5 accent-white" required />
+        <input type="checkbox" name="confirm" className="mt-1.5 accent-head" required />
         <span>Я понимаю, что на этом решении строится стратегия, и отвечаю за него.</span>
       </label>
-      {state?.error && <p className="rounded-lg border border-red/50 bg-red/10 px-3 py-2 text-sm text-head">{state.error}</p>}
+      {state?.error && <p className="note-err">{state.error}</p>}
       <div>
         <Submit className="btn btn-red" pending="Подписываю…">
           Подписать решение

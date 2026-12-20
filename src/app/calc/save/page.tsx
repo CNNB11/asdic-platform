@@ -35,7 +35,7 @@ export default async function CalcSavePage({ searchParams }: PageProps<"/calc/sa
           <section className="grid gap-3">
             <h3>Ваши планы</h3>
             {plans.map((p) => (
-              <Link key={p.id} href={`/plans/${p.id}${after}`} className="card flex items-center justify-between gap-4 p-4 hover:border-[#444]">
+              <Link key={p.id} href={`/plans/${p.id}${after}`} className="card flex items-center justify-between gap-4 p-4 hover:border-line-2">
                 <span className="text-head">{p.title}</span>
                 <span className="cap">Сохранить сюда →</span>
               </Link>

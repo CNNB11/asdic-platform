@@ -131,12 +131,12 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
       {shown.length > 0 && (
         <section id="checks" className="card grid gap-3 p-5">
           <h3>Проверки записи</h3>
-          {sp.err === "reason" && <p className="cap text-red">Чтобы отклонить проверку, напишите причину (хотя бы пару слов).</p>}
+          {sp.err === "reason" && <p className="cap text-red-text">Чтобы отклонить проверку, напишите причину (хотя бы пару слов).</p>}
           <ul className="grid gap-3">
             {shown.map((c) => (
               <li key={c.key} className={`rounded-lg border p-3 ${c.dismissed ? "border-line opacity-80" : c.level === "required" ? "border-red/60" : "border-amber/50"}`}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`chip ${c.level === "required" ? "text-red" : "text-amber"}`}>{c.level === "required" ? "Обязательная" : "Необязательная"}</span>
+                  <span className={`chip ${c.level === "required" ? "text-red-text" : "text-amber-text"}`}>{c.level === "required" ? "Обязательная" : "Необязательная"}</span>
                   <span className="text-head">{c.title}</span>
                 </div>
                 <p className="mt-1 text-sm">{c.detail}</p>

@@ -149,12 +149,12 @@ export function SurveyRunner({ token, r, title, intro, thanks, questions, live, 
             {[...(q.options ?? []), ...(q.other ? [{ id: OTHER, label: "Другое" }] : [])].map((o) => {
               const checked = q.type === "single" ? v === o.id : Array.isArray(v) && v.includes(o.id);
               return (
-                <label key={o.id} className={`card flex cursor-pointer items-start gap-3 px-4 py-3 ${checked ? "border-[#888]" : "hover:border-[#444]"}`}>
+                <label key={o.id} className={`card flex cursor-pointer items-start gap-3 px-4 py-3 ${checked ? "border-line-2" : "hover:border-line-2"}`}>
                   <input
                     type={q.type === "single" ? "radio" : "checkbox"}
                     name={q.id}
                     checked={!!checked}
-                    className="mt-1 accent-white"
+                    className="mt-1 accent-head"
                     onChange={(e) => {
                       if (q.type === "single") set(q.id, o.id);
                       else {
@@ -196,11 +196,11 @@ export function SurveyRunner({ token, r, title, intro, thanks, questions, live, 
         {q.type === "longtext" && <textarea className="field" rows={5} value={String(v ?? "")} onChange={(e) => set(q.id, e.target.value)} />}
         {q.type === "consent" && (
           <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 size-4 accent-white" checked={v === true} onChange={(e) => set(q.id, e.target.checked)} />
+            <input type="checkbox" className="mt-1 size-4 accent-head" checked={v === true} onChange={(e) => set(q.id, e.target.checked)} />
             <span className="text-head">Да, согласен(на)</span>
           </label>
         )}
-        {err && <p className="rounded-lg border border-red/50 bg-red/10 px-3 py-2 text-sm text-head">{err}</p>}
+        {err && <p className="note-err">{err}</p>}
         <div className="mt-2 flex items-center gap-3">
           {idx > 0 && (
             <button type="button" className="btn btn-ghost" onClick={() => persist({ ...st, idx: idx - 1 })}>

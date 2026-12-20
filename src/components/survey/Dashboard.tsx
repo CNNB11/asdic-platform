@@ -137,11 +137,11 @@ export function Dashboard({ survey, rs, recips, filters, cmp, href, mode, insigh
         <section className="grid gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="cap">Сравнить сегменты:</span>
-            <Link href={`${href}${qsOf(filters)}`} className={`chip ${!cmpQ ? "border-[#666] text-head" : ""}`}>
+            <Link href={`${href}${qsOf(filters)}`} className={`chip ${!cmpQ ? "border-line-2 text-head" : ""}`}>
               нет
             </Link>
             {segQs.map((q) => (
-              <Link key={q.id} href={`${href}${qsOf(filters, q.id)}`} className={`chip ${cmpQ?.id === q.id ? "border-[#666] text-head" : ""}`}>
+              <Link key={q.id} href={`${href}${qsOf(filters, q.id)}`} className={`chip ${cmpQ?.id === q.id ? "border-line-2 text-head" : ""}`}>
                 {q.text}
               </Link>
             ))}

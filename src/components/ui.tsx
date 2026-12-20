@@ -47,7 +47,7 @@ export function FieldInput({ f, value, name }: { f: FieldDef; value?: unknown; n
   if (f.type === "bool")
     return (
       <label className="flex items-center gap-2 text-head">
-        <input type="checkbox" name={n} defaultChecked={value === true || value === "true"} className="size-4 accent-white" /> Да
+        <input type="checkbox" name={n} defaultChecked={value === true || value === "true"} className="size-4 accent-head" /> Да
       </label>
     );
   return <input id={n} name={n} defaultValue={v} placeholder={f.placeholder} className="field" type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"} required={f.required} />;
@@ -102,8 +102,8 @@ export function ValuesView({
 
 const PAGE_STATUS: Record<string, { t: string; cls: string }> = {
   found: { t: "цитата есть на странице", cls: "text-green" },
-  not_found: { t: "цитаты нет на странице", cls: "text-red" },
-  unreachable: { t: "страница не открылась", cls: "text-amber" },
+  not_found: { t: "цитаты нет на странице", cls: "text-red-text" },
+  unreachable: { t: "страница не открылась", cls: "text-amber-text" },
 };
 
 export function EvidenceList({ ev }: { ev: { sourceTitle: string; quote: string; page?: number; pageStatus?: string | null; url?: string | null }[] }) {
@@ -135,7 +135,7 @@ export function EvidenceList({ ev }: { ev: { sourceTitle: string; quote: string;
 
 export function ErrorNote({ text }: { text?: string | null }) {
   if (!text) return null;
-  return <p className="rounded-lg border border-red/50 bg-red/10 px-3 py-2 text-sm text-head">{text}</p>;
+  return <p className="note-err">{text}</p>;
 }
 
 // Часовой пояс дат на страницах. По умолчанию UTC+3 (Москва, Эр-Рияд); на сервере меняется переменной APP_TIME_ZONE.
@@ -163,8 +163,8 @@ export const ORIGIN_LABEL: Record<string, string> = {
 };
 
 export function ItemBadge({ red, status }: { red: boolean; status: string }) {
-  if (red) return status === "signed" ? <span className="cap text-red">подписано</span> : <span className="cap text-amber">не подписано</span>;
-  if (status === "unreviewed") return <span className="cap text-amber">требует проверки</span>;
+  if (red) return status === "signed" ? <span className="cap text-red-text">подписано</span> : <span className="cap text-amber-text">не подписано</span>;
+  if (status === "unreviewed") return <span className="cap text-amber-text">требует проверки</span>;
   return <span className="cap">проверено</span>;
 }
 
@@ -180,7 +180,7 @@ export function ScopePicker() {
       <legend className="mb-1.5 text-head">Что учитывать</legend>
       {opts.map((o, i) => (
         <label key={o.v} className="flex items-start gap-2.5">
-          <input type="radio" name="scope" value={o.v} defaultChecked={i === 0} className="mt-1.5 accent-white" />
+          <input type="radio" name="scope" value={o.v} defaultChecked={i === 0} className="mt-1.5 accent-head" />
           <span>
             <span className="text-head">{o.t}</span>
             <span className="cap block">{o.d}</span>

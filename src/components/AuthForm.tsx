@@ -12,26 +12,26 @@ export function AuthForm({ mode, action, needCode, next }: { mode: "login" | "si
       {next && <input type="hidden" name="next" value={next} />}
       {mode === "signup" && (
         <label className="grid gap-1.5">
-          <span className="cap">Имя</span>
+          <span>Имя</span>
           <input name="name" className="field" required autoComplete="name" />
         </label>
       )}
       <label className="grid gap-1.5">
-        <span className="cap">Почта</span>
+        <span>Почта</span>
         <input name="email" type="email" className="field" required autoComplete="email" />
       </label>
       <label className="grid gap-1.5">
-        <span className="cap">Пароль</span>
+        <span>Пароль</span>
         <input name="password" type="password" className="field" required minLength={mode === "signup" ? 8 : undefined} autoComplete={mode === "signup" ? "new-password" : "current-password"} />
       </label>
       {mode === "signup" && needCode && (
         <label className="grid gap-1.5">
-          <span className="cap">Код приглашения</span>
+          <span>Код приглашения</span>
           <input name="code" className="field" required />
         </label>
       )}
       <ErrorNote text={state?.error} />
-      <Submit pending="Подождите…">{mode === "login" ? "Войти" : "Создать аккаунт"}</Submit>
+      <Submit pending="Подождите…" className="btn btn-primary w-full">{mode === "login" ? "Войти" : "Создать аккаунт"}</Submit>
       <p className="cap">
         {mode === "login" ? (
           <>

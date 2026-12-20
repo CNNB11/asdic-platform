@@ -99,6 +99,13 @@
       "when": 1796301087653,
       "tag": "0013_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797776267356,
+      "tag": "0014_client",
+      "breakpoints": true
     }
   ]
 }

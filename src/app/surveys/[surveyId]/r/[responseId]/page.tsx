@@ -78,7 +78,7 @@ export default async function ResponseCard({ params }: PageProps<"/surveys/[surv
         </dl>
       </section>
       <form action={deleteResponse.bind(null, surveyId, responseId)}>
-        <button className="cap text-red hover:underline">Удалить эту анкету из результатов</button>
+        <button className="cap text-red-text hover:underline">Удалить эту анкету из результатов</button>
       </form>
     </div>
   );
