@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { requirePlan } from "@/lib/access";
 import { planClosures, planItems } from "@/lib/data";
 import { planProgress } from "@/lib/progress";
 import { TopBar } from "@/components/TopBar";
 import { SubNav, type NavSub } from "@/components/SideNav";
+import { LateNote, PlanCrumbs } from "@/components/PlanChrome";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { overdue } from "@/lib/control";
@@ -26,7 +26,8 @@ export default async function PlanLayout({ children, params }: LayoutProps<"/pla
     { href: base, label: "План", exact: true },
     ...prog.stages.map((s, i) => ({
       href: `${base}/${s.stage.key}`,
-      label: `${LETTERS[i] ?? s.stage.num} · ${s.stage.titleRu ?? s.stage.title}`,
+      pre: LETTERS[i] ?? s.stage.num,
+      label: s.stage.titleRu ?? s.stage.title,
       sign: s.closure ? ("done" as const) : undefined,
       locked: !s.unlocked,
       // Этап «Контроль» и страница сверок это один адрес: напоминание о факте стоит на нём
@@ -44,29 +45,11 @@ export default async function PlanLayout({ children, params }: LayoutProps<"/pla
   return (
     <>
       <TopBar userName={user.name} sub={sub}>
-        <div className="crumbs">
-          <Link href="/plans">Планы</Link>
-          <span>/</span>
-          {who && who !== plan.title && (
-            <>
-              <span className="truncate">{who}</span>
-              <span>/</span>
-            </>
-          )}
-          <b className="truncate">{plan.title}</b>
-          <span className="chip hidden xl:inline-flex">
-            Этап {LETTERS[prog.stages.findIndex((s) => s.stage.key === prog.current.stage.key)] ?? ""} · {prog.current.stage.titleRu ?? prog.current.stage.title}
-          </span>
-          <span className="chip hidden xl:inline-flex">{plan.depth === "deep" ? "Глубокая" : "Стандарт"}</span>
-        </div>
+        <PlanCrumbs who={who} title={plan.title} letter={LETTERS[prog.stages.findIndex((s) => s.stage.key === prog.current.stage.key)] ?? ""} stage={prog.current.stage.titleRu ?? prog.current.stage.title} deep={plan.depth === "deep"} />
       </TopBar>
       <SubNav items={sub} />
       <main className="page">
-        {late && (
-          <Link href={`${base}/control`} className="note-warn mb-6 flex max-w-5xl hover:border-head">
-            Контроль: пора внести факт по целям за {new Date(late.date).toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" })}
-          </Link>
-        )}
+        {late && <LateNote href={`${base}/control`} date={late.date} />}
         {children}
       </main>
     </>

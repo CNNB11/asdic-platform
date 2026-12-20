@@ -248,9 +248,9 @@ export const CABINET: Dict = {
     ar: "تدور الكرة ببطء وتتوقف تلقائيًا إذا كان خيار «تقليل الحركة» مفعّلًا في نظامك.",
   },
   Язык: { en: "Language", ar: "اللغة" },
-  "На выбранном языке уже работают меню, главная, планы, клиенты, настройки и новый план. Остальные страницы пока на русском: их переводим по очереди.": {
-    en: "The menu, home, plans, clients, settings and new plan already work in the chosen language. Other pages are still in Russian: we translate them one by one.",
-    ar: "القائمة والرئيسية والخطط والعملاء والإعدادات والخطة الجديدة تعمل الآن باللغة المختارة. بقية الصفحات ما زالت بالروسية: نترجمها تباعًا.",
+  "На выбранном языке уже работают меню, главная, планы, клиенты, настройки, новый план, страница плана и этапы. Остальные страницы пока на русском: их переводим по очереди.": {
+    en: "The menu, home, plans, clients, settings, new plan, the plan page and its stages already work in the chosen language. Other pages are still in Russian: we translate them one by one.",
+    ar: "القائمة والرئيسية والخطط والعملاء والإعدادات والخطة الجديدة وصفحة الخطة ومراحلها تعمل الآن باللغة المختارة. بقية الصفحات ما زالت بالروسية: نترجمها تباعًا.",
   },
   Профиль: { en: "Profile", ar: "الملف الشخصي" },
   "Тариф и пополнение": { en: "Subscription and top-up", ar: "الباقة والشحن" },

@@ -4,12 +4,12 @@ import { db, schema } from "@/db";
 import { logout } from "@/app/actions";
 import { currentUser } from "@/lib/auth";
 import { isAdminEmail, wallet } from "@/lib/billing/credits";
-import { dateLocale } from "@/i18n/core";
 import { i18n } from "@/i18n/server";
 import { CABINET } from "@/i18n/dict/cabinet";
 import { PlatformLockup } from "./Mark";
 import { MobileBar, SideNav, type NavSub } from "./SideNav";
 import { ThemeToggle } from "./ThemeToggle";
+import { CreditsChip, SideMeter } from "./SideFoot";
 
 /**
  * Оболочка кабинета. Слева боковое меню (на телефоне оно уходит вниз, под большой палец),
@@ -19,7 +19,7 @@ import { ThemeToggle } from "./ThemeToggle";
 export async function TopBar({ userName, children, sub }: { userName: string; children?: React.ReactNode; sub?: NavSub[] }) {
   const u = await currentUser();
   if (!u) return null;
-  const { t, lang } = await i18n(CABINET);
+  const { t } = await i18n(CABINET);
   const admin = isAdminEmail(u.email);
   const w = await wallet(u.id);
   const consultant = w.tier.key === "consultant";
@@ -32,9 +32,6 @@ export async function TopBar({ userName, children, sub }: { userName: string; ch
     clients = rows.filter((r) => r.c.trim()).length;
   }
   const cap = w.tier.credits;
-  const pct = w.unlimited ? 100 : cap > 0 ? Math.max(0, Math.min(100, Math.round((w.total / cap) * 100))) : w.total > 0 ? 100 : 0;
-  const q = Math.round(cap / 4);
-  const reset = w.resetAt ? new Date(w.resetAt).toLocaleDateString(dateLocale(lang), { day: "numeric", month: "long", timeZone: "UTC" }) : null;
   const initials = (userName || "?")
     .split(/\s+/)
     .map((x) => x[0])
@@ -56,32 +53,7 @@ export async function TopBar({ userName, children, sub }: { userName: string; ch
           <PlatformLockup size={19} />
         </Link>
         <SideNav data={data} sub={sub} />
-        <div className="side-meter">
-          <div className="flex items-center gap-2 whitespace-nowrap">
-            <span>{t("Кредиты")}</span>
-            <span className="flex-1" />
-            <span className="mut num">{w.unlimited ? t("без лимита") : cap > 0 ? `${Math.max(0, w.total)} / ${cap}` : Math.max(0, w.total)}</span>
-          </div>
-          <div className="ln" style={{ "--v": `${pct}%` } as React.CSSProperties}>
-            <i />
-            {cap > 0 && !w.unlimited && (
-              <div className="tk">
-                <span>0</span>
-                <span>{q}</span>
-                <span>{q * 2}</span>
-                <span>{q * 3}</span>
-                <span>{cap}</span>
-              </div>
-            )}
-          </div>
-          <div className="mut flex items-center gap-2 whitespace-nowrap">
-            <span>{w.unlimited ? t("Админ") : reset ? t("До {date}", { date: reset }) : t(w.tier.name)}</span>
-            <span className="flex-1" />
-            <Link href="/billing" className="link">
-              {w.unlimited ? t("Тариф") : t("Пополнить")}
-            </Link>
-          </div>
-        </div>
+        <SideMeter total={Math.max(0, w.total)} cap={cap} unlimited={w.unlimited} resetAt={w.resetAt ? new Date(w.resetAt).toISOString() : null} tier={w.tier.name} />
         <div className="side-me">
           <span className="av">{initials}</span>
           <Link href="/settings" className="min-w-0 flex-1 truncate hover:text-head" title={t("Настройки")}>
@@ -102,9 +74,7 @@ export async function TopBar({ userName, children, sub }: { userName: string; ch
           <PlatformLockup size={17} by={false} />
         </Link>
         <div className="min-w-0 flex-1">{children}</div>
-        <Link href="/billing" className="chip only-mobile num" title={t("Тариф и кредиты")}>
-          {w.unlimited ? "∞" : t("{n} кр.", { n: Math.max(0, w.total) })}
-        </Link>
+        <CreditsChip total={Math.max(0, w.total)} unlimited={w.unlimited} />
         <span className="only-mobile">
           <ThemeToggle />
         </span>

@@ -54,5 +54,5 @@ export function proxy(req: NextRequest) {
 
 // Вторая строка = переведённые страницы кабинета, тот же список, что CABINET в src/i18n/core.ts
 export const config = {
-  matcher: ["/", "/en", "/en/:path*", "/ar", "/ar/:path*", "/home", "/plans", "/clients", "/clients/:name", "/settings", "/start"],
+  matcher: ["/", "/en", "/en/:path*", "/ar", "/ar/:path*", "/home", "/plans", "/clients", "/clients/:name", "/settings", "/start", "/plans/:id", "/plans/:id/:stage"],
 };

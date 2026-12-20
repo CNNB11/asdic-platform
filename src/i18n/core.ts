@@ -78,7 +78,7 @@ export const isTranslated = (path: string) => TRANSLATED.some((p) => (p === "/" 
  * поэтому язык берётся из выбора человека (cookie lang). Остальные страницы кабинета пока русские целиком, вместе с меню.
  * Список повторён в matcher файла proxy.ts: там нужны буквальные строки.
  */
-const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/];
+const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/, /^\/plans\/[^/]+$/, /^\/plans\/[^/]+\/(analysis|strategy|design|interaction)$/];
 export const isCabinetTranslated = (path: string) => CABINET.some((r) => r.test(path));
 
 /**
@@ -107,6 +107,9 @@ export function splitLocale(pathname: string): { lang: Lang; path: string } {
 }
 
 /** Числа: в арабском интерфейсе остаются западные цифры, как принято в деловых документах Саудовской Аравии */
+/** Название поля внутри фразы: со строчной первой буквы («точка A» остаётся с большой A), по-арабски как есть */
+export const inPhrase = (lang: Lang, s: string) => (lang === "ar" ? s : s.charAt(0).toLowerCase() + s.slice(1));
+
 export const numLocale = (lang: Lang) => (lang === "ru" ? "ru-RU" : "en-US");
 /** Даты: месяцы и дни недели на языке страницы, календарь григорианский, цифры западные */
 export const dateLocale = (lang: Lang) => (lang === "ru" ? "ru-RU" : lang === "ar" ? "ar-u-ca-gregory-nu-latn" : "en-GB");

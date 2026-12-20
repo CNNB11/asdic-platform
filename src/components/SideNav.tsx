@@ -6,7 +6,7 @@ import { SHELL } from "@/i18n/dict/shell";
 import { MarkSmall } from "./Mark";
 
 /** Пункты подменю под ASDIC™, когда открыт план: этапы и рабочие разделы */
-export type NavSub = { href: string; label: string; badge?: string; sign?: "red" | "yellow" | "green" | "done"; exact?: boolean; locked?: boolean };
+export type NavSub = { href: string; label: string; pre?: string; badge?: string; sign?: "red" | "yellow" | "green" | "done"; exact?: boolean; locked?: boolean };
 
 export type NavData = {
   /** Консультант видит «Клиенты», остальные «Мои планы» */
@@ -66,9 +66,13 @@ export function SideNav({ data, sub }: { data: NavData; sub?: NavSub[] }) {
       {inPlans &&
         sub?.map((s) => (
           <Item key={s.href} href={s.href} sub on={s.exact ? path === s.href : under(path, s.href)}>
-            <span className={s.locked ? "dim" : ""}>{s.label}</span>
+            <span className={s.locked ? "dim" : ""}>
+              {s.pre && <bdi>{s.pre}</bdi>}
+              {s.pre && " · "}
+              {t(s.label)}
+            </span>
             {s.sign && <span className={`dot dot-${s.sign}`} title={t("Этап закрыт")} />}
-            {s.badge && <small className="badge">{s.badge}</small>}
+            {s.badge && <small className="badge">{t(s.badge)}</small>}
           </Item>
         ))}
       <Item href="/surveys" on={under(path, "/surveys")} tool="var(--t-surveys)">
@@ -137,8 +141,10 @@ export function SubNav({ items }: { items: NavSub[] }) {
         const on = s.exact ? path === s.href : under(path, s.href);
         return (
           <Link key={s.href} href={s.href} className={on ? "on" : ""} aria-current={on ? "page" : undefined}>
-            {s.label}
-            {s.badge && <small>{s.badge}</small>}
+            {s.pre && <bdi>{s.pre}</bdi>}
+            {s.pre && " · "}
+            {t(s.label)}
+            {s.badge && <small>{t(s.badge)}</small>}
           </Link>
         );
       })}

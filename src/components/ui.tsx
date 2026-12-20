@@ -17,8 +17,8 @@ export const MODE_LABEL: Record<DecisionMode, string> = {
   green: "ИИ делает, проверка выборочная",
 };
 
-export function ModeDot({ mode, title }: { mode: DecisionMode; title?: string }) {
-  return <i className={`dot dot-${mode}`} title={title ?? MODE_LABEL[mode]} aria-label={MODE_LABEL[mode]} />;
+export function ModeDot({ mode, title, t = (x) => x }: { mode: DecisionMode; title?: string; t?: (ru: string) => string }) {
+  return <i className={`dot dot-${mode}`} title={title ?? t(MODE_LABEL[mode])} aria-label={t(MODE_LABEL[mode])} />;
 }
 
 export function ModeChip({ mode }: { mode: DecisionMode }) {
@@ -164,10 +164,10 @@ export const ORIGIN_LABEL: Record<string, string> = {
   ai_options: "вариант ИИ, выбран человеком",
 };
 
-export function ItemBadge({ red, status }: { red: boolean; status: string }) {
-  if (red) return status === "signed" ? <span className="chip chip-ok">подписано</span> : <span className="chip chip-wait">ждёт подписи</span>;
-  if (status === "unreviewed") return <span className="chip chip-draft">черновик, ждёт проверки</span>;
-  return <span className="chip chip-ok">принято</span>;
+export function ItemBadge({ red, status, t = (x) => x }: { red: boolean; status: string; t?: (ru: string) => string }) {
+  if (red) return status === "signed" ? <span className="chip chip-ok">{t("подписано")}</span> : <span className="chip chip-wait">{t("ждёт подписи")}</span>;
+  if (status === "unreviewed") return <span className="chip chip-draft">{t("черновик, ждёт проверки")}</span>;
+  return <span className="chip chip-ok">{t("принято")}</span>;
 }
 
 /** Где ограничить объём контекста для ИИ */
