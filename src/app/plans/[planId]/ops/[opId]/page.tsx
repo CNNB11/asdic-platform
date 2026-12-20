@@ -7,7 +7,8 @@ import { ackCritique, applyDraft, applyImprove, discardOp } from "@/app/actions"
 import type { CritiqueResult, DraftResult, ImproveResult, OptionsResult } from "@/lib/ai/ops";
 import { displayValue, itemTitle } from "@/method";
 import { Submit } from "@/components/Submit";
-import { EvidenceList, FieldInput, ModeChip, OP_LABEL, ValuesView, fmtDate } from "@/components/ui";
+import { EvidenceList, FieldInput, OP_LABEL, ValuesView, fmtDate } from "@/components/ui";
+import { LevelHead } from "@/components/LevelHead";
 
 const SEVERITY: Record<string, string> = { high: "серьёзно", medium: "заметно", low: "мелочь" };
 
@@ -24,31 +25,23 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
   const discard = discardOp.bind(null, planId, op.id);
 
   const header = (
-    <div>
-      <Link href={back} className="cap link">
-        ← {item ? itemTitle(section, item.values) : `${stage.title} · ${stage.titleRu}`}
-      </Link>
-      <h1 className="mt-2">
-        {OP_LABEL[op.kind]}: {section.title}
-      </h1>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <ModeChip mode={section.mode} />
-        <span className="cap">
-          {fmtDate(op.createdAt)}
-          {op.model ? ` · ${op.model}` : ""}
-        </span>
-      </div>
-      {op.guidance && <p className="cap mt-3">Указания: {op.guidance}</p>}
-    </div>
+    <LevelHead stage={stage} section={section} title={`${OP_LABEL[op.kind]}: ${section.title}`} backHref={back} backLabel={item ? "Назад к записи" : "Назад к этапу"}>
+      <p className="cap">
+        {fmtDate(op.createdAt)}
+        {op.model ? ` · ${op.model}` : ""}
+        {item ? ` · ${itemTitle(section, item.values)}` : ""}
+      </p>
+      {op.guidance && <p className="cap">Указания: {op.guidance}</p>}
+    </LevelHead>
   );
 
   if (op.status === "failed" || op.status === "running") {
     return (
-      <div className="grid max-w-4xl gap-6">
+      <div className="grid max-w-5xl gap-6">
         {header}
-        <div className="card border-red/50 p-5">
-          <p className="text-head">{op.status === "running" ? "Операция ещё идёт или была прервана." : "Операция не выполнена."}</p>
-          {op.error && <p className="mt-2">{op.error}</p>}
+        <div className="card card-p">
+          <p className="note-err">{op.status === "running" ? "Шаг ИИ ещё идёт или был прерван." : "Шаг ИИ не выполнен. Кредиты за него не списаны."}</p>
+          {op.error && <p className="cap mt-3">{op.error}</p>}
           <Link href={back} className="btn mt-4">
             Вернуться
           </Link>
@@ -58,7 +51,7 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
   }
   if (op.status !== "ready") {
     return (
-      <div className="grid max-w-4xl gap-6">
+      <div className="grid max-w-5xl gap-6">
         {header}
         <div className="card p-5">
           <p className="text-head">{op.status === "applied" ? "Результат уже принят." : "Результат отклонён."}</p>
@@ -77,7 +70,8 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
   const meta = (
     <>
       {questions.length > 0 && (
-        <div className="card grid gap-2 border-amber/60 p-5">
+        <div className="draft grid gap-2">
+          <span className="draft-lb">Вопросы ИИ</span>
           <p className="text-head">ИИ не стал додумывать и спрашивает вас</p>
           <ul className="grid list-disc gap-1 pl-5">
             {questions.map((q) => (
@@ -95,7 +89,7 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
       )}
       {dropped > 0 && <p className="cap">Отброшено цитат, которых нет в источниках: {dropped}. Соответствующие утверждения проверьте особенно внимательно.</p>}
       {research && (
-        <details className="card p-4">
+        <details className="card card-p">
           <summary className="cursor-pointer text-head">
             Поиск в интернете: {research.queries.length} запросов, {research.urls.length} страниц с цитатами
           </summary>
@@ -124,15 +118,15 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
       <div className="grid max-w-5xl gap-6">
         {header}
         <p className="prose-w">
-          Это решение красного уровня. ИИ не выбирает за вас: сравните варианты, начиная со слабых мест. Выбранный вариант откроется в форме, где его можно переписать и подписать. Подписывает {user.name}.
+          Это решение остаётся за человеком. ИИ не выбирает за вас: сравните варианты, начиная со слабых мест. Выбранный вариант откроется в форме, где его можно переписать и подписать. Подписывает {user.name}.
         </p>
         {r.notes && <Notes text={r.notes} planId={planId} />}
         {meta}
         <div className="grid gap-4 lg:grid-cols-3">
           {r.options.map((o, i) => (
-            <div key={i} className="card grid content-start gap-4 p-5">
+            <div key={i} className="card flex flex-col gap-4 p-5">
               <div>
-                <span className="cap">Вариант {i + 1}</span>
+                <span className="lbl">Вариант {i + 1}</span>
                 <h3 className="mt-1">{o.title}</h3>
               </div>
               <Block label="Слабые места" text={o.cons} />
@@ -145,7 +139,7 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
                   <ValuesView section={section} values={o.values} evidence={o.evidence} compact />
                 </div>
               </details>
-              <Link href={`${base}/s/${section.key}/new?op=${op.id}&opt=${i}`} className="btn btn-red mt-auto">
+              <Link href={`${base}/s/${section.key}/new?op=${op.id}&opt=${i}`} className="btn btn-red mt-auto w-full">
                 Выбрать и перейти к подписи
               </Link>
             </div>
@@ -169,7 +163,7 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
   if (op.kind === "draft_sources" || op.kind === "draft_web") {
     const r = op.result as DraftResult;
     return (
-      <div className="grid max-w-4xl gap-6">
+      <div className="grid max-w-5xl gap-6">
         {header}
         {r.notes && <Notes text={r.notes} planId={planId} />}
         {meta}
@@ -184,9 +178,10 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
           <form action={applyDraft.bind(null, planId, op.id)} className="grid gap-4">
             <p className="cap">Отметьте записи, которые стоит сохранить, и поправьте текст прямо здесь: сохранится то, что в полях. Сохранённые записи появятся в плане со статусом «требует проверки».</p>
             {r.items.map((it, i) => (
-              <div key={i} className="card grid gap-4 p-5 has-[[name=pick]:checked]:border-head/60">
+              <div key={i} className="draft grid gap-4">
+                <span className="draft-lb">Черновик ИИ · {i + 1} из {r.items.length}</span>
                 <label className="flex cursor-pointer items-start gap-3">
-                  <input type="checkbox" name="pick" value={i} defaultChecked className="mt-1.5 size-4 shrink-0 accent-head" />
+                  <input type="checkbox" name="pick" value={i} defaultChecked className="check mt-1" />
                   <h3>{itemTitle(section, it.values)}</h3>
                 </label>
                 <div className="grid gap-4">
@@ -202,11 +197,11 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
                     );
                   })}
                 </div>
-                {it.evidence.length === 0 && <p className="cap text-amber-text">Без цитат из источников: проверьте факты сами.</p>}
+                {it.evidence.length === 0 && <p className="note-warn">Без цитат из источников: проверьте факты сами.</p>}
               </div>
             ))}
             <div className="flex flex-wrap gap-3">
-              <Submit>Сохранить выбранные</Submit>
+              <Submit className="btn btn-primary btn-plain">Сохранить выбранные</Submit>
               <Link href={back} className="btn btn-ghost">
                 Решить позже
               </Link>
@@ -226,10 +221,10 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
     return (
       <div className="grid max-w-5xl gap-6">
         {header}
-        {r.summary && <p className="card px-4 py-3">{r.summary}</p>}
+        {r.summary && <p className="banner">{r.summary}</p>}
         {meta}
         {section.mode === "red" && r.changes.length > 0 && (
-          <p className="card border-red/50 px-4 py-3">Это подписанное решение. После изменений оно снова потребует подписи.</p>
+          <p className="banner"><i className="dot dot-red" aria-hidden="true" /><span>Это подписанное решение. После изменений оно снова потребует подписи.</span></p>
         )}
         {r.changes.length === 0 ? (
           <div className="card p-5">
@@ -244,9 +239,10 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
             {r.changes.map((c) => {
               const f = section.fields.find((x) => x.key === c.field);
               return (
-                <div key={c.field} className="card grid gap-3 p-5 has-[[name=pick]:checked]:border-head/60">
+                <div key={c.field} className="draft grid gap-3">
+                  <span className="draft-lb">Предложение ИИ</span>
                   <label className="flex cursor-pointer items-start gap-3">
-                    <input type="checkbox" name="pick" value={c.field} defaultChecked className="mt-1.5 size-4 shrink-0 accent-head" />
+                    <input type="checkbox" name="pick" value={c.field} defaultChecked className="check mt-1" />
                     <h3>{label(c.field)}</h3>
                   </label>
                   <div className="grid gap-3 md:grid-cols-2">
@@ -266,7 +262,7 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
               );
             })}
             <div className="flex flex-wrap gap-3">
-              <Submit>Применить выбранное</Submit>
+              <Submit className="btn btn-primary btn-plain">Применить выбранное</Submit>
               <Link href={back} className="btn btn-ghost">
                 Решить позже
               </Link>
@@ -282,15 +278,15 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
 
   const r = op.result as CritiqueResult;
   return (
-    <div className="grid max-w-4xl gap-6">
+    <div className="grid max-w-5xl gap-6">
       {header}
-      <p className="card px-4 py-3">{r.overall}</p>
+      <p className="banner">{r.overall}</p>
       <div className="grid gap-3">
         {r.findings.map((f, i) => (
-          <div key={i} className={`card p-5 ${f.severity === "high" ? "border-amber/60" : ""}`}>
+          <div key={i} className="card card-p" style={f.severity === "high" ? { borderColor: "var(--head)" } : undefined}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3>{f.criterion}</h3>
-              <span className="cap">{SEVERITY[f.severity]}</span>
+              <span className={`chip ${f.severity === "high" ? "text-head" : ""}`}>{SEVERITY[f.severity]}</span>
             </div>
             <p className="mt-2 text-head">{f.issue}</p>
             <p className="mt-2">Что сделать: {f.suggestion}</p>
@@ -326,7 +322,7 @@ function Block({ label, text }: { label: string; text: string }) {
 function Notes({ text, planId }: { text: string; planId: string }) {
   const conflict = /противореч|не сход|расход|не совпада|несоответств/i.test(text);
   return (
-    <div className={`card px-4 py-3 ${conflict ? "border-amber/60" : ""}`}>
+    <div className="banner block">
       <p>{text}</p>
       {conflict && (
         <Link href={`/plans/${planId}/check`} className="link mt-2 inline-block text-head">

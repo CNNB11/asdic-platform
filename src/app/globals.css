@@ -335,6 +335,14 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
   .plang { display: grid; gap: 16px; margin-top: 18px; align-items: start; }
   .stg { display: grid; gap: 16px; align-items: start; }
   @media (min-width: 1180px) { .plang { grid-template-columns: 1.35fr 1fr; } .stg { grid-template-columns: minmax(0, 1fr) 300px; } }
+  /* страница уровня: слева содержание, справа подпись, цена шага и справка */
+  .dcg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 22px; }
+  .dcg > * { min-width: 0; }
+  .dcg-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+  @media (min-width: 1100px) { .dcg { grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; } .dcg-side { position: sticky; top: 84px; } }
+  .sign-card { border-color: color-mix(in srgb, var(--red) 50%, var(--line)); }
+  .sign-card.is-signed { border-color: var(--line-2); }
+  .opt:has(input:focus-visible) { outline: 2px solid var(--head); outline-offset: 2px; }
   .pcore { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel-2); }
   .pcore-red { border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 7%, transparent); }
   .kv { display: grid; gap: 10px; font-size: 14.5px; }

@@ -16,6 +16,7 @@ export function ItemForm({
   confirmedBy,
   linkOptions,
   links,
+  aside,
 }: {
   section: Section;
   values?: Record<string, unknown>;
@@ -26,52 +27,71 @@ export function ItemForm({
   confirmedBy?: string;
   linkOptions?: { id: string; title: string; level: string }[];
   links?: string[];
+  /** Справочные карточки под подписью: готовятся на сервере */
+  aside?: React.ReactNode;
 }) {
   const [state, act] = useActionState(action, undefined);
   const red = section.mode === "red";
   return (
-    <form action={act} className="grid gap-6">
-      {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <FormFields section={section} values={values} />
-      {linkOptions && linkOptions.length > 0 && (
-        <details className="card p-4" open={red || (links?.length ?? 0) > 0}>
-          <summary className="cursor-pointer text-head">
-            На какие записи опирается {red ? "решение" : "запись"} <span className="cap">· выбрано {links?.length ?? 0}</span>
-          </summary>
-          <input type="hidden" name="links__present" value="1" />
-          <p className="cap mt-2">Связи видны в записи и в документе: по ним понятно, из каких фактов анализа вырос вывод.</p>
-          <div className="mt-3 grid max-h-72 gap-1.5 overflow-y-auto">
-            {linkOptions.map((o) => (
-              <label key={o.id} className="flex items-start gap-2.5">
-                <input type="checkbox" name="links" value={o.id} defaultChecked={links?.includes(o.id)} className="mt-1.5 accent-head" />
-                <span>
-                  {o.title} <span className="cap">· {o.level}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </details>
-      )}
-      {red && (
-        <div className="card grid gap-3 border-red/60 p-4">
-          <p className="text-head">Подпись решения</p>
-          <p className="cap">
-            Решение принимает и отвечает за него человек по имени. Подписывает: <span className="text-head">{signerName}</span>. Причину выбора запишите в поле «Обоснование»: к ней вернутся в Control.
-          </p>
-          <label className="grid gap-1.5">
-            <span className="cap">Подтвердил второй человек (в маленькой команде это может быть заказчик), необязательно</span>
-            <input name="confirmedBy" defaultValue={confirmedBy} className="field" placeholder="Имя и роль" />
-          </label>
+    <form action={act} className="dcg">
+      <div className="grid min-w-0 grid-cols-1 gap-6">
+        {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        <div className="card card-p">
+          <FormFields section={section} values={values} />
         </div>
-      )}
-      <ErrorNote text={state?.error} />
-      <div className="flex flex-wrap gap-3">
-        <Submit className={red ? "btn btn-red" : "btn btn-primary"}>{red ? "Подписать решение" : "Сохранить"}</Submit>
-        <a href={cancelHref} className="btn btn-ghost">
-          Отмена
-        </a>
+        {linkOptions && linkOptions.length > 0 && (
+          <details className="card card-p" open={red || (links?.length ?? 0) > 0}>
+            <summary className="cursor-pointer text-head">
+              На какие записи опирается {red ? "решение" : "запись"} <span className="cap">· выбрано {links?.length ?? 0}</span>
+            </summary>
+            <input type="hidden" name="links__present" value="1" />
+            <p className="cap mt-2">Связи видны в записи и в документе: по ним понятно, из каких фактов анализа вырос вывод.</p>
+            <div className="mt-3 grid max-h-72 gap-2 overflow-y-auto">
+              {linkOptions.map((o) => (
+                <label key={o.id} className="flex items-start gap-2.5">
+                  <input type="checkbox" name="links" value={o.id} defaultChecked={links?.includes(o.id)} className="check mt-0.5" />
+                  <span>
+                    {o.title} <span className="cap">· {o.level}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </details>
+        )}
       </div>
-      {!red && <p className="cap">Сохраняя запись, вы подтверждаете, что проверили её содержание.</p>}
+      <aside className="dcg-side">
+        {red ? (
+          <div className="card card-p sign-card grid gap-3">
+            <span className="lbl">Подпись</span>
+            <h3>{signerName}</h3>
+            <p className="cap">
+              Решение принимает и отвечает за него человек по имени. Причину выбора запишите в поле «Обоснование»: к ней вернутся на этапе «Контроль».
+            </p>
+            <label className="grid gap-1.5">
+              <span className="cap">Подтвердил второй человек, необязательно</span>
+              <input name="confirmedBy" defaultValue={confirmedBy} className="field" placeholder="Имя и роль, например заказчик" />
+            </label>
+            <ErrorNote text={state?.error} />
+            <Submit className="btn btn-primary btn-plain btn-red w-full" pending="Подписываю…">
+              Подписать решение
+            </Submit>
+            <a href={cancelHref} className="btn btn-ghost w-full">
+              Отмена
+            </a>
+          </div>
+        ) : (
+          <div className="card card-p grid gap-3">
+            <span className="lbl">Сохранение</span>
+            <p className="cap">Сохраняя запись, вы подтверждаете, что проверили её содержание. Сохраняет: {signerName}.</p>
+            <ErrorNote text={state?.error} />
+            <Submit className="btn btn-primary btn-plain w-full">Сохранить</Submit>
+            <a href={cancelHref} className="btn btn-ghost w-full">
+              Отмена
+            </a>
+          </div>
+        )}
+        {aside}
+      </aside>
     </form>
   );
 }
