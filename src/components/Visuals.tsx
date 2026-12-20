@@ -51,7 +51,7 @@ export async function Visuals({
   return (
     <section id="visuals" className="card card-p grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <span className="lbl">{board ? "Бренд-доски" : "Макеты"}</span>
+        <span className="lbl">{board ? "Бренд-борды" : "Макеты"}</span>
         <span className="cap">
           {provider ? `Генерирует: ${provider.label}` : providerError}
           {spent > 0 ? ` · потрачено ≈ $${spent.toFixed(2)}` : ""}
@@ -61,7 +61,7 @@ export async function Visuals({
       {provider?.selfLogged && (
         <p className="cap">
           {board
-            ? "Claude верстает бренд-доску кодом: знак, его версии и размеры, палитра, шрифт, применение и принципы. Опирается на утверждённые записи плана."
+            ? "Claude верстает бренд-борд кодом: знак, его версии и размеры, палитра, шрифт, применение и принципы. Опирается на утверждённые записи плана."
             : "Claude верстает макет кодом с настоящим текстом в цветах и шрифте бренда. Опирается на утверждённые записи плана."}
         </p>
       )}
@@ -95,8 +95,8 @@ export async function Visuals({
           </label>
           )}
           <div>
-            <Submit pending={board ? "Claude верстает бренд-доску…" : "Claude верстает макет…"}>{rows.length ? "Сделать ещё" : board ? "Сверстать бренд-доску" : "Сверстать макет"}</Submit>
-            <PendingNote text={board ? "Бренд-доска занимает 1–3 минуты. Не закрывайте страницу." : "Макет занимает до минуты. Не закрывайте страницу."} />
+            <Submit pending={board ? "Claude верстает бренд-борд…" : "Claude верстает макет…"}>{rows.length ? "Сделать ещё" : board ? "Сверстать бренд-борд" : "Сверстать макет"}</Submit>
+            <PendingNote text={board ? "Бренд-борд занимает 1–3 минуты. Не закрывайте страницу." : "Макет занимает до минуты. Не закрывайте страницу."} />
           </div>
           <div className="basis-full">
             <Cost kind="image" note="Один вариант стоит" />

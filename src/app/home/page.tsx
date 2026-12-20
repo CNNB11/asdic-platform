@@ -123,7 +123,7 @@ export default async function HomePage() {
       cover: "linear-gradient(140deg,#ff6fb1,#d9357f)",
       kicker: "Бренд",
       version: "v0.8",
-      desc: "Бренд-доска: палитры против конкурентов, шрифт и концепции.",
+      desc: "Бренд-борд: палитры против конкурентов, шрифт и концепции.",
       facts: [
         ["15 мин", "доска"],
         ["3", "палитры"],
