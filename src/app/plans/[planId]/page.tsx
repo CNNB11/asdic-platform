@@ -177,12 +177,15 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
           </div>
           <ul className="lvs">
             {picked.sections.map((x) => {
-              const waits = picked.unlocked && !picked.closure && !x.complete && (x.section.mode === "red" || x.unreviewed > 0);
+              const openNow = picked.unlocked && !picked.closure && !x.complete;
+              const waits = openNow && (x.section.mode === "red" || x.unreviewed > 0 || x.blocked > 0);
+              // Те же состояния, что на странице этапа: уровень с открытыми проверками или без записей не «впереди»
+              const word = x.complete ? "принято" : !openNow ? "впереди" : x.section.mode === "red" || x.unreviewed > 0 ? "ждёт вас" : x.blocked > 0 ? `проверки: ${x.blocked}` : x.items.length === 0 ? "пусто" : `нужно ещё ${x.needed}`;
               return (
                 <li key={x.section.key} className={x.complete ? "" : waits ? "wait" : "ahead"}>
                   <span className={`dot dot-${x.section.mode} ${x.complete ? "is-done" : ""}`} />
                   <span className="min-w-0 truncate">{x.section.title}</span>
-                  <em>{x.complete ? "принято" : waits ? "ждёт вас" : "впереди"}</em>
+                  <em>{word}</em>
                 </li>
               );
             })}

@@ -8,17 +8,28 @@ import { ItemBadge, ORIGIN_LABEL, ValuesView } from "@/components/ui";
 import { levelCode } from "@/components/LevelHead";
 import { blocking, itemChecks } from "@/lib/checks";
 
-/** Очередь записей, которые сделал ИИ и ещё не проверил человек */
-export default async function ReviewPage({ params }: PageProps<"/plans/[planId]/review">) {
+/** Очередь записей, которые ждут человека: черновики, решения на подпись и обязательные проверки */
+export default async function ReviewPage({ params, searchParams }: PageProps<"/plans/[planId]/review">) {
   const { planId } = await params;
+  const sp = await searchParams;
   const { method } = await requirePlan(planId);
   const all = await planItems(planId);
   const checks = await itemChecks(method, all);
   const open = (id: string) => blocking(checks.get(id));
-  const items = all.filter((i) => checks.has(i.id) && (i.reviewStatus === "unreviewed" || open(i.id).length > 0));
+  const modeOf = new Map(method.stages.flatMap((st) => st.sections.map((s) => [s.key, s.mode] as const)));
+  const queue = all.filter((i) => checks.has(i.id) && (i.reviewStatus === "unreviewed" || open(i.id).length > 0));
   const base = `/plans/${planId}`;
-  const red = items.filter((i) => method.stages.some((st) => st.sections.some((s) => s.key === i.sectionKey && s.mode === "red")) && i.reviewStatus === "unreviewed");
-  const blocked = items.filter((i) => open(i.id).length > 0);
+  const red = queue.filter((i) => modeOf.get(i.sectionKey) === "red" && i.reviewStatus === "unreviewed");
+  const drafts = queue.filter((i) => modeOf.get(i.sectionKey) !== "red" && i.reviewStatus === "unreviewed");
+  const blocked = queue.filter((i) => open(i.id).length > 0);
+  const FILTERS = [
+    { key: "", label: "Все", list: queue },
+    { key: "sign", label: "Ждут подписи", list: red },
+    { key: "draft", label: "Черновики", list: drafts },
+    { key: "block", label: "Не дают закрыть этап", list: blocked },
+  ];
+  const f = FILTERS.find((x) => x.key === sp.f) ?? FILTERS[0];
+  const items = f.list;
   return (
     <div className="grid grid-cols-1 gap-6">
       <header className="grid grid-cols-1 gap-3">
@@ -30,94 +41,107 @@ export default async function ReviewPage({ params }: PageProps<"/plans/[planId]/
         </div>
         <h1>Что ждёт вашей проверки</h1>
         <p className="prose-w">
-          Черновик ИИ не засчитывается в план, пока его не принял человек. Решения со знаком «Решение за вами» засчитываются только после подписи. Обязательные проверки не дают закрыть этап, пока запись не исправлена или проверка не отклонена с причиной.
+          Черновик не засчитывается в план, пока его не принял человек. Решения со знаком «Решение за вами» засчитываются только после подписи. Обязательные проверки не дают закрыть этап, пока запись не исправлена или проверка не отклонена с причиной.
         </p>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="card card-p">
-          <span className="lbl">Всего в очереди</span>
-          <b className="kpi mt-2 text-head">{items.length}</b>
-          <span className="cap">{items.length ? "записей ждут человека" : "всё проверено"}</span>
+      {queue.length === 0 ? (
+        <p className="note-ok">Всё проверено. Новые черновики ИИ появятся здесь.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <nav className="seg w-fit" aria-label="Что показать">
+            {FILTERS.map((x) => (
+              <Link key={x.key} href={x.key ? `${base}/review?f=${x.key}` : `${base}/review`} aria-current={x === f ? "page" : undefined}>
+                {x.label}
+                <span className="num dim"> {x.list.length}</span>
+              </Link>
+            ))}
+          </nav>
+          <nav className="flex flex-wrap gap-x-4 gap-y-1 text-[14.5px]" aria-label="Этапы">
+            {method.stages.map((stage) => {
+              const n = items.filter((i) => stage.sections.some((s) => s.key === i.sectionKey)).length;
+              return n ? (
+                <a key={stage.key} href={`#q-${stage.key}`} className="link">
+                  {stage.title[0]} · {stage.titleRu} <span className="num dim">{n}</span>
+                </a>
+              ) : null;
+            })}
+          </nav>
         </div>
-        <div className="card card-p">
-          <span className="lbl">Ждут подписи</span>
-          <b className="kpi mt-2 text-head">{red.length}</b>
-          <span className="cap">решения, которые принимаете вы</span>
-        </div>
-        <div className="card card-p">
-          <span className="lbl">Не дают закрыть этап</span>
-          <b className="kpi mt-2 text-head">{blocked.length}</b>
-          <span className="cap">записи с обязательной проверкой</span>
-        </div>
-      </div>
+      )}
+      {queue.length > 0 && items.length === 0 && <p className="empty">В этой группе пусто.</p>}
 
-      {items.length === 0 && <p className="note-ok">Всё проверено. Новые черновики ИИ появятся здесь.</p>}
       {method.stages.map((stage) => {
         const list = items.filter((i) => stage.sections.some((s) => s.key === i.sectionKey));
         if (!list.length) return null;
         return (
-          <section key={stage.key} className="grid grid-cols-1 gap-3">
+          <section key={stage.key} id={`q-${stage.key}`} className="grid scroll-mt-24 grid-cols-1 gap-3">
             <div className="flex items-baseline gap-3">
               <h2>
                 <span className="mut">{stage.title[0]} ·</span> {stage.titleRu}
               </h2>
               <span className="cap">{list.length}</span>
             </div>
-            {list.map((it) => {
-              const section = stage.sections.find((s) => s.key === it.sectionKey)!;
+            {stage.sections.map((section) => {
+              const rows = list.filter((i) => i.sectionKey === section.key);
+              if (!rows.length) return null;
               const isRed = section.mode === "red";
-              const waits = it.reviewStatus === "unreviewed";
               return (
-                <div key={it.id} className={waits && !isRed ? "draft" : `card card-p ${isRed && waits ? "sign-card" : ""}`}>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <div key={section.key} className="card overflow-hidden">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[22px] pb-3 pt-4">
                     <i className={`dot dot-${section.mode}`} aria-hidden="true" />
-                    <span className={waits && !isRed ? "draft-lb" : "lbl"}>
+                    <Link href={`${base}/${stage.key}#${section.key}`} className="lbl">
                       {section.title} · {levelCode(stage, section)}
-                    </span>
-                    <span className="cap">{ORIGIN_LABEL[it.origin] ?? it.origin}</span>
-                    <span className="ml-auto">
-                      <ItemBadge red={isRed} status={it.reviewStatus} />
-                    </span>
-                  </div>
-                  <Link href={`${base}/items/${it.id}`} className="link mt-3 block text-[19px] leading-snug text-head">
-                    {itemTitle(section, it.values)}
-                  </Link>
-                  {open(it.id).length > 0 && (
-                    <ul className="mt-3 grid gap-2">
-                      {open(it.id).map((c) => (
-                        <li key={c.key} className="note-warn">
-                          {c.title}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <details className="mt-3">
-                    <summary className="cap cursor-pointer">Показать поля</summary>
-                    <div className="mt-3">
-                      <ValuesView section={section} values={it.values} compact />
-                    </div>
-                  </details>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {!waits ? (
-                      <Link href={`${base}/items/${it.id}#checks`} className="btn">
-                        Исправить или отклонить с причиной
-                      </Link>
-                    ) : isRed ? (
-                      <Link href={`${base}/items/${it.id}/edit`} className="btn btn-red">
-                        Проверить и подписать
-                      </Link>
-                    ) : (
-                      <form action={approveItem.bind(null, planId, it.id)}>
-                        <Submit className="btn" pending="…">
-                          Принять
-                        </Submit>
-                      </form>
-                    )}
-                    <Link href={`${base}/items/${it.id}`} className="btn btn-ghost">
-                      Открыть с цитатами
                     </Link>
+                    <span className="cap ml-auto">{rows.length}</span>
                   </div>
+                  <ul>
+                    {rows.map((it) => {
+                      const waits = it.reviewStatus === "unreviewed";
+                      const cs = open(it.id);
+                      return (
+                        <li key={it.id} className="rq">
+                          <div className="min-w-0">
+                            <Link href={`${base}/items/${it.id}`} className="link text-[16.5px] leading-snug text-head">
+                              {itemTitle(section, it.values)}
+                            </Link>
+                            {cs.length > 0 && (
+                              <p className="rq-chk">
+                                <i aria-hidden="true" />
+                                {cs.map((c) => c.title).join(" · ")}
+                              </p>
+                            )}
+                            <details className="mt-1.5">
+                              <summary className="cap cursor-pointer">
+                                Показать поля <span className="dim">· {ORIGIN_LABEL[it.origin] ?? it.origin}</span>
+                              </summary>
+                              <div className="mt-3 pb-1">
+                                <ValuesView section={section} values={it.values} compact />
+                              </div>
+                            </details>
+                          </div>
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            <ItemBadge red={isRed} status={it.reviewStatus} />
+                            {!waits ? (
+                              <Link href={`${base}/items/${it.id}#checks`} className="btn btn-sm">
+                                Исправить или отклонить
+                              </Link>
+                            ) : isRed ? (
+                              <Link href={`${base}/items/${it.id}/edit`} className="btn btn-red btn-sm">
+                                Проверить и подписать
+                              </Link>
+                            ) : (
+                              <form action={approveItem.bind(null, planId, it.id)}>
+                                <Submit className="btn btn-sm" pending="…">
+                                  Принять
+                                </Submit>
+                              </form>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               );
             })}

@@ -16,7 +16,8 @@ import { PLATFORM_NAME } from "@/lib/platform";
 export interface DocItem {
   title: string;
   badge?: string;
-  fields: { label: string; value: string; refs: number[] }[];
+  /** short — короткое поле (выбор из списка, число, дата, пара слов): в документе такие стоят одной строкой под заголовком записи */
+  fields: { label: string; value: string; refs: number[]; short?: boolean }[];
   status: { kind: "signed" | "approved" | "unreviewed" | "unsigned"; text: string };
   options?: { title: string; chosen: boolean }[];
 }
@@ -198,6 +199,8 @@ async function collect(plan: Plan, stages: Stage[], paid: boolean) {
         const title = itemTitle(section, it.values);
         const fields = section.fields
           .filter((f) => f.key !== section.titleField || f.type === "enum")
+          // «Основной сегмент» стоит знаком у заголовка записи; «нет» у остальных записей ничего не сообщает
+          .filter((f) => !f.uniqueTrue)
           .map((f) => {
             const value = displayValue(section, f.key, it.values[f.key]);
             const refs = [...new Set(cites.filter((c) => c.itemId === it.id && c.fieldKey === f.key).map((c) => refOf(c.sourceId)))];
@@ -206,7 +209,8 @@ async function collect(plan: Plan, stages: Stage[], paid: boolean) {
               const label = `${section.itemLabel}: ${title}`;
               if (!s.citedBy.includes(label)) s.citedBy.push(label);
             });
-            return { label: f.label, value, refs };
+            const short = !f.computed && !refs.length && !/\n/.test(value) && (f.type !== "longtext" && f.type !== "text" ? value.length <= 48 : f.type === "text" && value.length <= 48);
+            return { label: f.label, value, refs, short };
           })
           .filter((f) => f.value);
         const by = it.reviewedBy ?? "";
