@@ -5,6 +5,17 @@ import { SiteFooter, SiteHeader } from "@/components/Site";
 import { ChatVsAsdic } from "@/components/ChatVsAsdic";
 import { Asdic } from "@/components/ui";
 import { SIGNUP_CREDITS, TIERS, estimate } from "@/lib/billing/tiers";
+import { PLATFORM_MAKER, PLATFORM_NAME } from "@/lib/platform";
+import { ASDIC } from "@/method/asdic";
+import { Globe } from "@/components/Globe";
+import { AsdicLockup } from "@/components/Mark";
+
+/** Три дорожки: консультанты первыми, но владелец и отдел маркетинга покупают сами */
+const ROUTES = [
+  { k: "Основной путь", t: "Я консультант", d: "Веду несколько клиентов, отправляю им анкеты, собираю стратегию и подписываю решения вместе с клиентом.", cta: "Открыть кабинет", tier: "тариф Консультант", href: "/signup?as=consultant", main: true },
+  { k: "Сам для себя", t: "Для своего бизнеса", d: "Собираю стратегию своей компании шаг за шагом. Плачу только за то, что делает ИИ.", cta: "Начать свой план", tier: "тариф Pro", href: "/signup?as=owner" },
+  { k: "Компания", t: "Для отдела маркетинга", d: "Команда, роли и общий запас кредитов. Понятно, кто готовит, а кто подписывает.", cta: "Подключить команду", tier: "тариф Команда", href: "/signup?as=team" },
+];
 
 export const metadata: Metadata = {
   title: "ASDIC™ · стратегия бизнеса, которая не забывает ни одного шага",
@@ -77,26 +88,67 @@ export default function Home() {
     <>
       <SiteHeader />
       <main>
-        {/* Первый экран */}
-        <section className="mx-auto grid max-w-6xl gap-10 px-4 pb-16 pt-14 md:px-6 md:pt-24">
-          <div className="grid max-w-4xl gap-6">
-            <span className="cap">Стратегия бизнеса с ИИ, которую можно проверить</span>
-            <h1 className="text-[40px] leading-[44px] md:text-[64px] md:leading-[68px]">
-              Чат-бот рисует пиксели.
+        {/* Первый экран: платформа, глобус и три дорожки */}
+        <section className="pub-hero">
+          <Globe variant="site" />
+          <div className="pub-x">
+            <div className="lbl">
+              {PLATFORM_NAME}
+              {PLATFORM_MAKER ? ` by ${PLATFORM_MAKER}` : ""} · 6 инструментов · ASDIC™ {ASDIC.version}
+            </div>
+            <h1>
+              Авторские
               <br />
-              <Asdic /> собирает картину.
+              бизнес-системы.
             </h1>
-            <p className="prose-w text-[18px] leading-[27px] text-head/80">
-              Пять этапов от точки A, где бизнес сейчас, до точки B, куда вы хотите прийти. ИИ делает черновую работу, каждый шаг сверяется со всем планом, а ключевые решения подписываете вы.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link href="/signup" className="btn btn-primary px-5 py-3 text-[16px]">Начать бесплатно</Link>
-              <Link href="/test" className="btn px-5 py-3 text-[16px]">Тест готовности за 3 минуты</Link>
+            <div className="pub-sub">Knowledge-led. AI-assisted.</div>
+            <p>ИИ собирает, считает и предлагает. Решения, от которых зависит бизнес, остаются за человеком.</p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link href="/signup" className="btn btn-primary btn-lg">
+                Начать бесплатно
+              </Link>
+              <Link href="/test" className="btn btn-lg">
+                Тест готовности <small>3 мин</small>
+              </Link>
             </div>
             <p className="cap">{SIGNUP_CREDITS} кредитов на старте, карта не нужна.</p>
           </div>
-          <div className="card min-w-0 overflow-hidden p-2 md:p-3">
-            <img src="/home/pages.webp" alt="Страницы готовой стратегии в четырёх темах оформления: титул, стратегия на одной странице, цифры цели, дорожная карта" className="w-full rounded-[8px]" />
+        </section>
+        <section className="mx-auto grid max-w-6xl gap-3.5 px-4 pb-14 md:grid-cols-3 md:px-6">
+          {ROUTES.map((r) => (
+            <div key={r.t} className={`route ${r.main ? "route-main" : ""}`}>
+              <div className="lbl" style={r.main ? { color: "var(--head)" } : undefined}>
+                {r.k}
+              </div>
+              <h2 className="text-[24px]">{r.t}</h2>
+              <p>{r.d}</p>
+              <div className="flex flex-col items-start gap-3">
+                <Link href={r.href} className="btn">
+                  {r.cta}
+                </Link>
+                <span className="lbl">{r.tier}</span>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* Главный инструмент */}
+        <section className="border-t border-line">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:px-6 md:py-20">
+            <div className="grid max-w-4xl gap-5">
+              <AsdicLockup size={30} />
+              <h2 className="text-[34px] leading-[1.05] md:text-[56px]">
+                Чат-бот рисует пиксели.
+                <br />
+                <Asdic /> собирает картину.
+              </h2>
+              <p className="prose-w mut text-[18px] leading-[27px]">
+                Пять этапов от точки A, где бизнес сейчас, до точки B, куда вы хотите прийти. ИИ делает черновую работу, каждый шаг сверяется со всем планом, а ключевые решения подписываете вы.
+              </p>
+            </div>
+            <div className="card min-w-0 overflow-hidden p-2 md:p-3">
+              <img src="/home/pages.webp" alt="Страницы готовой стратегии в четырёх темах оформления: титул, стратегия на одной странице, цифры цели, дорожная карта" className="w-full rounded-[8px]" />
+            </div>
           </div>
         </section>
 
