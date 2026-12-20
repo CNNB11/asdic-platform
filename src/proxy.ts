@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isTranslated, splitLocale } from "@/i18n/core";
+import { isTranslated, langOf, splitLocale } from "@/i18n/core";
 
 const YEAR = 60 * 60 * 24 * 365;
 
@@ -23,8 +23,16 @@ export function proxy(req: NextRequest) {
   const { lang, path } = splitLocale(pathname);
 
   if (lang === "ru") {
-    // Главная без приставки: выбранный раньше язык, иначе язык браузера
     const saved = req.cookies.get("lang")?.value;
+    if (pathname !== "/") {
+      // Кабинет: адрес один на все языки, язык берём из выбора человека. Чужой заголовок x-lang не пропускаем.
+      const headers = new Headers(req.headers);
+      headers.delete("x-lang");
+      const want = langOf(pathname, saved);
+      if (want !== "ru") headers.set("x-lang", want);
+      return NextResponse.next({ request: { headers } });
+    }
+    // Главная без приставки: выбранный раньше язык, иначе язык браузера
     const want = saved === "en" || saved === "ar" ? saved : saved === "ru" ? null : fromBrowser(req.headers.get("accept-language"));
     if (!want) return NextResponse.next();
     const url = req.nextUrl.clone();
@@ -44,4 +52,7 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ["/", "/en", "/en/:path*", "/ar", "/ar/:path*"] };
+// Вторая строка = переведённые страницы кабинета, тот же список, что CABINET в src/i18n/core.ts
+export const config = {
+  matcher: ["/", "/en", "/en/:path*", "/ar", "/ar/:path*", "/home", "/plans", "/clients", "/clients/:name", "/settings", "/start"],
+};

@@ -56,5 +56,8 @@ export const SITE: Dict = {
   "Неверный код приглашения": { en: "Wrong invitation code", ar: "رمز الدعوة غير صحيح" },
   "Такая почта уже зарегистрирована": { en: "This email is already registered", ar: "هذا البريد الإلكتروني مسجّل بالفعل" },
   "Неверная почта или пароль": { en: "Wrong email or password", ar: "البريد الإلكتروني أو كلمة المرور غير صحيحة" },
-  "После входа кабинет пока работает на русском языке.": { en: "After you log in, the workspace is in Russian for now.", ar: "بعد تسجيل الدخول، مساحة العمل متاحة بالروسية حاليًا." },
+  "В кабинете на вашем языке уже работают меню, главная, планы, клиенты и настройки. Остальные страницы пока на русском.": {
+    en: "In the workspace the menu, home, plans, clients and settings already work in your language. Other pages are still in Russian.",
+    ar: "في مساحة العمل تعمل القائمة والرئيسية والخطط والعملاء والإعدادات بلغتك. بقية الصفحات ما زالت بالروسية.",
+  },
 };

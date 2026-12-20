@@ -1,5 +1,6 @@
 import type { DecisionMode, FieldDef, Section } from "@/method";
 import { displayValue } from "@/method";
+import type { Lang } from "@/i18n/core";
 
 /** ASDIC™: знак ™ 0,3 высоты строки, верх по верху букв, цвет основного текста */
 export function Asdic() {
@@ -141,9 +142,10 @@ export function ErrorNote({ text }: { text?: string | null }) {
 // Часовой пояс дат на страницах. По умолчанию UTC+3 (Москва, Эр-Рияд); на сервере меняется переменной APP_TIME_ZONE.
 export const TIME_ZONE = (typeof process !== "undefined" && process.env.APP_TIME_ZONE) || "Europe/Moscow";
 
-export function fmtDate(d: Date | string | null | undefined) {
+/** Дата и время. Без языка = по-русски, так её видят ещё не переведённые страницы. */
+export function fmtDate(d: Date | string | null | undefined, lang: Lang = "ru") {
   if (!d) return "";
-  return new Date(d).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
+  return new Date(d).toLocaleString(lang === "ru" ? "ru-RU" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
 }
 
 export const OP_LABEL: Record<string, string> = {

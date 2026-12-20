@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { SITE } from "@/i18n/dict/site";
+import { SHELL } from "@/i18n/dict/shell";
 
 type Mode = "dark" | "light" | "system";
 
@@ -51,6 +52,7 @@ const OPTIONS: { key: Mode; label: string; hint: string }[] = [
 
 /** Выбор темы в настройках: три варианта */
 export function ThemeChoice() {
+  const { t } = useI18n(SHELL);
   const [mode, setMode] = useState<Mode | null>(null);
   useEffect(() => {
     const sync = () => setMode(saved());
@@ -67,12 +69,12 @@ export function ThemeChoice() {
     };
   }, []);
   return (
-    <div className="grid gap-2.5" role="radiogroup" aria-label="Тема оформления">
+    <div className="grid gap-2.5" role="radiogroup" aria-label={t("Тема оформления")}>
       {OPTIONS.map((o) => (
         <label key={o.key} className={`opt ${mode === o.key ? "on" : ""}`}>
           <input type="radio" name="theme" value={o.key} checked={mode === o.key} onChange={() => store(o.key)} className="sr-only" />
-          <span className="block text-head">{o.label}</span>
-          <span className="cap block">{o.hint}</span>
+          <span className="block text-head">{t(o.label)}</span>
+          <span className="cap block">{t(o.hint)}</span>
         </label>
       ))}
     </div>

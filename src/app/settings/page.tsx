@@ -3,56 +3,66 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { logout } from "@/app/actions";
 import { wallet } from "@/lib/billing/credits";
-import { fmtCredits } from "@/lib/billing/tiers";
 import { PLATFORM_NAME } from "@/lib/platform";
 import { TopBar } from "@/components/TopBar";
 import { ThemeChoice } from "@/components/ThemeToggle";
 import { AccountForm } from "@/components/AccountForm";
+import { LangSwitch } from "@/components/LangSwitch";
+import { numLocale } from "@/i18n/core";
+import { i18n } from "@/i18n/server";
+import { CABINET } from "@/i18n/dict/cabinet";
 
-export const metadata: Metadata = { title: `Настройки · ${PLATFORM_NAME}` };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await i18n(CABINET);
+  return { title: `${t("Настройки")} · ${PLATFORM_NAME}` };
+}
 
-/** Настройки: тема, профиль, тариф. Здесь живёт выбор темы: светлая, тёмная или как в системе. */
+/** Настройки: тема, язык, профиль, тариф. Здесь живёт выбор темы (светлая, тёмная или как в системе) и языка кабинета. */
 export default async function SettingsPage() {
   const user = await requireUser();
+  const { t, tn, lang } = await i18n(CABINET);
   const w = await wallet(user.id);
   return (
     <>
       <TopBar userName={user.name}>
-        <b>Настройки</b>
+        <b>{t("Настройки")}</b>
       </TopBar>
       <main className="page">
-        <h1>Настройки</h1>
+        <h1>{t("Настройки")}</h1>
         <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
           <section className="card card-p">
-            <h3>Оформление</h3>
-            <p className="mut mt-1.5 mb-4 text-[14.5px]">Тёмная тема для работы вечером и на большом мониторе. Светлая для долгого чтения, проектора и печати.</p>
+            <h3>{t("Оформление")}</h3>
+            <p className="mut mt-1.5 mb-4 text-[14.5px]">{t("Тёмная тема для работы вечером и на большом мониторе. Светлая для долгого чтения, проектора и печати.")}</p>
             <ThemeChoice />
-            <h3 className="mt-7">Движение</h3>
-            <p className="mut mt-1.5 text-[14.5px]">Глобус вращается медленно и останавливается сам, если в системе включено «Уменьшить движение».</p>
-            <h3 className="mt-7">Язык</h3>
-            <p className="mut mt-1.5 text-[14.5px]">Сейчас кабинет работает на русском. Английский и арабский готовятся.</p>
+            <h3 className="mt-7">{t("Движение")}</h3>
+            <p className="mut mt-1.5 text-[14.5px]">{t("Глобус вращается медленно и останавливается сам, если в системе включено «Уменьшить движение».")}</p>
+            <h3 className="mt-7">{t("Язык")}</h3>
+            <p className="mut mt-1.5 mb-4 text-[14.5px]">{t("На выбранном языке уже работают меню, главная, планы, клиенты, настройки и новый план. Остальные страницы пока на русском: их переводим по очереди.")}</p>
+            <LangSwitch path="/settings" names />
           </section>
           <div className="grid gap-4">
             <section className="card card-p">
-              <h3 className="mb-4">Профиль</h3>
+              <h3 className="mb-4">{t("Профиль")}</h3>
               <AccountForm name={user.name} email={user.email} />
             </section>
             <section className="card card-p">
-              <h3>Тариф и кредиты</h3>
+              <h3>{t("Тариф и кредиты")}</h3>
               <div className="kv mt-3">
                 <div>
-                  Тариф<b>{w.tier.name}</b>
+                  {t("Тариф")}
+                  <b>{t(w.tier.name)}</b>
                 </div>
                 <div>
-                  Кредиты<b>{w.unlimited ? "без лимита" : fmtCredits(Math.max(0, w.total))}</b>
+                  {t("Кредиты")}
+                  <b>{w.unlimited ? t("без лимита") : tn(Math.max(0, w.total), "{n} кредит|{n} кредита|{n} кредитов", { n: Math.max(0, w.total).toLocaleString(numLocale(lang)) })}</b>
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap gap-2.5">
                 <Link href="/billing" className="btn btn-sm">
-                  Тариф и пополнение
+                  {t("Тариф и пополнение")}
                 </Link>
                 <form action={logout}>
-                  <button className="btn btn-ghost btn-sm">Выйти</button>
+                  <button className="btn btn-ghost btn-sm">{t("Выйти")}</button>
                 </form>
               </div>
             </section>

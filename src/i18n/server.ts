@@ -1,17 +1,17 @@
 import "server-only";
 import { headers } from "next/headers";
-import { DEFAULT_LANG, isLang, localePath, makeT, type Dict, type Lang, type T } from "./core";
+import { DEFAULT_LANG, isLang, localePath, makeT, makeTN, type Dict, type Lang, type T, type TN } from "./core";
 
-/** Язык запроса: его ставит proxy.ts по приставке адреса (/en, /ar). Без приставки страница русская. */
+/** Язык запроса: его ставит proxy.ts по приставке адреса (/en, /ar), а в кабинете по выбору человека. Иначе страница русская. */
 export async function getLang(): Promise<Lang> {
   const h = (await headers()).get("x-lang");
   return isLang(h) ? h : DEFAULT_LANG;
 }
 
 /** Всё, что нужно странице: язык, переводчик и адреса с языком */
-export async function i18n(...dicts: Dict[]): Promise<{ lang: Lang; t: T; L: (href: string) => string }> {
+export async function i18n(...dicts: Dict[]): Promise<{ lang: Lang; t: T; tn: TN; L: (href: string) => string }> {
   const lang = await getLang();
-  return { lang, t: makeT(lang, ...dicts), L: (href) => localePath(lang, href) };
+  return { lang, t: makeT(lang, ...dicts), tn: makeTN(lang, ...dicts), L: (href) => localePath(lang, href) };
 }
 
 /**

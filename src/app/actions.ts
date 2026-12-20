@@ -3,9 +3,11 @@
 import bcrypt from "bcryptjs";
 import { and, eq, inArray, max } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { db, schema } from "@/db";
+import { isLang, localePath } from "@/i18n/core";
 import { createSession, destroySession, requireUser } from "@/lib/auth";
 import { requirePlan } from "@/lib/access";
 import { newId } from "@/lib/ids";
@@ -66,7 +68,9 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
 
 export async function logout() {
   await destroySession();
-  redirect("/login");
+  // Страница входа открывается на том же языке, на котором человек работал в кабинете
+  const lang = (await cookies()).get("lang")?.value;
+  redirect(localePath(isLang(lang) ? lang : "ru", "/login"));
 }
 
 /** Настройки: имя, которым подписаны решения и документы */

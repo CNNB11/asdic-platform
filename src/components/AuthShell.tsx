@@ -23,7 +23,7 @@ export async function AuthShell({ title, kicker, hint, path, children }: { title
         </div>
         {children}
       </div>
-      {lang !== "ru" && <p className="cap">{t("После входа кабинет пока работает на русском языке.")}</p>}
+      {lang !== "ru" && <p className="cap">{t("В кабинете на вашем языке уже работают меню, главная, планы, клиенты и настройки. Остальные страницы пока на русском.")}</p>}
     </main>
   );
 }

@@ -10,15 +10,26 @@ import { TopBar } from "@/components/TopBar";
 import { PlanTable } from "@/components/PlanTable";
 import { fmtDate } from "@/components/ui";
 import { ASDIC } from "@/method/asdic";
+import { makeT } from "@/i18n/core";
+import { i18n } from "@/i18n/server";
+import { CABINET } from "@/i18n/dict/cabinet";
+import { METHOD } from "@/i18n/dict/method";
 
-const stageName = (key: string) => ASDIC.stages.find((s) => s.key === key)?.titleRu ?? (key === "full" ? "Вся стратегия" : "Документ");
-
-export const metadata: Metadata = { title: `Клиент · ${PLATFORM_NAME}` };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await i18n(CABINET);
+  return { title: `${t("Клиент")} · ${PLATFORM_NAME}` };
+}
 
 /** Клиент: всё по одному клиенту в одном месте. Планы, что ждёт человека, документы. */
 export default async function ClientPage({ params }: PageProps<"/clients/[name]">) {
   const name = decodeURIComponent((await params).name);
   const user = await requireUser();
+  const { t, lang } = await i18n(CABINET);
+  const tm = makeT(lang, METHOD);
+  const stageName = (key: string) => {
+    const st = ASDIC.stages.find((s) => s.key === key);
+    return st ? tm(st.titleRu ?? st.title) : key === "full" ? t("Вся стратегия") : t("Документ");
+  };
   const plans = await db.select().from(schema.plans).where(eq(schema.plans.ownerId, user.id)).orderBy(desc(schema.plans.updatedAt));
   const { briefs, queue } = await workQueue(plans, 200);
   const client = groupClients(briefs).find((c) => c.name === name);
@@ -38,7 +49,7 @@ export default async function ClientPage({ params }: PageProps<"/clients/[name]"
     <>
       <TopBar userName={user.name}>
         <div className="crumbs">
-          <Link href="/clients">Клиенты</Link>
+          <Link href="/clients">{t("Клиенты")}</Link>
           <span>/</span>
           <b className="truncate">{name}</b>
         </div>
@@ -46,19 +57,25 @@ export default async function ClientPage({ params }: PageProps<"/clients/[name]"
       <main className="page">
         <div className="flex flex-wrap items-end gap-4">
           <div className="min-w-0">
-            <div className="lbl">с {fmtDate(first.createdAt)}</div>
-            <h1 className="mt-2.5">{name}</h1>
-            {about && <p className="mut mt-2 line-clamp-2 max-w-[70ch]">{about}</p>}
+            <div className="lbl">{t("с {date}", { date: fmtDate(first.createdAt, lang) })}</div>
+            <h1 className="mt-2.5" dir="auto">
+              {name}
+            </h1>
+            {about && (
+              <p className="mut mt-2 line-clamp-2 max-w-[70ch]" dir="auto">
+                {about}
+              </p>
+            )}
           </div>
           <span className="flex-1" />
           <Link href="/plans#new" className="btn btn-primary btn-sm">
-            Новый план
+            {t("Новый план")}
           </Link>
         </div>
         <div className="mt-5 grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <section className="card card-p min-w-0">
             <div className="flex items-center gap-3">
-              <h3>Планы</h3>
+              <h3>{t("Планы")}</h3>
               <span className="flex-1" />
               <span className="mut num text-[14px]">{client.plans.length}</span>
             </div>
@@ -68,52 +85,53 @@ export default async function ClientPage({ params }: PageProps<"/clients/[name]"
           </section>
           <div className="grid gap-4">
             <section className="card card-p">
-              <h3>Ждёт вас</h3>
+              <h3>{t("Ждёт вас")}</h3>
               {mine.length === 0 ? (
-                <p className="mut mt-2 text-[14.5px]">Решения подписаны, черновики проверены.</p>
+                <p className="mut mt-2 text-[14.5px]">{t("Решения подписаны, черновики проверены.")}</p>
               ) : (
                 <ul className="lvs" style={{ marginBottom: 0 }}>
                   {mine.slice(0, 6).map((q) => (
                     <li key={q.href + q.title} className="wait">
                       <i className={`dot ${q.kind === "decide" ? "dot-red" : "dot-yellow"}`} />
                       <Link href={q.href} className="min-w-0 truncate hover:underline">
-                        {q.title}
+                        {tm(q.title)}
                       </Link>
-                      <em>{q.kind === "decide" ? "решить" : "проверить"}</em>
+                      <em>{q.kind === "decide" ? t("решить") : t("проверить")}</em>
                     </li>
                   ))}
                 </ul>
               )}
             </section>
             <section className="card card-p">
-              <h3>Документы</h3>
+              <h3>{t("Документы")}</h3>
               {docs.length === 0 ? (
-                <p className="mut mt-2 text-[14.5px]">Документов пока нет. Они собираются из закрытых этапов.</p>
+                <p className="mut mt-2 text-[14.5px]">{t("Документов пока нет. Они собираются из закрытых этапов.")}</p>
               ) : (
                 <ul className="lvs">
                   {docs.map((d) => (
                     <li key={d.id}>
                       <Link href={`/plans/${d.planId}/documents`} className="min-w-0 truncate hover:underline">
-                        {stageName(d.stageKey)}, версия {d.version}
+                        {t("{stage}, версия {v}", { stage: stageName(d.stageKey), v: d.version })}
                       </Link>
-                      <em>{fmtDate(d.createdAt)}</em>
+                      <em>{fmtDate(d.createdAt, lang)}</em>
                     </li>
                   ))}
                 </ul>
               )}
               <Link href={`/plans/${client.lead.plan.id}/documents`} className="btn btn-sm">
-                Все документы
+                {t("Все документы")}
               </Link>
             </section>
             <section className="card card-p">
-              <h3>На чём основано</h3>
+              <h3>{t("На чём основано")}</h3>
               <div className="kv mt-3">
                 <div>
-                  Источники клиента<b>{sources}</b>
+                  {t("Источники клиента")}
+                  <b>{sources}</b>
                 </div>
               </div>
               <Link href={`/plans/${client.lead.plan.id}/sources`} className="link mt-3 inline-block text-[14.5px]">
-                Открыть источники
+                {t("Открыть источники")}
               </Link>
             </section>
           </div>
