@@ -386,6 +386,12 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
   .hb > i { height: 12px; border-radius: 0 4px 4px 0; background: var(--head); width: var(--v); min-width: 2px; }
   .hb > i.lo { background: var(--muted); }
   .hb > b { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ── инструменты: панель сохранения, раскрытая строка ── */
+  .savebar { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 -16px; padding: 12px 16px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(10px); }
+  @media (min-width: 1024px) { .savebar { margin: 0 -32px; padding: 12px 32px; } }
+  .lv-body { grid-template-columns: minmax(0, 1fr); }
+  .chip-wrap { white-space: normal; text-align: left; max-width: 100%; }
 }
 
 @keyframes sk-move { to { background-position: -200% 0; } }

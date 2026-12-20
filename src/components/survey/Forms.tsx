@@ -6,7 +6,7 @@ import { TEMPLATES } from "@/lib/surveys/templates";
 
 function Note({ s }: { s: SurveyFormState }) {
   if (s?.error) return <p className="note-err">{s.error}</p>;
-  if (s?.ok) return <p className="cap text-head">{s.ok}</p>;
+  if (s?.ok) return <p className="note-ok">{s.ok}</p>;
   return null;
 }
 
@@ -14,9 +14,9 @@ function Note({ s }: { s: SurveyFormState }) {
 export function NewSurveyForm({ action, cost }: { action: (s: SurveyFormState, fd: FormData) => Promise<SurveyFormState>; cost: string }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
-    <div className="grid gap-5">
-      <form action={formAction} className="card grid gap-4 p-6">
-        <h3>Собрать анкету по трём вводным</h3>
+    <div className="grid grid-cols-1 gap-6">
+      <form action={formAction} className="card card-p grid grid-cols-1 gap-4">
+        <div className="lbl">Три вводные</div>
         <label className="grid gap-1.5">
           <span className="text-head">Кто клиент и ниша</span>
           <span className="cap">Кто проводит опрос, что продаёт, где работает.</span>
@@ -36,12 +36,17 @@ export function NewSurveyForm({ action, cost }: { action: (s: SurveyFormState, f
           <span className="cap">Необязательно: цели, страны, направления. Чем больше вводных, тем точнее вопросы.</span>
           <textarea name="extra" className="field" rows={2} />
         </label>
-        <fieldset className="flex flex-wrap gap-4">
-          <label className="flex items-center gap-2">
-            <input type="radio" name="kind" value="customers" defaultChecked className="accent-head" /> Опрос покупателей (5–8 минут, много ответов)
+        <fieldset className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <legend className="lbl mb-2">Вид анкеты</legend>
+          <label className="opt">
+            <input type="radio" name="kind" value="customers" defaultChecked className="sr-only" />
+            <b className="text-head">Опрос покупателей</b>
+            <span className="mt-1 block text-[14px]">Короткий, на 5–8 минут. Рассчитан на много ответов и сравнение сегментов.</span>
           </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" name="kind" value="brief" className="accent-head" /> Бриф заказчика (подробный)
+          <label className="opt">
+            <input type="radio" name="kind" value="brief" className="sr-only" />
+            <b className="text-head">Бриф заказчика</b>
+            <span className="mt-1 block text-[14px]">Подробный, для одного человека. Даёт вводные для этапа «Анализ».</span>
           </label>
         </fieldset>
         <Note s={state} />
@@ -55,10 +60,10 @@ export function NewSurveyForm({ action, cost }: { action: (s: SurveyFormState, f
           {pending && <span className="cap animate-pulse">Около минуты</span>}
         </div>
       </form>
-      <div className="grid gap-3">
+      <div className="grid grid-cols-1 gap-3" id="templates">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3>Или начать с шаблона</h3>
-          <a href="/demo/anketa" className="cap underline hover:text-head">
+          <a href="/demo/anketa" className="link text-[14px]">
             Посмотреть пример с готовыми результатами
           </a>
         </div>
@@ -68,7 +73,7 @@ export function NewSurveyForm({ action, cost }: { action: (s: SurveyFormState, f
               <span className="text-head">{t.title}</span>
               <span className="cap">{t.blurb}</span>
             </div>
-            <button name="mode" value={t.key} className="btn" disabled={pending}>
+            <button name="mode" value={t.key} className="btn btn-sm" disabled={pending}>
               Взять шаблон
             </button>
           </form>
@@ -81,7 +86,7 @@ export function NewSurveyForm({ action, cost }: { action: (s: SurveyFormState, f
 export function RecipientsForm({ action }: { action: (s: SurveyFormState, fd: FormData) => Promise<SurveyFormState> }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
-    <form action={formAction} className="grid gap-3">
+    <form action={formAction} className="grid grid-cols-1 gap-3">
       <label className="grid gap-1.5">
         <span className="text-head">Файл Excel или CSV</span>
         <span className="cap">Колонки с почтой, именем и компанией найдутся по заголовкам.</span>
@@ -93,7 +98,7 @@ export function RecipientsForm({ action }: { action: (s: SurveyFormState, fd: Fo
         <textarea name="text" className="field" rows={4} placeholder={"ivan@zavod.ru; Иван Петров; Завод Металл\nanna@agro.ru; Анна"} />
       </label>
       <label className="flex items-start gap-2">
-        <input type="checkbox" name="consent" className="mt-1 accent-head" />
+        <input type="checkbox" name="consent" className="check mt-0.5" />
         <span className="text-sm">У меня есть контакт или согласие каждого получателя на письма. Покупные базы не использую.</span>
       </label>
       <Note s={state} />
@@ -110,9 +115,9 @@ export function ImportResponsesForm({ action, defaultOpen }: { action: (s: Surve
   // Своё состояние, чтобы итог загрузки не прятался, когда страница обновится с новыми ответами
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <details className="card p-5" open={open || !!state} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+    <details className="card card-p" open={open || !!state} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary className="cursor-pointer text-head">Загрузить ответы из Яндекс Форм, Google Форм или таблицы</summary>
-      <form action={formAction} className="mt-4 grid gap-3">
+      <form action={formAction} className="mt-4 grid grid-cols-1 gap-3">
         <label className="grid gap-1.5">
           <span className="text-head">Файл выгрузки</span>
           <span className="cap">Яндекс Формы: «Ответы» → «Скачать» → XLSX. Google Формы: «Ответы» → «Скачать ответы (.csv)». Вопросы сопоставляются по тексту.</span>
@@ -139,7 +144,7 @@ export function ImportResponsesForm({ action, defaultOpen }: { action: (s: Surve
 export function MailForm({ action, mail }: { action: (s: SurveyFormState, fd: FormData) => Promise<SurveyFormState>; mail: SurveyMail }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
-    <form action={formAction} className="grid gap-3">
+    <form action={formAction} className="grid grid-cols-1 gap-3">
       <label className="grid gap-1.5">
         <span className="cap">Имя отправителя</span>
         <input name="fromName" className="field" defaultValue={mail.fromName ?? ""} placeholder="Например: Анна, отдел исследований" />

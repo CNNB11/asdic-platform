@@ -19,39 +19,40 @@ export default async function ResponseCard({ params }: PageProps<"/surveys/[surv
   const c = contactOf(survey.questions, r.answers);
   const [recip] = r.recipientId ? await db.select().from(schema.surveyRecipients).where(eq(schema.surveyRecipients.id, r.recipientId)) : [];
   return (
-    <div className="grid gap-5">
-      <Link href={`/surveys/${surveyId}/results#contacts`} className="cap hover:text-head">
-        ← Результаты
-      </Link>
-      <section className="card grid gap-3 p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="chip text-head">
-            {HEAT_LABEL[h.heat]} · {h.points} б.
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start">
+      <section className="card card-p grid grid-cols-1 gap-4">
+        <Link href={`/surveys/${surveyId}/results#contacts`} className="link w-fit text-[14px]">
+          Все контакты
+        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="chip chip-ok">
+            {HEAT_LABEL[h.heat]} <span className="num dim">{h.points}</span>
           </span>
           {callReady(survey.questions, r.answers) && <span className="chip">готов к звонку</span>}
-          <span className="cap">
+          <span className="text-[13.5px]">
             {r.status === "completed" ? `закончил ${fmtDate(r.completedAt)}` : `не закончил, начал ${fmtDate(r.startedAt)}`}
           </span>
         </div>
         <h2>{c.name || c.company || recip?.name || "Участник без имени"}</h2>
-        <div className="cap">{[c.company || recip?.company, c.email || recip?.email, c.phone].filter(Boolean).join(" · ")}</div>
+        <div className="text-[14.5px]">{[c.company || recip?.company, c.email || recip?.email, c.phone].filter(Boolean).join(" · ")}</div>
         <div>
-          <div className="cap">Почему {HEAT_LABEL[h.heat].toLowerCase()}</div>
+          <div className="lbl">Почему {HEAT_LABEL[h.heat].toLowerCase()}</div>
           {h.reasons.length ? (
-            <ul className="mt-1 grid gap-0.5 text-sm">
+            <ul className="lvs" style={{ marginBottom: 0 }}>
               {h.reasons.map((x, i) => (
                 <li key={i}>
-                  +{x.points} · {x.text}
+                  <span className="min-w-0">{x.text}</span>
+                  <em className="num">+{x.points}</em>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm">Ни один ответ не дал баллов.</p>
+            <p className="mt-2 text-[14.5px]">Ни один ответ не дал баллов.</p>
           )}
         </div>
-        <form action={setContact.bind(null, surveyId, responseId)} className="grid gap-3 border-t border-line pt-3 md:grid-cols-[180px_1fr_auto] md:items-end">
+        <form action={setContact.bind(null, surveyId, responseId)} className="grid grid-cols-1 gap-3 border-t border-line pt-4">
           <label className="grid gap-1.5">
-            <span className="cap">Статус контакта</span>
+            <span className="lbl">Работа с контактом</span>
             <select name="status" defaultValue={r.contactStatus} className="field">
               <option value="new">Новый</option>
               <option value="in_work">В работе</option>
@@ -60,26 +61,26 @@ export default async function ResponseCard({ params }: PageProps<"/surveys/[surv
             </select>
           </label>
           <label className="grid gap-1.5">
-            <span className="cap">Заметка</span>
+            <span className="lbl">Заметка</span>
             <input name="note" defaultValue={r.note} className="field" />
           </label>
-          <Submit className="btn">Сохранить</Submit>
+          <Submit className="btn w-fit">Сохранить</Submit>
+        </form>
+        <form action={deleteResponse.bind(null, surveyId, responseId)} className="border-t border-line pt-4">
+          <button className="btn btn-ghost btn-sm">Удалить эту анкету из ответов</button>
         </form>
       </section>
-      <section className="card grid gap-3 p-5">
+      <section className="card card-p grid grid-cols-1 gap-4">
         <h3>Ответы</h3>
-        <dl className="grid gap-3">
+        <dl className="grid grid-cols-1 gap-4">
           {responseLines(survey.questions, r.answers).map(({ q, text }) => (
             <div key={q.id}>
-              <dt className="cap">{q.text}</dt>
-              <dd className="whitespace-pre-wrap text-head">{text || "—"}</dd>
+              <dt className="text-[14px]">{q.text}</dt>
+              <dd className={`mt-0.5 whitespace-pre-wrap ${text ? "text-head" : "dim"}`}>{text || "нет ответа"}</dd>
             </div>
           ))}
         </dl>
       </section>
-      <form action={deleteResponse.bind(null, surveyId, responseId)}>
-        <button className="cap text-red-text hover:underline">Удалить эту анкету из результатов</button>
-      </form>
     </div>
   );
 }

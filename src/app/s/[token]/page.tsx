@@ -27,9 +27,9 @@ export default async function SurveyPublic({ params, searchParams }: PageProps<"
     }
   }
   return (
-    <>
-      {preview && <div className="cap border-b border-line px-4 py-2 text-center">Предпросмотр: ответы не сохраняются</div>}
-      <SurveyRunner token={token} r={r} title={s.title} intro={s.intro} thanks={s.thanks} questions={s.questions} live={s.status === "live"} preview={preview} />
-    </>
+    <div className="flex min-h-[100dvh] flex-col">
+      {preview && <div className="lbl border-b border-line px-4 py-2 text-center">Предпросмотр: ответы не сохраняются</div>}
+      <SurveyRunner token={token} r={r} title={s.title} from={s.mail?.fromName} intro={s.intro} thanks={s.thanks} questions={s.questions} live={s.status === "live"} preview={preview} />
+    </div>
   );
 }

@@ -56,31 +56,33 @@ export function SurveyEditor(p: Props) {
   };
 
   return (
-    <form action={formAction} className="grid gap-6" onChange={() => setDirty(true)}>
+    <form action={formAction} className="grid grid-cols-1 gap-6" onChange={() => setDirty(true)}>
       <input type="hidden" name="questions" value={JSON.stringify(qs)} />
-      <section className="card grid gap-4 p-5">
+      <section className="card card-p grid grid-cols-1 gap-4">
         <label className="grid gap-1.5">
-          <span className="text-head">Название</span>
+          <span className="lbl">Название</span>
           <input name="title" className="field" defaultValue={p.title} />
         </label>
         <label className="grid gap-1.5">
-          <span className="text-head">Вступление для участника</span>
-          <span className="cap">Кто спрашивает, зачем, что человек получит взамен, сколько минут, как используются ответы.</span>
+          <span className="lbl">Вступление для участника</span>
+          <span className="text-[14px]">Кто спрашивает, зачем, что человек получит взамен, сколько минут, как используются ответы.</span>
           <textarea name="intro" className="field" rows={4} defaultValue={p.intro} />
         </label>
         <label className="grid gap-1.5">
-          <span className="text-head">Текст после отправки</span>
+          <span className="lbl">Текст после отправки</span>
           <input name="thanks" className="field" defaultValue={p.thanks} />
         </label>
       </section>
 
-      <section className="grid gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3>Вопросы · {qs.filter((q) => q.type !== "info").length}</h3>
-          <span className="cap">Баллы у вариантов считают горячесть контакта</span>
+      <section className="card" style={{ padding: "18px 18px 14px" }}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 px-1.5 pb-3">
+          <h3>
+            Вопросы <span className="dim num">{qs.filter((q) => q.type !== "info").length}</span>
+          </h3>
+          <span className="text-[14px]">Строка раскрывается по нажатию. Баллы у вариантов считают горячесть контакта.</span>
         </div>
         {qs.length === 0 && (
-          <button type="button" className="btn w-fit" onClick={() => add(-1)}>
+          <button type="button" className="btn btn-sm mx-1.5 mb-2 w-fit" onClick={() => add(-1)}>
             Добавить первый вопрос
           </button>
         )}
@@ -90,28 +92,36 @@ export function SurveyEditor(p: Props) {
           const parent = prior.find((x) => x.id === q.showIf?.q);
           const showBlock = q.block && q.block !== qs[i - 1]?.block;
           return (
-            <div key={q.id} className="grid gap-2">
-              {showBlock && <div className="cap mt-3">{q.block}</div>}
-              <div className={`card ${isOpen ? "border-line-2" : ""}`}>
-                <button type="button" className="flex w-full items-start gap-3 p-4 text-left" onClick={() => setOpen(isOpen ? null : q.id)}>
-                  <span className="cap w-6 pt-0.5 tabular-nums">{i + 1}</span>
-                  <span className="grid flex-1 gap-1">
-                    <span className="text-head">{q.text}</span>
-                    <span className="cap flex flex-wrap gap-x-3">
-                      <span>{QTYPE_LABEL[q.type]}</span>
-                      {q.required && <span>обязательный</span>}
-                      {q.showIf && <span>↳ если «{qs.find((x) => x.id === q.showIf!.q)?.text.slice(0, 40)}…»</span>}
-                      {q.segment && <span>сегмент</span>}
-                      {q.personal && <span>личные данные</span>}
-                      {q.callReady && <span>готов к звонку</span>}
-                      {q.options?.some((o) => o.points) && <span>баллы</span>}
-                      {q.level && <span>→ {p.levels.find((l) => l.key === q.level)?.label}</span>}
-                    </span>
+            <div key={q.id}>
+              {showBlock && <div className="lbl px-1.5 pb-2 pt-5">{q.block}</div>}
+              <details className="lv" open={isOpen}>
+                <summary
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setOpen(isOpen ? null : q.id);
+                  }}
+                >
+                  <span className="cap num">{i + 1}</span>
+                  <span className="min-w-0">
+                    {q.text}
+                    <small>
+                      {[
+                        QTYPE_LABEL[q.type].toLowerCase(),
+                        q.showIf ? `видят не все: если «${(qs.find((x) => x.id === q.showIf!.q)?.text ?? "").slice(0, 40)}…»` : "",
+                        q.segment ? "сегмент" : "",
+                        q.personal ? "личные данные" : "",
+                        q.callReady ? "готов к звонку" : "",
+                        q.options?.some((o) => o.points) ? "баллы" : "",
+                        q.level ? `в план: ${p.levels.find((l) => l.key === q.level)?.label ?? ""}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
                   </span>
-                  <span className="cap">{isOpen ? "Свернуть" : "Изменить"}</span>
-                </button>
+                  {q.type !== "info" && <span className="chip">{q.required ? "Обязательный" : "По желанию"}</span>}
+                </summary>
                 {isOpen && (
-                  <div className="grid gap-4 border-t border-line p-4">
+                  <div className="lv-body">
                     <label className="grid gap-1.5">
                       <span className="cap">Вопрос</span>
                       <textarea className="field" rows={2} value={q.text} onChange={(e) => upd(i, { text: e.target.value })} />
@@ -120,7 +130,7 @@ export function SurveyEditor(p: Props) {
                       <span className="cap">Подсказка или пример ответа</span>
                       <input className="field" value={q.help ?? ""} onChange={(e) => upd(i, { help: e.target.value })} />
                     </label>
-                    <div className="grid gap-3 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                       <label className="grid gap-1.5">
                         <span className="cap">Тип ответа</span>
                         <select
@@ -181,22 +191,22 @@ export function SurveyEditor(p: Props) {
                                 </option>
                               ))}
                             </select>
-                            <button type="button" className="btn btn-ghost px-2" aria-label="Удалить вариант" onClick={() => upd(i, { options: q.options!.filter((_, m) => m !== k) })}>
+                            <button type="button" className="btn btn-ghost btn-sm px-2" aria-label="Удалить вариант" onClick={() => upd(i, { options: q.options!.filter((_, m) => m !== k) })}>
                               ×
                             </button>
                           </div>
                         ))}
                         <div className="flex flex-wrap items-center gap-4">
-                          <button type="button" className="btn btn-ghost w-fit" onClick={() => upd(i, { options: [...(q.options ?? []), { id: qid(), label: "" }] })}>
-                            + Вариант
+                          <button type="button" className="btn btn-sm w-fit" onClick={() => upd(i, { options: [...(q.options ?? []), { id: qid(), label: "" }] })}>
+                            Добавить вариант
                           </button>
                           <label className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" className="accent-head" checked={!!q.other} onChange={(e) => upd(i, { other: e.target.checked || undefined })} />
+                            <input type="checkbox" className="check" checked={!!q.other} onChange={(e) => upd(i, { other: e.target.checked || undefined })} />
                             «Другое: уточните»
                           </label>
                           {q.type === "single" && (
                             <label className="flex items-center gap-2 text-sm">
-                              <input type="checkbox" className="accent-head" checked={!!q.segment} onChange={(e) => upd(i, { segment: e.target.checked || undefined })} />
+                              <input type="checkbox" className="check" checked={!!q.segment} onChange={(e) => upd(i, { segment: e.target.checked || undefined })} />
                               Сегмент для фильтров и сравнения
                             </label>
                           )}
@@ -241,7 +251,7 @@ export function SurveyEditor(p: Props) {
                             <label key={o.id} className="chip cursor-pointer">
                               <input
                                 type="checkbox"
-                                className="accent-head"
+                                className="check"
                                 checked={q.showIf!.anyOf.includes(o.id)}
                                 onChange={(e) => upd(i, { showIf: { q: parent.id, anyOf: e.target.checked ? [...q.showIf!.anyOf, o.id] : q.showIf!.anyOf.filter((x) => x !== o.id) } })}
                               />
@@ -254,11 +264,11 @@ export function SurveyEditor(p: Props) {
 
                     <div className="flex flex-wrap items-center gap-4 text-sm">
                       <label className="flex items-center gap-2">
-                        <input type="checkbox" className="accent-head" checked={!!q.required} onChange={(e) => upd(i, { required: e.target.checked || undefined })} />
+                        <input type="checkbox" className="check" checked={!!q.required} onChange={(e) => upd(i, { required: e.target.checked || undefined })} />
                         Обязательный
                       </label>
                       <label className="flex items-center gap-2">
-                        <input type="checkbox" className="accent-head" checked={!!q.callReady} onChange={(e) => upd(i, { callReady: e.target.checked || undefined })} />
+                        <input type="checkbox" className="check" checked={!!q.callReady} onChange={(e) => upd(i, { callReady: e.target.checked || undefined })} />
                         Вопрос «готовы к звонку»
                       </label>
                       <label className="flex items-center gap-2">
@@ -274,54 +284,56 @@ export function SurveyEditor(p: Props) {
                     </div>
 
                     <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-                      <button type="button" className="btn btn-ghost" onClick={() => move(i, -1)} disabled={i === 0}>
-                        ↑ Выше
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i, -1)} disabled={i === 0}>
+                        Выше
                       </button>
-                      <button type="button" className="btn btn-ghost" onClick={() => move(i, 1)} disabled={i === qs.length - 1}>
-                        ↓ Ниже
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i, 1)} disabled={i === qs.length - 1}>
+                        Ниже
                       </button>
-                      <button type="button" className="btn btn-ghost" onClick={() => add(i)}>
-                        + Вопрос ниже
+                      <button type="button" className="btn btn-sm" onClick={() => add(i)}>
+                        Добавить вопрос ниже
                       </button>
-                      <button type="button" className="btn btn-ghost ml-auto text-red-text" onClick={() => remove(i)}>
+                      <button type="button" className="btn btn-ghost btn-sm ml-auto" onClick={() => remove(i)}>
                         Удалить вопрос
                       </button>
                     </div>
                   </div>
                 )}
-              </div>
+              </details>
             </div>
           );
         })}
         {qs.length > 0 && (
-          <button type="button" className="btn btn-ghost w-fit" onClick={() => add(qs.length - 1)}>
-            + Вопрос в конец
-          </button>
+          <div className="border-t border-line px-1.5 pt-3">
+            <button type="button" className="btn btn-sm w-fit" onClick={() => add(qs.length - 1)}>
+              Добавить вопрос
+            </button>
+          </div>
         )}
       </section>
 
-      <section className="card grid gap-3 p-5">
+      <section className="card card-p grid grid-cols-1 gap-3">
         <h3>Горячий, тёплый, холодный</h3>
-        <p className="cap">Сумма баллов за выбранные варианты. Рядом с каждым участником в результатах видно, за что начислены баллы.</p>
+        <p className="text-[14px]">Сумма баллов за выбранные варианты. Рядом с каждым участником в результатах видно, за что начислены баллы.</p>
         <div className="flex flex-wrap gap-4">
           <label className="grid gap-1.5">
-            <span className="cap">Горячий — от баллов</span>
+            <span className="lbl">Горячий от</span>
             <input name="hot" type="number" min={1} className="field w-28" defaultValue={sc.hot} />
           </label>
           <label className="grid gap-1.5">
-            <span className="cap">Тёплый — от баллов</span>
+            <span className="lbl">Тёплый от</span>
             <input name="warm" type="number" min={1} className="field w-28" defaultValue={sc.warm} />
           </label>
         </div>
       </section>
 
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
-        <button className="btn btn-primary" disabled={pending}>
-          {pending ? "Сохраняю…" : "Сохранить"}
+      <div className="savebar">
+        <button className="btn btn-primary btn-plain" disabled={pending}>
+          {pending ? "Сохраняю…" : "Сохранить анкету"}
         </button>
-        {dirty && !pending && <span className="cap">Есть несохранённые изменения</span>}
-        {!dirty && state?.ok && <span className="cap">{state.ok}</span>}
-        {state?.error && <span className="text-sm text-red-text">{state.error}</span>}
+        {dirty && !pending && <span className="text-[14px]">Есть несохранённые изменения</span>}
+        {!dirty && state?.ok && <span className="text-[14px] text-head">{state.ok}</span>}
+        {state?.error && <span className="field-err">{state.error}</span>}
       </div>
     </form>
   );

@@ -438,6 +438,8 @@ export interface SurveyInsights {
   themes: Record<string, { theme: string; count: number; quotes: string[] }[]>;
   gaps: string[];
   warning?: string;
+  /** Кто и когда проверил выводы ИИ. Пока пусто, выводы показываются как черновик. */
+  accepted?: { at: string; by: string };
 }
 
 export interface SurveyMail {

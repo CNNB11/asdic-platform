@@ -5,10 +5,10 @@ export function CopyLink({ url }: { url: string }) {
   const [ok, setOk] = useState(false);
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
-      <input readOnly value={url} className="field min-w-0 flex-1 py-1.5 text-sm" onFocus={(e) => e.currentTarget.select()} />
+      <input readOnly value={url} className="field min-w-0 flex-1" style={{ minHeight: 36, padding: "6px 12px", fontSize: 14 }} onFocus={(e) => e.currentTarget.select()} />
       <button
         type="button"
-        className="btn"
+        className="btn btn-sm"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(url);

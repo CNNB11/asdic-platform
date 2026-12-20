@@ -24,11 +24,11 @@ export default async function PeerReport({ params }: PageProps<"/s/[token]/repor
   const enough = peers.length >= MIN_SAMPLE;
   const qs = s.questions.filter((q) => (q.type === "single" || q.type === "multi" || q.type === "scale") && !q.personal && q.id !== seg?.q.id && isVisible(q, me.answers, s.questions));
   return (
-    <main className="mx-auto grid max-w-3xl gap-6 px-4 py-10">
+    <main className="mx-auto grid max-w-3xl grid-cols-1 gap-6 px-5 py-10">
       <div>
-        <p className="cap">{s.title}</p>
-        <h1 className="mt-2">Вы относительно других</h1>
-        <p className="mt-2">
+        <p className="lbl">{s.title}</p>
+        <h1 className="mt-3 text-[28px] leading-[1.15] md:text-[38px]">Вы относительно других</h1>
+        <p className="mt-3">
           {seg ? (
             <>
               Сравнение с участниками сегмента «{seg.label}»: {peers.length} анкет.
@@ -40,9 +40,9 @@ export default async function PeerReport({ params }: PageProps<"/s/[token]/repor
         </p>
       </div>
       {!enough ? (
-        <div className="card p-6">
+        <div className="empty">
           <p className="text-head">Отчёт откроется, когда в вашем сегменте наберётся {MIN_SAMPLE} анкет.</p>
-          <p className="cap mt-2">Сейчас {peers.length}. Сохраните эту страницу: ссылка не изменится.</p>
+          <p>Сейчас {peers.length}. Сохраните эту страницу: ссылка не изменится.</p>
         </div>
       ) : (
         qs.map((q) => {
@@ -51,7 +51,7 @@ export default async function PeerReport({ params }: PageProps<"/s/[token]/repor
           const v = me.answers[q.id];
           const mine = Array.isArray(v) ? v.map(String) : v == null ? [] : [String(v)];
           return (
-            <section key={q.id} className="card grid gap-3 p-5">
+            <section key={q.id} className="card card-p grid grid-cols-1 gap-3">
               <h3>{q.text}</h3>
               <BarChart bars={st.bars} base={st.base} series={["Ваш сегмент"]} mine={mine} />
             </section>

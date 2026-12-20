@@ -80,7 +80,7 @@ function themeFonts(families: string[]) {
 
 let baseFonts: Promise<string> | null = null;
 /** Space Grotesk для текста и JetBrains Mono для мелких подписей: лежат в репозитории */
-function coreFonts() {
+export function coreFonts() {
   baseFonts ??= Promise.all(["SpaceGrotesk-Regular", "JetBrainsMono-latin", "JetBrainsMono-cyrillic"].map((f) => readFile(path.join(process.cwd(), "src/fonts", `${f}.woff2`)))).then(
     ([sg, ml, mc]) =>
       `@font-face{font-family:SG;src:url(data:font/woff2;base64,${sg.toString("base64")}) format("woff2");font-weight:400}

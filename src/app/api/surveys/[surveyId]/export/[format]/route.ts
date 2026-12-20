@@ -2,6 +2,7 @@ import { surveyForRoute, loadRecipients, loadResponses } from "@/lib/surveys/dat
 import { contactsCsv, responsesXlsx } from "@/lib/surveys/excel";
 import { reportHtml } from "@/lib/surveys/report";
 import { htmlToPdf } from "@/lib/export/pdf";
+import { coreFonts } from "@/lib/export/html";
 import { applyFilters, parseFilters } from "@/lib/surveys/stats";
 
 export const runtime = "nodejs";
@@ -22,7 +23,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/surveys/[surveyI
   if (format === "amocrm" || format === "bitrix24" || format === "hubspot") {
     return new Response(contactsCsv(survey.questions, rs, survey.scoring, format), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": name(`${format}.csv`) } });
   }
-  const html = reportHtml(survey, rs, await loadRecipients(surveyId));
+  const html = reportHtml(survey, rs, await loadRecipients(surveyId), await coreFonts());
   if (format === "html") return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "content-disposition": name("html") } });
   if (format === "pdf") {
     const buf = await htmlToPdf(html, { left: survey.title.slice(0, 80), right: "", footer: "ASDIC™ · анкета", confidential: false });

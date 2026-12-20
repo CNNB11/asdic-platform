@@ -135,6 +135,14 @@ export async function runInsights(id: string) {
   redirect(`/surveys/${id}/results${err ? `?err=${encodeURIComponent(err.slice(0, 200))}` : ""}`);
 }
 
+/** Человек проверил выводы ИИ: с этого момента они показываются как принятые */
+export async function acceptInsights(id: string) {
+  const { user, survey } = await requireSurvey(id);
+  if (!survey.insights) return;
+  await db.update(schema.surveys).set({ insights: { ...survey.insights, accepted: { at: new Date().toISOString(), by: user.name } } }).where(eq(schema.surveys.id, id));
+  revalidatePath(`/surveys/${id}`, "layout");
+}
+
 export async function setContact(surveyId: string, responseId: string, fd: FormData) {
   await requireSurvey(surveyId);
   const status = ["new", "in_work", "done", "skip"].includes(String(fd.get("status"))) ? String(fd.get("status")) : "new";

@@ -7,6 +7,8 @@ interface Props {
   token: string;
   r?: string;
   title: string;
+  /** От чьего имени анкета: имя отправителя из письма, если оно задано */
+  from?: string;
   intro: string;
   thanks: string;
   questions: SurveyQuestion[];
@@ -22,7 +24,7 @@ interface Saved {
 }
 
 /** Прохождение анкеты: по одному вопросу на экране, прогресс, ветвление, можно прерваться и продолжить по той же ссылке */
-export function SurveyRunner({ token, r, title, intro, thanks, questions, live, preview }: Props) {
+export function SurveyRunner({ token, r, title, from, intro, thanks, questions, live, preview }: Props) {
   const key = `asdic_s_${token}${r ? `_${r}` : ""}`;
   const [st, setSt] = useState<Saved>({ answers: {}, idx: -1 });
   const [busy, setBusy] = useState(false);
@@ -94,23 +96,29 @@ export function SurveyRunner({ token, r, title, intro, thanks, questions, live, 
 
   if (!live && !preview) {
     return (
-      <Shell title={title}>
-        <p>Анкета сейчас не принимает ответы. Спасибо, что заглянули.</p>
+      <Shell title={title} from={from}>
+        <div className="my-auto grid gap-2 text-center">
+          <h2>Сбор ответов закрыт</h2>
+          <p>Анкета сейчас не принимает ответы. Спасибо, что заглянули.</p>
+        </div>
       </Shell>
     );
   }
 
   if (st.done) {
     return (
-      <Shell title={title}>
-        <p className="text-head">{thanks || "Спасибо! Ответы сохранены."}</p>
+      <Shell title={title} from={from} step="готово" value={100}>
+        <div className="my-auto grid gap-3 py-10 text-center">
+          <h2>Спасибо, ответы получены</h2>
+          <p className="mx-auto max-w-md">{thanks || "Ответы сохранены."}</p>
+        </div>
         {st.responseId && !preview && (
-          <a className="btn mt-4 w-fit" href={`/s/${token}/report/${st.responseId}`}>
+          <a className="btn w-full justify-center" href={`/s/${token}/report/${st.responseId}`}>
             Посмотреть, где вы относительно других
           </a>
         )}
         {preview && (
-          <button type="button" className="btn mt-4 w-fit" onClick={() => setSt({ answers: {}, idx: -1 })}>
+          <button type="button" className="btn w-full justify-center" onClick={() => setSt({ answers: {}, idx: -1 })}>
             Пройти ещё раз
           </button>
         )}
@@ -120,10 +128,11 @@ export function SurveyRunner({ token, r, title, intro, thanks, questions, live, 
 
   if (!q) {
     return (
-      <Shell title={title}>
-        {intro && <p className="whitespace-pre-wrap">{intro}</p>}
-        <p className="cap mt-3">Около {minutes} минут · можно прерваться и продолжить по этой же ссылке</p>
-        <button type="button" className="btn btn-primary mt-6 w-fit" onClick={() => persist({ ...st, idx: 0 })} disabled={visible.length === 0}>
+      <Shell title={title} from={from} step={`около ${minutes} мин`} value={0}>
+        <h1 className="mt-6 text-[28px] leading-[1.15] md:text-[34px]">{title}</h1>
+        {intro && <p className="mt-4 whitespace-pre-wrap">{intro}</p>}
+        <p className="mt-4 text-[14px]">Вопросов: {visible.filter((x) => x.type !== "info").length}. Можно прерваться и продолжить по этой же ссылке.</p>
+        <button type="button" className="btn btn-primary mt-8 w-full justify-center md:w-fit" onClick={() => persist({ ...st, idx: 0 })} disabled={visible.length === 0}>
           {Object.keys(st.answers).length ? "Продолжить" : "Начать"}
         </button>
       </Shell>
@@ -133,28 +142,23 @@ export function SurveyRunner({ token, r, title, intro, thanks, questions, live, 
   const progress = Math.round((idx / Math.max(1, visible.length)) * 100);
   const v = st.answers[q.id];
   return (
-    <Shell title={title}>
-      <div className="h-1 w-full overflow-hidden rounded bg-panel-2" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-1 bg-head transition-all" style={{ width: `${progress}%` }} />
-      </div>
-      <p className="cap mt-2">
-        {q.block ? `${q.block} · ` : ""}
-        {idx + 1} из {visible.length}
-      </p>
-      <div className="mt-6 grid gap-4">
-        <h2>{q.text}</h2>
-        {q.help && <p className="cap -mt-2 whitespace-pre-wrap">{q.help}</p>}
+    <Shell title={title} from={from} step={`${idx + 1} из ${visible.length}`} value={progress}>
+      {q.block && <p className="lbl mt-5">{q.block}</p>}
+      <div className={`${q.block ? "mt-2" : "mt-6"} grid grid-cols-1 gap-4`}>
+        <h2 className="text-[22px] leading-snug md:text-[26px]">{q.text}</h2>
+        {q.help && <p className="-mt-2 whitespace-pre-wrap text-[14px]">{q.help}</p>}
+        {q.type === "multi" && <p className="-mt-2 text-[14px]">Можно выбрать несколько</p>}
         {(q.type === "single" || q.type === "multi") && (
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {[...(q.options ?? []), ...(q.other ? [{ id: OTHER, label: "Другое" }] : [])].map((o) => {
               const checked = q.type === "single" ? v === o.id : Array.isArray(v) && v.includes(o.id);
               return (
-                <label key={o.id} className={`card flex cursor-pointer items-start gap-3 px-4 py-3 ${checked ? "border-line-2" : "hover:border-line-2"}`}>
+                <label key={o.id} className="opt" style={{ padding: "12px 14px" }}>
                   <input
                     type={q.type === "single" ? "radio" : "checkbox"}
                     name={q.id}
                     checked={!!checked}
-                    className="mt-1 accent-head"
+                    className="sr-only"
                     onChange={(e) => {
                       if (q.type === "single") set(q.id, o.id);
                       else {
@@ -163,7 +167,7 @@ export function SurveyRunner({ token, r, title, intro, thanks, questions, live, 
                       }
                     }}
                   />
-                  <span className="text-head">{o.label}</span>
+                  <span className={checked ? "text-head" : ""}>{o.label}</span>
                 </label>
               );
             })}
@@ -176,13 +180,13 @@ export function SurveyRunner({ token, r, title, intro, thanks, questions, live, 
           <div>
             <div className="flex flex-wrap gap-1.5">
               {Array.from({ length: q.scale.max - q.scale.min + 1 }, (_, i) => q.scale!.min + i).map((n) => (
-                <button key={n} type="button" onClick={() => set(q.id, n)} className={`btn min-w-11 justify-center ${v === n ? "btn-primary" : ""}`}>
+                <button key={n} type="button" onClick={() => set(q.id, n)} aria-pressed={v === n} className="btn min-w-11 justify-center" style={v === n ? { borderColor: "var(--head)", boxShadow: "inset 0 0 0 1px var(--head)", color: "var(--head)" } : undefined}>
                   {n}
                 </button>
               ))}
             </div>
             {(q.scale.minLabel || q.scale.maxLabel) && (
-              <div className="cap mt-2 flex justify-between">
+              <div className="mt-2 flex justify-between text-[13.5px]">
                 <span>{q.scale.minLabel}</span>
                 <span>{q.scale.maxLabel}</span>
               </div>
@@ -196,32 +200,53 @@ export function SurveyRunner({ token, r, title, intro, thanks, questions, live, 
         {q.type === "longtext" && <textarea className="field" rows={5} value={String(v ?? "")} onChange={(e) => set(q.id, e.target.value)} />}
         {q.type === "consent" && (
           <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 size-4 accent-head" checked={v === true} onChange={(e) => set(q.id, e.target.checked)} />
+            <input type="checkbox" className="check mt-0.5" checked={v === true} onChange={(e) => set(q.id, e.target.checked)} />
             <span className="text-head">Да, согласен(на)</span>
           </label>
         )}
         {err && <p className="note-err">{err}</p>}
-        <div className="mt-2 flex items-center gap-3">
-          {idx > 0 && (
-            <button type="button" className="btn btn-ghost" onClick={() => persist({ ...st, idx: idx - 1 })}>
-              Назад
-            </button>
-          )}
-          <button type="button" className="btn btn-primary" onClick={next} disabled={busy}>
-            {busy ? "Сохраняю…" : idx === visible.length - 1 ? "Отправить" : "Далее"}
+        {!q.required && q.type !== "info" && !isAnswered(q, st.answers) && <p className="text-[13.5px]">Вопрос можно пропустить</p>}
+      </div>
+      <div className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] gap-2 pt-8 md:mt-0 md:flex md:justify-start">
+        {idx > 0 ? (
+          <button type="button" className="btn justify-center" onClick={() => persist({ ...st, idx: idx - 1 })}>
+            Назад
           </button>
-          {!q.required && q.type !== "info" && !isAnswered(q, st.answers) && <span className="cap">Можно пропустить</span>}
-        </div>
+        ) : (
+          <span className="md:hidden" />
+        )}
+        <button type="button" className="btn btn-primary justify-center md:min-w-40" onClick={next} disabled={busy}>
+          {busy ? "Сохраняю…" : idx === visible.length - 1 ? "Отправить" : "Дальше"}
+        </button>
       </div>
     </Shell>
   );
 }
 
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
+
+/** Экран участника: сверху от кого анкета и сколько осталось, тонкая линия прогресса; платформа здесь почти не видна */
+function Shell({ title, from, step, value, children }: { title: string; from?: string; step?: string; value?: number; children: React.ReactNode }) {
+  const who = from?.trim() || title;
   return (
-    <main className="mx-auto grid min-h-screen max-w-2xl content-start gap-2 px-4 py-10">
-      <p className="cap">{title}</p>
-      <div className="mt-4 grid">{children}</div>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 pb-6 pt-5 md:pb-12 md:pt-8">
+      <div className="flex items-center gap-2.5">
+        {from?.trim() && <span className="av">{initials(from)}</span>}
+        <span className="min-w-0 flex-1 truncate text-[14px]">{who}</span>
+        {step && <span className="cap num">{step}</span>}
+      </div>
+      {value != null && (
+        <div className="ln" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} style={{ "--v": `${value}%` } as React.CSSProperties}>
+          <i />
+        </div>
+      )}
+      {children}
     </main>
   );
 }

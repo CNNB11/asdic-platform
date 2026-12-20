@@ -11,12 +11,12 @@ export const metadata: Metadata = { title: "Пример анкеты с рез�
 export default async function DemoSurvey({ searchParams }: PageProps<"/demo/anketa">) {
   const sp = await searchParams;
   return (
-    <main className="mx-auto grid max-w-5xl gap-6 px-4 py-10 md:px-6">
+    <main className="page grid grid-cols-1 gap-6" style={{ paddingTop: 36 }}>
       <div>
-        <p className="cap">Пример · настоящие ответы, обезличены</p>
-        <h1 className="mt-2 text-[32px] leading-10">{DEMO_SURVEY.title}</h1>
-        <p className="mt-2">{DEMO_SURVEY.purpose}</p>
-        <p className="cap mt-3">
+        <p className="lbl">Пример · настоящие ответы, обезличены</p>
+        <h1 className="mt-3 text-[28px] leading-[1.15] md:text-[38px]">{DEMO_SURVEY.title}</h1>
+        <p className="prose-w mt-3">{DEMO_SURVEY.purpose}</p>
+        <p className="prose-w mt-3 text-[14px]">
           Так выглядят результаты анкеты в <Asdic />: графики по каждому вопросу, фильтры и сравнение сегментов, выводы ИИ и вопросы для следующей волны. Нажмите на вариант ответа, чтобы отфильтровать выборку.
         </p>
       </div>
@@ -29,13 +29,13 @@ export default async function DemoSurvey({ searchParams }: PageProps<"/demo/anke
         href="/demo/anketa"
         mode="client"
       />
-      <div className="card flex flex-wrap items-center justify-between gap-3 p-5">
+      <div className="banner flex-wrap justify-between">
         <span>Эти вопросы доступны шаблоном: соберите свою анкету за минуту.</span>
         <Link href="/surveys" className="btn btn-primary">
           Создать анкету
         </Link>
       </div>
-      <p className="cap">Название заказчика, личные данные участников и их текстовые ответы в примере не показываются.</p>
+      <p className="text-[13.5px]">Название заказчика, личные данные участников и их текстовые ответы в примере не показываются.</p>
     </main>
   );
 }
