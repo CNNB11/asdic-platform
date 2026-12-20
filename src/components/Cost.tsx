@@ -11,7 +11,7 @@ export async function Cost({ kind, times = 1, note }: { kind: string; times?: nu
   if (w.unlimited) return <p className="cap">Стоимость {fmtCredits(need)}. Для админа бесплатно.</p>;
   const short = w.total < need;
   return (
-    <p className={`cap ${short ? "text-red-text" : ""}`}>
+    <p className={`cap ${short ? "text-red" : ""}`}>
       {note ?? "Стоимость"} {fmtCredits(need)} · у вас {fmtCredits(Math.max(0, w.total))}.{" "}
       {short ? (
         <Link href="/billing" className="link">

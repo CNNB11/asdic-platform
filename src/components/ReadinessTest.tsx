@@ -26,11 +26,13 @@ export function ReadinessTest() {
     <div className="grid gap-6">
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-3">
-          <span className="lbl">{onEmail ? "Почти готово" : `Вопрос ${step + 1} из ${total} · ${stage.title[0]} ${stage.ru}`}</span>
-          <span className="cap num">{onEmail ? "остался один шаг" : `осталось около ${Math.max(1, Math.ceil(((total - step) * 18) / 60))} мин`}</span>
+          <span className="cap">{onEmail ? "Почти готово" : `Вопрос ${step + 1} из ${total} · ${stage.title} · ${stage.ru}`}</span>
+          <span className="cap">{Math.round((done / total) * 100)}%</span>
         </div>
-        <div className="ln" style={{ "--v": `${Math.round((done / total) * 100)}%`, margin: 0 } as React.CSSProperties} aria-hidden="true">
-          <i />
+        <div className="flex gap-1" aria-hidden="true">
+          {QUESTIONS.map((x, i) => (
+            <span key={x.id} className="h-1 flex-1" style={{ background: i < done ? "var(--head)" : i === step ? "#555" : "var(--line)" }} />
+          ))}
         </div>
       </div>
 
@@ -46,7 +48,7 @@ export function ReadinessTest() {
                 key={o}
                 type="button"
                 onClick={() => pick(i)}
-                className={`opt w-full text-left text-[16px] text-head ${answers[q.id] === i ? "on" : ""}`}
+                className={`w-full rounded-[10px] border px-4 py-3 text-left text-[15px] transition-colors hover:border-[#777] ${answers[q.id] === i ? "border-head text-head" : "border-line text-text"}`}
               >
                 {o}
               </button>
@@ -54,8 +56,8 @@ export function ReadinessTest() {
           </div>
           {step > 0 && (
             <div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep((s) => s - 1)}>
-                Назад
+              <button type="button" className="cap hover:text-head" onClick={() => setStep((s) => s - 1)}>
+                ← Назад
               </button>
             </div>
           )}
@@ -73,20 +75,20 @@ export function ReadinessTest() {
             <input name="email" type="email" className="field" required autoComplete="email" placeholder="name@company.ru" />
           </label>
           <label className="flex items-start gap-3">
-            <input type="checkbox" name="consent_data" required className="check mt-0.5 flex-none" />
+            <input type="checkbox" name="consent_data" required className="mt-1 size-4 flex-none accent-white" />
             <span className="text-[14px] leading-[21px]">
               Даю согласие на обработку моей почты, чтобы сохранить результат теста. <Link className="link" href="/trust#data" target="_blank">Как мы храним данные</Link>
             </span>
           </label>
           <label className="flex items-start gap-3">
-            <input type="checkbox" name="consent_news" className="check mt-0.5 flex-none" />
+            <input type="checkbox" name="consent_news" className="mt-1 size-4 flex-none accent-white" />
             <span className="text-[14px] leading-[21px]">Хочу получать письма ASDIC™ о стратегии и новых инструментах, не чаще раза в месяц. Можно отказаться в любой момент.</span>
           </label>
           <ErrorNote text={state?.error} />
           <div className="flex flex-wrap items-center gap-4">
             <Submit pending="Считаю…">Показать результат</Submit>
-            <button type="button" className="btn btn-ghost" onClick={() => setStep(total - 1)}>
-              К вопросам
+            <button type="button" className="cap hover:text-head" onClick={() => setStep(total - 1)}>
+              ← К вопросам
             </button>
           </div>
         </form>

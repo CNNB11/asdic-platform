@@ -54,8 +54,6 @@ export const plans = pgTable("plans", {
   methodKey: text("method_key").notNull(),
   methodVersion: text("method_version").notNull(),
   title: text("title").notNull(),
-  /** Короткое имя клиента или компании: по нему консультант собирает планы в «Клиентах» */
-  client: text("client").notNull().default(""),
   company: text("company").notNull().default(""),
   pointA: text("point_a").notNull().default(""),
   pointB: text("point_b").notNull().default(""),

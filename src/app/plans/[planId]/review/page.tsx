@@ -46,7 +46,7 @@ export default async function ReviewPage({ params }: PageProps<"/plans/[planId]/
                   {open(it.id).length > 0 && (
                     <ul className="mt-2 grid gap-1">
                       {open(it.id).map((c) => (
-                        <li key={c.key} className="cap text-red-text">
+                        <li key={c.key} className="cap text-red">
                           ● {c.title}
                         </li>
                       ))}

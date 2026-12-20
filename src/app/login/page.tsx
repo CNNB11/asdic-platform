@@ -10,7 +10,7 @@ export default async function Page({ searchParams }: PageProps<"/login">) {
   const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : undefined;
   if (await currentUser()) redirect(next ?? "/home");
   return (
-    <AuthShell kicker="Вход" title="С возвращением" hint="Войдите, чтобы продолжить план.">
+    <AuthShell title="Вход">
       <AuthForm mode="login" action={login} next={next} />
     </AuthShell>
   );

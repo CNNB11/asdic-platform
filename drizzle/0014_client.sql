@@ -1,1 +1,0 @@
-ALTER TABLE "plans" ADD COLUMN "client" text DEFAULT '' NOT NULL;

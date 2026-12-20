@@ -106,7 +106,7 @@ export function Classifier({ redList }: { redList: { stage: string; items: strin
           )}
           <div className="flex flex-wrap gap-2">
             {(["yes", "no", "unsure"] as const).map((v) => (
-              <button key={v} type="button" onClick={() => setA({ ...a, [q.k]: v })} className={`chip ${a[q.k] === v ? "border-head bg-head text-bg" : ""}`}>
+              <button key={v} type="button" onClick={() => setA({ ...a, [q.k]: v })} className={`chip ${a[q.k] === v ? "border-head bg-head text-black" : ""}`}>
                 {{ yes: "Да", no: "Нет", unsure: "Не уверен" }[v]}
               </button>
             ))}
@@ -120,7 +120,7 @@ export function Classifier({ redList }: { redList: { stage: string; items: strin
           <span className="cap">Поднимает на ступень</span>
           {RAISE.map((r) => (
             <label key={r} className="flex items-start gap-2.5">
-              <input type="checkbox" checked={raise.includes(r)} onChange={() => toggle(raise, setRaise, r)} className="mt-1.5 accent-head" />
+              <input type="checkbox" checked={raise.includes(r)} onChange={() => toggle(raise, setRaise, r)} className="mt-1.5 accent-white" />
               <span>{r}</span>
             </label>
           ))}
@@ -130,7 +130,7 @@ export function Classifier({ redList }: { redList: { stage: string; items: strin
           <span className="cap">Опускает на ступень</span>
           {LOWER.map((r) => (
             <label key={r} className="flex items-start gap-2.5">
-              <input type="checkbox" checked={lower.includes(r)} onChange={() => toggle(lower, setLower, r)} className="mt-1.5 accent-head" />
+              <input type="checkbox" checked={lower.includes(r)} onChange={() => toggle(lower, setLower, r)} className="mt-1.5 accent-white" />
               <span>{r}</span>
             </label>
           ))}

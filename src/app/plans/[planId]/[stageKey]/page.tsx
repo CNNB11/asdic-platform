@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requirePlan } from "@/lib/access";
-import { planClosures, planItems, planSources } from "@/lib/data";
+import { planClosures, planItems } from "@/lib/data";
 import { planProgress } from "@/lib/progress";
 import { displayValue, itemTitle } from "@/method";
-import { ItemBadge, MODE_LABEL, ModeDot, OP_LABEL, fmtDate } from "@/components/ui";
+import { ItemBadge, ModeChip, ModeDot, OP_LABEL, fmtDate } from "@/components/ui";
 import { closeStage, recheckPages, reopenStage, startStageCheck } from "@/app/actions";
 import { withChecks } from "@/lib/checks";
 import { STAGE_CHECK_TEXT, stageCheck } from "@/lib/stagecheck";
@@ -15,14 +15,12 @@ import { PendingNote } from "@/components/Submit";
 import { Cost } from "@/components/Cost";
 import { Submit } from "@/components/Submit";
 import { capabilities } from "@/lib/ai/provider";
-import { wallet } from "@/lib/billing/credits";
-import { draftKind, estimate } from "@/lib/billing/tiers";
 
 
 export default async function StagePage({ params, searchParams }: PageProps<"/plans/[planId]/[stageKey]">) {
   const { planId, stageKey } = await params;
   const sp = await searchParams;
-  const { user, plan, method } = await requirePlan(planId);
+  const { plan, method } = await requirePlan(planId);
   const raw = await planItems(planId);
   const { items } = await withChecks(method, raw);
   const prog = planProgress(method, items, await planClosures(planId));
@@ -42,227 +40,148 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
   const pages = typeof sp.pages === "string" ? sp.pages.split("-").map(Number) : null;
   const canClose = st.complete && (!chk || chk.state === "ok");
 
-  const LETTER = "ASDIC"[idx] ?? stage.num;
-  const doneCount = st.sections.filter((s) => s.complete).length;
-  const w = await wallet(user.id);
-  const sourcesCount = (await planSources(planId)).length;
-  const price = (red: boolean, web: boolean) => `${estimate(draftKind(red, web))} кр.`;
-
   return (
-    <div className="grid gap-8">
-      {sp.added && <p className="note-ok">Добавлено записей: {String(sp.added)}. Они сделаны ИИ, поэтому проверьте их, прежде чем идти дальше.</p>}
-      <div className="stg">
-        <section className="min-w-0">
-          <div className="lbl">
-            Этап {LETTER} · {idx + 1} из {method.stages.length} · {stage.frame}
+    <div className="grid max-w-4xl gap-8">
+      {sp.added && (
+        <p className="card border-green/50 px-4 py-3 text-head">
+          Добавлено записей: {String(sp.added)}. Они сделаны ИИ, поэтому проверьте их, прежде чем идти дальше.
+        </p>
+      )}
+      <section>
+        <p className="cap">
+          Этап {idx + 1} из {method.stages.length} · {stage.frame}
+        </p>
+        <h1 className="mt-1">
+          {stage.title} <span className="text-muted">· {stage.titleRu}</span>
+        </h1>
+        <p className="mt-2 text-[22px] leading-[31px] text-head">{stage.question}</p>
+        <p className="prose-w mt-3">{stage.description}</p>
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
+          <div className="card p-4">
+            <div className="cap">ИИ</div>
+            <p className="mt-1">{stage.aiRole}</p>
           </div>
-          <h1 className="mt-2">{stage.titleRu ?? stage.title}</h1>
-          <p className="mt-2 max-w-[60ch] text-[19px] leading-[1.4]">{stage.question}</p>
-          <details className="mt-3">
-            <summary className="link cursor-pointer text-[14.5px]">Что делает ИИ и что решает человек</summary>
-            <p className="prose-w mut mt-3">{stage.description}</p>
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <div className="card p-4">
-                <div className="lbl">ИИ</div>
-                <p className="mt-1.5">{stage.aiRole}</p>
-              </div>
-              <div className="card p-4">
-                <div className="lbl flex items-center gap-2">
-                  <ModeDot mode="red" /> Человек
+          <div className="card border-red/50 p-4">
+            <div className="cap text-red">Человек</div>
+            <p className="mt-1">{stage.humanRole}</p>
+          </div>
+        </div>
+        {stage.errorCost && <p className="cap mt-3">Цена ошибки: {stage.errorCost}</p>}
+        {gaps.length > 0 && st.unlocked && (
+          <Link href={`${base}/profile`} className="card mt-5 block border-amber/60 px-4 py-3 text-head hover:bg-panel-2">
+            Сначала профиль компании: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Без него ИИ не делает черновики, чтобы не додумывать →
+          </Link>
+        )}
+        {!st.unlocked && (
+          <p className="card mt-5 border-amber/50 px-4 py-3">
+            Этап откроется, когда будет закрыт предыдущий. Пока его можно только посмотреть.
+          </p>
+        )}
+      </section>
+
+      <section className="grid gap-4">
+        <div className="flex items-baseline justify-between">
+          <h2>Уровни этапа</h2>
+          <span className="cap">
+            Закрыто {st.sections.filter((s) => s.complete).length} из {st.sections.length}
+          </span>
+        </div>
+        {st.sections.map((s) => {
+          const sec = s.section;
+          const pending = ops.filter((o) => o.sectionKey === sec.key && !o.itemId);
+          const red = sec.mode === "red";
+          return (
+            <div key={sec.key} className={`card p-5 ${red ? "border-red/40" : ""}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <ModeDot mode={sec.mode} />
+                  <h3>{sec.title}</h3>
                 </div>
-                <p className="mt-1.5">{stage.humanRole}</p>
-              </div>
-            </div>
-            {stage.errorCost && <p className="cap mt-3">Цена ошибки: {stage.errorCost}</p>}
-          </details>
-          {gaps.length > 0 && st.unlocked && (
-            <Link href={`${base}/profile`} className="note-warn mt-4 hover:border-head">
-              Сначала профиль компании: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Без него ИИ не делает черновики, чтобы не додумывать.
-            </Link>
-          )}
-          {!st.unlocked && <p className="note-warn mt-4">Этап откроется, когда будет закрыт предыдущий. Пока его можно только посмотреть.</p>}
-
-          <div className="mt-6">
-            {st.sections.map((s) => {
-              const sec = s.section;
-              const pending = ops.filter((o) => o.sectionKey === sec.key && !o.itemId);
-              const red = sec.mode === "red";
-              const optional = s.complete && sec.requirements.length === 0 && s.items.length === 0;
-              const waits = st.unlocked && !st.closure && !s.complete;
-              const state = s.complete
-                ? optional
-                  ? { cls: "", text: "Необязательно" }
-                  : { cls: "chip-ok", text: red ? "Подписано" : sec.mode === "green" ? "ИИ сделал сам" : "Принято" }
-                : !st.unlocked
-                  ? { cls: "", text: "Впереди" }
-                  : pending.length > 0
-                    ? { cls: "chip-draft", text: red ? "Варианты ИИ готовы" : "Черновик ИИ" }
-                    : s.unreviewed > 0
-                      ? { cls: "chip-draft", text: `Ждут проверки: ${s.unreviewed}` }
-                      : s.blocked > 0
-                        ? { cls: "chip-draft", text: `Открытые проверки: ${s.blocked}` }
-                        : red
-                          ? { cls: "chip-wait", text: s.items.length ? "Ждёт вашей подписи" : "Ждёт вашего решения" }
-                          : s.items.length === 0
-                            ? { cls: "", text: "Пусто" }
-                            : { cls: "", text: `Нужно ещё: ${s.needed}` };
-              const openNow = waits && (red || pending.length > 0 || s.unreviewed > 0 || s.blocked > 0 || sp.open === sec.key);
-              return (
-                <details key={sec.key} id={sec.key} className={`lv ${red && waits ? "lv-red" : ""} ${st.unlocked ? "" : "lv-ahead"}`} open={openNow || undefined}>
-                  <summary>
-                    <span className={`dot dot-${sec.mode} ${s.complete ? "is-done" : ""}`} title={MODE_LABEL[sec.mode]} />
-                    <span className="min-w-0">
-                      {sec.title}
-                      {waits && red && pending.length > 0 && <small>ИИ подготовил варианты и не выбирает</small>}
-                    </span>
-                    <span className={`chip ${state.cls}`}>{state.text}</span>
-                  </summary>
-                  <div className="lv-body">
-                    <p className="prose-w">{sec.description}</p>
-                    {s.reqs.length > 0 && (
-                      <ul className="grid gap-1 text-[14px]">
-                        {s.reqs.map((r) => (
-                          <li key={r.label} className="flex items-center gap-2">
-                            <span className={`dot ${r.ok ? "dot-done" : ""}`} style={r.ok ? undefined : { border: "1.5px solid var(--line-2)", borderRadius: 3 }} />
-                            {r.label}
-                            <span className="num dim">
-                              {r.have}/{r.min}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {s.items.length > 0 && (
-                      <ul className="lv-items">
-                        {s.items.map((it) => (
-                          <li key={it.id}>
-                            <Link href={`${base}/items/${it.id}`} className="link min-w-0 truncate">
-                              {itemTitle(sec, it.values)}
-                            </Link>
-                            <span className="flex shrink-0 items-center gap-2">
-                              {sec.fields.some((f) => f.key === "need") && it.values.need ? (
-                                <span className={`chip ${it.values.need === "skip" ? "line-through" : it.values.need === "need" ? "text-head" : ""}`}>{displayValue(sec, "need", it.values.need)}</span>
-                              ) : null}
-                              {it.openChecks > 0 && <span className="chip chip-draft">проверок: {it.openChecks}</span>}
-                              <ItemBadge red={red} status={it.reviewStatus} />
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {pending.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {pending.map((o) => (
-                          <Link key={o.id} href={`${base}/ops/${o.id}`} className={`btn btn-sm ${red ? "btn-red" : "btn-primary btn-plain"}`}>
-                            {OP_LABEL[o.kind]}: {red ? "открыть решение" : "проверить черновик"}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                    {st.unlocked && (
-                      <div className="flex flex-wrap gap-2">
-                        {red ? (
-                          <>
-                            <Link href={`${base}/s/${sec.key}/new`} className="btn btn-red">
-                              Записать решение
-                            </Link>
-                            <Link href={`${base}/s/${sec.key}/ai`} className="btn">
-                              Варианты от ИИ <small>{price(true, false)}</small>
-                            </Link>
-                            {webSearch && (
-                              <Link href={`${base}/s/${sec.key}/ai?web=1`} className="btn">
-                                С поиском в сети <small>{price(true, true)}</small>
-                              </Link>
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            <Link href={`${base}/s/${sec.key}/ai`} className="btn">
-                              {sec.ai?.cta ?? "Собрать с ИИ"} <small>{price(false, false)}</small>
-                            </Link>
-                            {webSearch && !sec.ai?.approvedOnly && (
-                              <Link href={`${base}/s/${sec.key}/ai?web=1`} className="btn">
-                                С поиском в сети <small>{price(false, true)}</small>
-                              </Link>
-                            )}
-                            {(sec.manualVariants ?? [{ label: "Сделаю сам", preset: {} }]).map((v) => (
-                              <Link key={v.label} href={`${base}/s/${sec.key}/new?${new URLSearchParams(v.preset)}`} className="btn">
-                                {v.label} <small>0</small>
-                              </Link>
-                            ))}
-                          </>
-                        )}
-                      </div>
-                    )}
-                    {red && st.unlocked && <p className="text-[14px]">ИИ может предложить варианты, но не выбирает. Решение подписываете вы.</p>}
-                  </div>
-                </details>
-              );
-            })}
-          </div>
-        </section>
-
-        <aside className="grid content-start gap-3.5">
-          <div className="card card-p">
-            <div className="lbl">Этап</div>
-            <h2 className="mt-2">
-              Принято {doneCount} из {st.sections.length}
-            </h2>
-            <div className="ln" style={{ ["--v" as string]: `${st.sections.length ? Math.round((doneCount / st.sections.length) * 100) : 0}%` }}>
-              <i />
-              <div className="tk">
-                <span>0</span>
-                <span>{Math.round(st.sections.length / 2)}</span>
-                <span>{st.sections.length}</span>
-              </div>
-            </div>
-            <div className="kv mt-3.5">
-              <div>
-                <span>
-                  <ModeDot mode="red" />
-                  Решаете вы
+                <span className={`chip ${s.complete ? "border-head text-head" : ""}`}>
+                  {s.complete ? (sec.requirements.length === 0 && s.items.length === 0 ? "Необязательно" : "Закрыт") : s.needed > 0 ? `Нужно ещё: ${s.needed}` : s.unreviewed ? `Ждут проверки: ${s.unreviewed}` : s.blocked ? `Открытые проверки: ${s.blocked}` : "Нужно утвердить"}
                 </span>
-                <b>{st.color.red}</b>
               </div>
-              <div>
-                <span>
-                  <ModeDot mode="yellow" />
-                  Проверяете
-                </span>
-                <b>{st.color.yellow}</b>
+              <p className="prose-w mt-2">{sec.description}</p>
+              <div className="mt-2">
+                <ModeChip mode={sec.mode} />
               </div>
-              <div>
-                <span>
-                  <ModeDot mode="green" />
-                  ИИ сам
-                </span>
-                <b>{st.color.green}</b>
-              </div>
+              {s.reqs.length > 0 && (
+                <ul className="mt-3 grid gap-1">
+                  {s.reqs.map((r) => (
+                    <li key={r.label} className="cap flex items-center gap-2">
+                      <span className={r.ok ? "text-green" : ""}>{r.ok ? "✓" : "○"}</span> {r.label} ({r.have}/{r.min})
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {s.items.length > 0 && (
+                <ul className="mt-4 grid gap-1.5 border-t border-line pt-3">
+                  {s.items.map((it) => (
+                    <li key={it.id} className="flex items-center justify-between gap-3">
+                      <Link href={`${base}/items/${it.id}`} className="link truncate">
+                        {itemTitle(sec, it.values)}
+                      </Link>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {sec.fields.some((f) => f.key === "need") && it.values.need ? (
+                          <span className={`chip ${it.values.need === "skip" ? "line-through" : it.values.need === "need" ? "text-head" : ""}`}>{displayValue(sec, "need", it.values.need)}</span>
+                        ) : null}
+                        {it.openChecks > 0 && <span className="cap text-amber">проверок: {it.openChecks}</span>}
+                        <ItemBadge red={red} status={it.reviewStatus} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {pending.length > 0 && (
+                <div className="mt-3 grid gap-1.5">
+                  {pending.map((o) => (
+                    <Link key={o.id} href={`${base}/ops/${o.id}`} className="chip w-fit border-amber/60 text-head">
+                      {OP_LABEL[o.kind]} ждёт решения
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {st.unlocked && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {red ? (
+                    <>
+                      <Link href={`${base}/s/${sec.key}/ai`} className="btn">
+                        Варианты от ИИ
+                      </Link>
+                      {webSearch && (
+                        <Link href={`${base}/s/${sec.key}/ai?web=1`} className="btn">
+                          Варианты с поиском в интернете
+                        </Link>
+                      )}
+                      <Link href={`${base}/s/${sec.key}/new`} className="btn btn-red">
+                        Записать решение самому
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      {(sec.manualVariants ?? [{ label: "Заполнить вручную", preset: {} }]).map((v) => (
+                        <Link key={v.label} href={`${base}/s/${sec.key}/new?${new URLSearchParams(v.preset)}`} className="btn">
+                          {v.label}
+                        </Link>
+                      ))}
+                      <Link href={`${base}/s/${sec.key}/ai`} className="btn">
+                        {sec.ai?.cta ?? "Черновик из источников"}
+                      </Link>
+                      {webSearch && !sec.ai?.approvedOnly && (
+                        <Link href={`${base}/s/${sec.key}/ai?web=1`} className="btn">
+                          {sec.ai?.cta ? `${sec.ai.cta} с поиском в интернете` : "Черновик из интернета"}
+                        </Link>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
-          </div>
-          <div className="card card-p">
-            <div className="lbl">Кредиты</div>
-            <h2 className="num mt-2">{w.unlimited ? "без лимита" : Math.max(0, w.total)}</h2>
-            <p className="mut mt-1 text-[14.5px]">Цена написана на каждой кнопке ИИ. Кредиты списываются только при успехе.</p>
-          </div>
-          <div className="card card-p">
-            <div className="lbl">На чём основано</div>
-            <div className="kv mt-3">
-              <div>
-                Источники плана<b>{sourcesCount}</b>
-              </div>
-              <div>
-                Профиль компании<b>{gaps.length ? "не заполнен" : "заполнен"}</b>
-              </div>
-            </div>
-            <Link href={`${base}/sources`} className="link mt-3 inline-block text-[14.5px]">
-              Открыть источники
-            </Link>
-          </div>
-        </aside>
-      </div>
+          );
+        })}
+      </section>
       {chk && st.unlocked && (
-        <section id="check" className={`card grid max-w-4xl gap-3 p-6 ${chk.redOpen ? "border-red/60" : ""}`}>
+        <section id="check" className={`card grid gap-3 p-6 ${chk.state === "ok" ? "border-green/50" : chk.redOpen ? "border-red/60" : "border-amber/50"}`}>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h3>Проверка фактов и противоречий</h3>
             {chk.op && <span className="cap">последняя: {fmtDate(chk.op.createdAt)}</span>}
@@ -302,7 +221,7 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
         </section>
       )}
       {st.unlocked && (
-        <section className={`card max-w-4xl p-6 ${st.closure ? "" : canClose ? "border-red/60" : ""}`}>
+        <section className={`card p-6 ${st.closure ? "" : st.complete ? "border-red/60" : ""}`}>
           {st.closure ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p>
@@ -314,7 +233,7 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
             </div>
           ) : canClose ? (
             <form action={closeStage.bind(null, planId, stageKey)} className="grid gap-3">
-              <h3>Закрыть этап «{stage.titleRu ?? stage.title}»</h3>
+              <h3>Закрыть этап {stage.title}</h3>
               <p className="prose-w">Все уровни выполнены. Переход к следующему этапу делает человек: закрывая этап, вы подтверждаете, что выводы проверены и на них можно опираться.</p>
               <textarea name="note" className="field" rows={2} placeholder="Комментарий к закрытию (необязательно)" />
               <div>

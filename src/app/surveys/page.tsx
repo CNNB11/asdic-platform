@@ -38,7 +38,7 @@ export default async function SurveysPage() {
           <div className="mt-6 grid gap-3">
             {list.length === 0 && <p>Анкет пока нет. Создайте первую ниже.</p>}
             {list.map((s) => (
-              <Link key={s.id} href={`/surveys/${s.id}/results`} className="card flex flex-wrap items-center justify-between gap-4 p-4 hover:border-line-2">
+              <Link key={s.id} href={`/surveys/${s.id}/results`} className="card flex flex-wrap items-center justify-between gap-4 p-4 hover:border-[#444]">
                 <div>
                   <div className="text-head">{s.title}</div>
                   <div className="cap">

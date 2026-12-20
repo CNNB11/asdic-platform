@@ -1,201 +1,97 @@
 import Link from "next/link";
 import { requirePlan } from "@/lib/access";
-import { planClosures, planItems } from "@/lib/data";
+import { planClosures, planItems, planSources } from "@/lib/data";
 import { planProgress } from "@/lib/progress";
 import { setDepth } from "@/app/actions";
 import { profileGaps } from "@/lib/profile";
 import { withChecks } from "@/lib/checks";
 import { DEPTHS, DepthChoice } from "@/components/DepthChoice";
 import { Submit } from "@/components/Submit";
-import { AsdicLockup } from "@/components/Mark";
 import { ModeDot } from "@/components/ui";
 
-const LETTERS = "ASDIC";
-
-/** План: прямой путь из точки A в точку B через пять этапов. Нажатие на этап показывает его состав справа. */
-export default async function Overview({ params, searchParams }: PageProps<"/plans/[planId]">) {
+export default async function Overview({ params }: PageProps<"/plans/[planId]">) {
   const { planId } = await params;
-  const sp = await searchParams;
   const { plan, method } = await requirePlan(planId);
-  const items = await planItems(planId);
+  const [items, sources] = await Promise.all([planItems(planId), planSources(planId)]);
   const prog = planProgress(method, (await withChecks(method, items)).items, await planClosures(planId));
   const cur = prog.current;
   const gaps = profileGaps(plan);
-  const base = `/plans/${planId}`;
-
-  const all = prog.stages.flatMap((s) => s.sections);
-  const accepted = all.filter((s) => s.complete).length;
-  const open = prog.stages.filter((s) => s.unlocked && !s.closure);
-  const decide = open.flatMap((s) => s.sections.filter((x) => x.section.mode === "red" && !x.complete));
-  const drafts = open.reduce((n, s) => n + s.unreviewed, 0);
-  const curIdx = Math.max(0, prog.stages.findIndex((s) => s.stage.key === cur.stage.key));
-  // Линия пути дорисована до текущего этапа: между пятью точками четыре отрезка
-  const pathShare = prog.stages.length > 1 ? Math.min(1, (curIdx + (cur.closure ? 1 : 0)) / (prog.stages.length - 1)) : 0;
-
-  const picked = prog.stages.find((s) => s.stage.key === sp.s) ?? cur;
-  const pIdx = prog.stages.indexOf(picked);
-  const pDone = picked.sections.filter((s) => s.complete).length;
-  const count = (m: string) => picked.sections.filter((s) => s.section.mode === m).length;
-  const who = plan.client.trim() || plan.title;
-
   return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3.5">
-            <AsdicLockup size={22} />
-            <span className="lbl">
-              версия метода {plan.methodVersion} · {plan.depth === "deep" ? "глубокая" : "стандарт"}
-            </span>
+    <div className="grid max-w-4xl gap-10">
+      <section>
+        <p className="cap">Обзор</p>
+        <h1 className="mt-1">{plan.title}</h1>
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <div className="card p-5">
+            <div className="cap">Точка A · где бизнес сейчас</div>
+            <p className="mt-2 whitespace-pre-wrap text-head">{plan.pointA || "Не описана"}</p>
           </div>
-          <h1 className="mt-2.5">{who}</h1>
-          {who !== plan.title && <p className="mut mt-1">{plan.title}</p>}
+          <div className="card border-red/60 p-5">
+            <div className="cap">Точка B · куда хотим прийти</div>
+            <p className="mt-2 whitespace-pre-wrap text-head">{plan.pointB || "Не описана"}</p>
+          </div>
         </div>
-        <span className="flex-1" />
-        <Link href={`${base}/documents`} className="btn btn-sm">
-          Собрать документ
-        </Link>
-      </div>
-
-      {gaps.length > 0 && (
-        <Link href={`${base}/profile`} className="note-warn mt-3 hover:border-head">
-          Профиль компании не заполнен: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Без этого ИИ не делает черновики, чтобы не додумывать.
-        </Link>
-      )}
-
-      <div className="plang">
-        <section className="card card-p flex flex-col">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="min-w-0">
-              <div className="lbl">Точка A · сейчас</div>
-              <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap">{plan.pointA || "Не описана"}</p>
-            </div>
-            <div className="min-w-0 sm:text-right">
-              <div className="lbl">Точка B · цель</div>
-              <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap">{plan.pointB || "Не описана"}</p>
-            </div>
-          </div>
-          <div className="path5" style={{ ["--v" as string]: pathShare }}>
-            {prog.stages.map((s, i) => {
-              const done = s.sections.filter((x) => x.complete).length;
-              const share = s.sections.length ? Math.round((done / s.sections.length) * 100) : 0;
-              return (
-                <Link
-                  key={s.stage.key}
-                  href={`${base}?s=${s.stage.key}`}
-                  scroll={false}
-                  className={`st ${s === picked ? "on" : ""} ${s.unlocked ? "" : "locked"}`}
-                  style={{ ["--p" as string]: s.closure ? 100 : share }}
-                  aria-label={`${s.stage.titleRu ?? s.stage.title}: принято ${done} из ${s.sections.length}`}
-                  aria-current={s === picked ? "true" : undefined}
-                >
-                  <span className="ring">
-                    <span>{LETTERS[i] ?? s.stage.num}</span>
-                  </span>
-                  <b>{s.stage.titleRu ?? s.stage.title}</b>
-                  <small>
-                    {done} из {s.sections.length}
-                  </small>
-                </Link>
-              );
-            })}
-          </div>
-          <div className="mut mb-4 flex flex-wrap gap-2 text-[14px]">
-            <span>
-              Принято {accepted} из {all.length} уровней
-            </span>
-            <span className="flex-1" />
-            <Link href={`${base}/profile`} className="link">
-              Профиль компании и точки A и B
-            </Link>
-          </div>
-          {decide.length > 0 || drafts > 0 ? (
-            <div className={`pcore mt-auto ${decide.length ? "pcore-red" : ""}`}>
-              <span className={`dot ${decide.length ? "dot-red" : "dot-yellow"}`} />
-              <div className="min-w-0">
-                <h3>
-                  {decide.length
-                    ? `${decide.length} ${ru(decide.length, "решение ждёт", "решения ждут", "решений ждут")} вас`
-                    : `${drafts} ${ru(drafts, "черновик ждёт", "черновика ждут", "черновиков ждут")} проверки`}
-                </h3>
-                {decide.length > 0 && drafts > 0 && (
-                  <div className="mut text-[14px]">
-                    и {drafts} {ru(drafts, "черновик", "черновика", "черновиков")} на проверке
-                  </div>
-                )}
-              </div>
-              <span className="flex-1" />
-              {decide.length > 0 && (
-                <Link href={`${base}/s/${decide[0].section.key}/new`} className="btn btn-red btn-sm">
-                  Решить
-                </Link>
-              )}
-              {drafts > 0 && (
-                <Link href={`${base}/review`} className="btn btn-sm">
-                  Проверка <small>{drafts}</small>
-                </Link>
-              )}
-            </div>
-          ) : (
-            <div className="pcore mt-auto">
-              <span className="dot dot-done" />
-              <div className="min-w-0">
-                <h3>{cur.closure ? "Все этапы закрыты" : cur.complete ? "Этап выполнен: закройте его" : "Сейчас вас ничего не ждёт"}</h3>
-                <div className="mut text-[14px]">
-                  {cur.closure ? "Можно собрать документ или начать новый круг." : cur.complete ? "Переход к следующему этапу подтверждает человек." : `Осталось уровней в этапе: ${cur.remaining}.`}
-                </div>
-              </div>
-              <span className="flex-1" />
-              <Link href={`${base}/${cur.stage.key}`} className="btn btn-primary">
-                Открыть этап
-              </Link>
-            </div>
-          )}
-        </section>
-
-        <section className="card card-p" aria-live="polite">
-          <div className="lbl">
-            Этап {LETTERS[pIdx]} · {pIdx + 1} из {prog.stages.length} · {picked.closure ? "пройден" : !picked.unlocked ? "впереди" : "в работе"}
-          </div>
-          <h2 className="mt-2 text-[30px]">{picked.stage.titleRu ?? picked.stage.title}</h2>
-          <div className="ln" style={{ ["--v" as string]: `${picked.sections.length ? Math.round((pDone / picked.sections.length) * 100) : 0}%` }}>
-            <i />
-          </div>
-          <div className="mut flex flex-wrap items-center gap-x-4 gap-y-1 text-[14.5px]">
-            <span className="inline-flex items-center gap-2">
-              <ModeDot mode="red" />
-              {count("red")} решаете
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <ModeDot mode="yellow" />
-              {count("yellow")} проверяете
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <ModeDot mode="green" />
-              {count("green")} ИИ сам
-            </span>
-          </div>
-          <ul className="lvs">
-            {picked.sections.map((x) => {
-              const waits = picked.unlocked && !picked.closure && !x.complete && (x.section.mode === "red" || x.unreviewed > 0);
-              return (
-                <li key={x.section.key} className={x.complete ? "" : waits ? "wait" : "ahead"}>
-                  <span className={`dot dot-${x.section.mode} ${x.complete ? "is-done" : ""}`} />
-                  <span className="min-w-0 truncate">{x.section.title}</span>
-                  <em>{x.complete ? "принято" : waits ? "ждёт вас" : "впереди"}</em>
-                </li>
-              );
-            })}
-          </ul>
-          <Link href={`${base}/${picked.stage.key}`} className={`btn w-full ${picked === cur ? "btn-primary" : ""}`}>
-            {picked.unlocked ? "Открыть этап" : "Посмотреть этап"}
+        {gaps.length > 0 ? (
+          <Link href={`/plans/${planId}/profile`} className="card mt-4 block border-amber/60 px-4 py-3 text-head hover:bg-panel-2">
+            Профиль компании не заполнен: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Без этого ИИ не делает черновики, чтобы не додумывать →
           </Link>
-        </section>
-      </div>
+        ) : (
+          <Link href={`/plans/${planId}/profile`} className="link cap mt-3 inline-block">
+            Профиль компании и точки A и B: изменить
+          </Link>
+        )}
+      </section>
 
-      <details className="card card-p mt-4">
-        <summary className="cursor-pointer">
-          Глубина стратегии: {DEPTHS.find((d) => d.v === plan.depth)?.t ?? "Стандарт"} <span className="mut">· изменить</span>
+      <section className="card p-6">
+        <div className="cap">Следующий шаг</div>
+        <h3 className="mt-1">
+          {cur.closure ? "Все этапы закрыты" : cur.complete ? `${cur.stage.title} выполнен: закройте этап` : `Продолжить ${cur.stage.title}`}
+        </h3>
+        <p className="mt-1">
+          {cur.closure
+            ? "Можно собрать документы этапов или начать новый круг."
+            : cur.complete
+            ? "Требования выполнены. Переход к следующему этапу подтверждает человек."
+            : `Осталось закрыть уровней: ${cur.remaining}${cur.unreviewed ? `, ждут проверки: ${cur.unreviewed}` : ""}${cur.blocked ? `, с открытыми проверками: ${cur.blocked}` : ""}.`}
+        </p>
+        <Link href={`/plans/${planId}/${cur.stage.key}`} className="btn btn-primary mt-4">
+          Открыть этап
+        </Link>
+      </section>
+
+      <section>
+        <h2>Путь A → B</h2>
+        <div className="mt-4 grid gap-3">
+          {prog.stages.map((s) => (
+            <Link key={s.stage.key} href={`/plans/${planId}/${s.stage.key}`} className={`card flex flex-wrap items-center gap-4 p-4 hover:border-[#444] ${s.unlocked ? "" : "opacity-60"}`}>
+              <span className="cap w-6">{s.stage.num}</span>
+              <div className="min-w-40 flex-1">
+                <div className="text-head">
+                  {s.stage.title} <span className="cap">· {s.stage.titleRu}</span>
+                </div>
+                <div className="cap">{s.stage.frame}</div>
+              </div>
+              <div className="flex gap-1.5">
+                {s.sections.map((x) => (
+                  <span key={x.section.key} className={x.complete ? "opacity-100" : "opacity-35"}>
+                    <ModeDot mode={x.section.mode} title={`${x.section.title}: ${x.complete ? "закрыт" : "не закрыт"}`} />
+                  </span>
+                ))}
+              </div>
+              <span className="cap w-36 text-right">
+                {s.closure ? `Закрыт · ${s.closure.closedBy}` : !s.unlocked ? "Откроется позже" : s.complete ? "Выполнен, ждёт закрытия" : `Осталось ${s.remaining} из ${s.sections.length}`}
+              </span>
+            </Link>
+          ))}
+        </div>
+        <p className="cap mt-3">
+          <ModeDot mode="red" /> решает человек · <ModeDot mode="yellow" /> ИИ делает, человек проверяет · <ModeDot mode="green" /> выборочная проверка. Яркая точка: уровень закрыт. Источников в плане: {sources.length}.
+        </p>
+      </section>
+
+      <details className="card p-6">
+        <summary className="cursor-pointer text-head">
+          Глубина стратегии: {DEPTHS.find((d) => d.v === plan.depth)?.t ?? "Стандарт"} <span className="cap">· изменить</span>
         </summary>
         <form action={setDepth.bind(null, planId)} className="mt-5 grid gap-4">
           <DepthChoice value={plan.depth} />
@@ -205,12 +101,7 @@ export default async function Overview({ params, searchParams }: PageProps<"/pla
           </div>
         </form>
       </details>
+
     </div>
   );
-}
-
-function ru(n: number, one: string, few: string, many: string) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
 }

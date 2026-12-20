@@ -28,7 +28,7 @@ export default async function SendPage({ params, searchParams }: PageProps<"/sur
   const by = (s: string) => recips.filter((r) => r.status === s).length;
   return (
     <div className="grid gap-6">
-      {typeof sp.err === "string" && <p className="note-err">{ERR[sp.err] ?? sp.err}</p>}
+      {typeof sp.err === "string" && <p className="rounded-lg border border-red/50 bg-red/10 px-3 py-2 text-sm text-head">{ERR[sp.err] ?? sp.err}</p>}
       {sp.sent && (
         <p className="rounded-lg border border-line px-3 py-2 text-sm text-head">
           {sp.kind === "reminder" ? "Напоминаний" : "Писем"} отправлено: {String(sp.sent)}
@@ -122,7 +122,7 @@ export default async function SendPage({ params, searchParams }: PageProps<"/sur
                     <td className="pr-3" title={r.error ?? ""}>
                       {STATUS[r.status] ?? r.status}
                       {r.reminders ? ` · напоминаний ${r.reminders}` : ""}
-                      {r.error ? <span className="cap block text-red-text">{r.error.slice(0, 80)}</span> : null}
+                      {r.error ? <span className="cap block text-red">{r.error.slice(0, 80)}</span> : null}
                     </td>
                     <td className="cap pr-3">{fmtDate(r.sentAt)}</td>
                     <td className="text-right">

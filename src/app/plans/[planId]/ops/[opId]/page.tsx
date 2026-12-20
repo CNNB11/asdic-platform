@@ -186,7 +186,7 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
             {r.items.map((it, i) => (
               <div key={i} className="card grid gap-4 p-5 has-[[name=pick]:checked]:border-head/60">
                 <label className="flex cursor-pointer items-start gap-3">
-                  <input type="checkbox" name="pick" value={i} defaultChecked className="mt-1.5 size-4 shrink-0 accent-head" />
+                  <input type="checkbox" name="pick" value={i} defaultChecked className="mt-1.5 size-4 shrink-0 accent-white" />
                   <h3>{itemTitle(section, it.values)}</h3>
                 </label>
                 <div className="grid gap-4">
@@ -202,7 +202,7 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
                     );
                   })}
                 </div>
-                {it.evidence.length === 0 && <p className="cap text-amber-text">Без цитат из источников: проверьте факты сами.</p>}
+                {it.evidence.length === 0 && <p className="cap text-amber">Без цитат из источников: проверьте факты сами.</p>}
               </div>
             ))}
             <div className="flex flex-wrap gap-3">
@@ -246,7 +246,7 @@ export default async function OpPage({ params }: PageProps<"/plans/[planId]/ops/
               return (
                 <div key={c.field} className="card grid gap-3 p-5 has-[[name=pick]:checked]:border-head/60">
                   <label className="flex cursor-pointer items-start gap-3">
-                    <input type="checkbox" name="pick" value={c.field} defaultChecked className="mt-1.5 size-4 shrink-0 accent-head" />
+                    <input type="checkbox" name="pick" value={c.field} defaultChecked className="mt-1.5 size-4 shrink-0 accent-white" />
                     <h3>{label(c.field)}</h3>
                   </label>
                   <div className="grid gap-3 md:grid-cols-2">

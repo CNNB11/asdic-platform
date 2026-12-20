@@ -87,7 +87,7 @@ export default async function TeamPage({ params }: PageProps<"/plans/[planId]/te
                   ["missing", "Нет"],
                 ].map(([v, l]) => (
                   <label key={v} className="flex items-center gap-1.5">
-                    <input type="radio" name={`s_${r.key}`} value={v} defaultChecked={t?.status === v} className="accent-head" /> {l}
+                    <input type="radio" name={`s_${r.key}`} value={v} defaultChecked={t?.status === v} className="accent-white" /> {l}
                   </label>
                 ))}
               </span>

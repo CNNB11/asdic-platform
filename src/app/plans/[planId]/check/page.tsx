@@ -11,7 +11,7 @@ import { estimate, fmtCredits } from "@/lib/billing/tiers";
 
 const SEV = { high: "Красный вопрос", medium: "Заметно", low: "Мелочь" };
 const KIND = { contradiction: "Противоречие", fact: "Факт не подтверждён", relevance: "Не про эту компанию" };
-const SEV_CLS = { high: "text-red-text border-red/60", medium: "text-amber-text border-amber/60", low: "text-muted border-line" };
+const SEV_CLS = { high: "text-red border-red/60", medium: "text-amber border-amber/60", low: "text-muted border-line" };
 
 /** Противоречия в плане: каждое открывается окном, где видно обе записи и можно исправить */
 export default async function CheckPage({ params, searchParams }: PageProps<"/plans/[planId]/check">) {
@@ -83,7 +83,7 @@ export default async function CheckPage({ params, searchParams }: PageProps<"/pl
                   <li key={c.id}>
                     <Link href={`/plans/${planId}/decide/${op!.id}/${c.id}`} className="card grid w-full gap-1.5 border border-red/70 p-4 text-left hover:bg-panel-2">
                       <span className="flex flex-wrap items-start gap-3">
-                        <span className="chip shrink-0 text-red-text">{SEV.high}</span>
+                        <span className="chip shrink-0 text-red">{SEV.high}</span>
                         {c.kind && <span className="chip shrink-0">{KIND[c.kind]}</span>}
                         <span className="text-head">{c.title}</span>
                       </span>
@@ -167,7 +167,7 @@ export default async function CheckPage({ params, searchParams }: PageProps<"/pl
                 {done.map((c) => (
                   <li key={c.id}>
                     <span className="text-head">{c.title}</span> <span className="cap">· {c.status === "fixed" ? "исправлено" : "оставлено"} · {c.note}</span>
-                    {c.signed && <span className="cap text-red-text"> · подписал(а) {c.signed.by}, {fmtDate(c.signed.at)}</span>}
+                    {c.signed && <span className="cap text-red"> · подписал(а) {c.signed.by}, {fmtDate(c.signed.at)}</span>}
                   </li>
                 ))}
               </ul>

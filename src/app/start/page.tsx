@@ -3,8 +3,10 @@ import { redirect } from "next/navigation";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { currentUser } from "@/lib/auth";
+import { createPlan } from "@/app/actions";
 import { TopBar } from "@/components/TopBar";
-import { NewPlanForm } from "@/components/NewPlanForm";
+import { Submit } from "@/components/Submit";
+import { DepthChoice } from "@/components/DepthChoice";
 import { stageInfo } from "@/lib/readiness";
 
 /** Вход в план из результата теста: создать план и сразу открыть рекомендованный этап */
@@ -21,35 +23,61 @@ export default async function StartPage({ searchParams }: PageProps<"/start">) {
   const plans = await db.select().from(schema.plans).where(eq(schema.plans.ownerId, user.id)).orderBy(desc(schema.plans.updatedAt));
   return (
     <>
-      <TopBar userName={user.name}>
-        <div className="crumbs">
-          <span>ASDIC™</span>
-          <span>/</span>
-          <b>Новый план</b>
-        </div>
-      </TopBar>
-      <main className="page grid gap-8">
+      <TopBar userName={user.name} />
+      <main className="mx-auto grid max-w-3xl gap-8 px-4 py-10 md:px-6">
         <div className="grid gap-3">
-          <span className="lbl">По результату теста</span>
-          <h1>Начнём с этапа «{stage.ru}»</h1>
-          <p className="prose-w mut">
-            {stage.question} Этапы идут по порядку. Если этап раньше уже понятен, вы закроете его быстро, а в нужный попадёте сразу после создания плана.
+          <span className="cap">По результату теста</span>
+          <h1 className="text-[32px] leading-[38px]">Начнём с этапа {stage.title}</h1>
+          <p className="prose-w">
+            {stage.ru}: {stage.question.toLowerCase()} Этапы идут по порядку. Если этап раньше уже понятен, вы закроете его быстро, а в {stage.title} попадёте сразу после создания плана.
           </p>
         </div>
         {plans.length > 0 && (
           <section className="grid gap-3">
             <h3>Открыть в существующем плане</h3>
-            <div className="list-rows card px-5">
-              {plans.map((p) => (
-                <Link key={p.id} href={`/plans/${p.id}/${stage.key}`} className="justify-between hover:text-head">
-                  <span className="min-w-0 truncate">{p.title}</span>
-                  <span className="btn btn-sm">Открыть этап</span>
-                </Link>
-              ))}
-            </div>
+            {plans.map((p) => (
+              <Link key={p.id} href={`/plans/${p.id}/${stage.key}`} className="card flex items-center justify-between gap-4 p-4 hover:border-[#444]">
+                <span className="text-head">{p.title}</span>
+                <span className="cap">{stage.title} →</span>
+              </Link>
+            ))}
           </section>
         )}
-        <NewPlanForm startStage={stage.key} title={plans.length ? "Или новый план" : "Ваш первый план"} />
+        <section className="card p-6">
+          <h3>{plans.length ? "Или новый план" : "Ваш первый план"}</h3>
+          <form action={createPlan} className="mt-5 grid gap-4">
+            <input type="hidden" name="startStage" value={stage.key} />
+            <label className="grid gap-1.5">
+              <span className="text-head">Название плана</span>
+              <input name="title" className="field" placeholder="Например: Рост продаж 2027" required />
+            </label>
+            <label className="grid gap-1.5">
+              <span className="text-head">Компания</span>
+              <span className="cap">Кто вы, что продаёте, где работаете. Две-три фразы.</span>
+              <textarea name="company" className="field" rows={3} />
+            </label>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="grid gap-1.5">
+                <span className="text-head">Точка A</span>
+                <span className="cap">Где бизнес сейчас: цифры, главные проблемы.</span>
+                <textarea name="pointA" className="field" rows={4} />
+              </label>
+              <label className="grid gap-1.5">
+                <span className="text-head">Точка B</span>
+                <span className="cap">Куда хотите прийти и к какому сроку.</span>
+                <textarea name="pointB" className="field" rows={4} />
+              </label>
+            </div>
+            <div className="grid gap-1.5">
+              <span className="text-head">Глубина стратегии</span>
+              <span className="cap">Можно поменять в любой момент, ничего не потеряется.</span>
+              <DepthChoice value="standard" />
+            </div>
+            <div>
+              <Submit>Создать план и открыть {stage.title}</Submit>
+            </div>
+          </form>
+        </section>
       </main>
     </>
   );

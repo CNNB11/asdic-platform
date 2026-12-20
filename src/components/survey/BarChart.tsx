@@ -33,7 +33,7 @@ export function BarChart({ bars, base, series, mine }: { bars: ChartBar[]; base:
           ))}
         <span className="ml-auto flex gap-1" role="group" aria-label="Показывать">
           {(["pct", "n"] as const).map((m) => (
-            <button key={m} type="button" onClick={() => setMode(m)} className={`chip ${mode === m ? "border-line-2 text-head" : ""}`}>
+            <button key={m} type="button" onClick={() => setMode(m)} className={`chip ${mode === m ? "border-[#666] text-head" : ""}`}>
               {m === "pct" ? "%" : "шт."}
             </button>
           ))}

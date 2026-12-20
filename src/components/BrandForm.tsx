@@ -17,7 +17,7 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
         <div className="grid gap-2 sm:grid-cols-2">
           {THEMES.map((t) => (
             <label key={t.key} className="card flex cursor-pointer gap-3 p-3 has-[:checked]:border-head">
-              <input type="radio" name="theme" value={t.key} defaultChecked={current === t.key} className="mt-1 accent-head" />
+              <input type="radio" name="theme" value={t.key} defaultChecked={current === t.key} className="mt-1 accent-white" />
               <span className="grid gap-1">
                 <span className="flex items-center gap-2 text-head">
                   <i className="inline-block size-3 rounded-full" style={{ background: t.accent === "#141414" ? "#f4f4f2" : t.accent }} />
@@ -29,7 +29,7 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
           ))}
         </div>
         <label className="flex items-start gap-2 cap">
-          <input type="checkbox" name="autoStyle" defaultChecked={brand.autoStyle !== false} className="mt-0.5 accent-head" />
+          <input type="checkbox" name="autoStyle" defaultChecked={brand.autoStyle !== false} className="mt-0.5 accent-white" />
           <span>
             Взять цвета и шрифты из фирменного стиля плана.{" "}
             {hasBoard ? "Утверждённый бренд-борд есть: документ будет в его цветах и шрифтах." : "Утверждённого бренд-борда пока нет, будут цвета темы."}
@@ -49,7 +49,7 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
           <input type="file" name="logo" accept="image/png,image/jpeg,image/svg+xml" className="field" />
           {logoUrl && (
             <span className="flex items-center gap-2 cap">
-              <input type="checkbox" name="removeLogo" className="accent-head" /> Убрать логотип
+              <input type="checkbox" name="removeLogo" className="accent-white" /> Убрать логотип
             </span>
           )}
         </label>
@@ -57,7 +57,7 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
           <span className="text-head">Цвет акцента</span>
           <span className="cap">Полоса на обложке, заголовки разделов и графики. Без галочки цвет берётся из фирменного стиля или темы.</span>
           <span className="flex items-center gap-3">
-            <input type="checkbox" name="customAccent" defaultChecked={!!brand.accent} className="size-4 accent-head" aria-label="Свой цвет" />
+            <input type="checkbox" name="customAccent" defaultChecked={!!brand.accent} className="size-4 accent-white" aria-label="Свой цвет" />
             <input type="color" name="accent" defaultValue={brand.accent ?? "#1f3a5f"} className="h-10 w-24 cursor-pointer rounded border border-line bg-transparent" />
             <span className="cap">свой цвет</span>
           </span>
@@ -77,7 +77,7 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
       </label>
       <fieldset className={`card grid gap-3 p-4 ${paid ? "" : "opacity-60"}`} disabled={!paid}>
         <label className="flex items-center gap-2 text-head">
-          <input type="checkbox" name="confidential" defaultChecked={!!brand.confidential} className="size-4 accent-head" /> Конфиденциально (NDA)
+          <input type="checkbox" name="confidential" defaultChecked={!!brand.confidential} className="size-4 accent-white" /> Конфиденциально (NDA)
         </label>
         <span className="cap">
           {paid

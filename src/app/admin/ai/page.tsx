@@ -113,10 +113,10 @@ export default async function AiLogPage({ searchParams }: PageProps<"/admin/ai">
                   </span>
                   <span>{usd(Number(c.costUsd))}</span>
                   <span>{(c.durationMs / 1000).toFixed(1)} с</span>
-                  {c.error ? <span className="text-red-text">ошибка</span> : <span className="cap">{c.stopReason}</span>}
+                  {c.error ? <span className="text-red">ошибка</span> : <span className="cap">{c.stopReason}</span>}
                   <span className="cap">промпт {c.promptVersion}</span>
                 </summary>
-                {c.error && <p className="mt-2 text-sm text-red-text">{c.error}</p>}
+                {c.error && <p className="mt-2 text-sm text-red">{c.error}</p>}
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   <pre className="max-h-80 overflow-auto rounded-lg bg-panel-2 p-3 text-xs whitespace-pre-wrap">{c.requestPreview}</pre>
                   <pre className="max-h-80 overflow-auto rounded-lg bg-panel-2 p-3 text-xs whitespace-pre-wrap">{c.responsePreview}</pre>

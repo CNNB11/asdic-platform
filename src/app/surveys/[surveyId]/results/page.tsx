@@ -9,7 +9,7 @@ import { applyFilters, contacts, parseFilters } from "@/lib/surveys/stats";
 import { estimate, fmtCredits } from "@/lib/billing/tiers";
 import { fmtDate } from "@/components/ui";
 
-const HEAT_STYLE = { hot: "border-head bg-head text-bg", warm: "border-line-2 text-head", cold: "border-line" } as const;
+const HEAT_STYLE = { hot: "border-head bg-head text-black", warm: "border-[#888] text-head", cold: "border-line" } as const;
 const CONTACT: Record<string, string> = { new: "новый", in_work: "в работе", done: "готово", skip: "не звонить" };
 
 export default async function ResultsPage({ params, searchParams }: PageProps<"/surveys/[surveyId]/results">) {
@@ -29,7 +29,7 @@ export default async function ResultsPage({ params, searchParams }: PageProps<"/
   return (
     <div className="grid gap-6">
       {sp.err && (
-        <p className="note-err">{sp.err === "noanswers" ? "Пока нет ни одной законченной анкеты: выводам не на чем строиться." : String(sp.err)}</p>
+        <p className="rounded-lg border border-red/50 bg-red/10 px-3 py-2 text-sm text-head">{sp.err === "noanswers" ? "Пока нет ни одной законченной анкеты: выводам не на чем строиться." : String(sp.err)}</p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="cap">Выгрузить{filters.length ? " (с фильтром)" : ""}:</span>
@@ -100,7 +100,7 @@ export default async function ResultsPage({ params, searchParams }: PageProps<"/
           <ul className="grid gap-2">
             {warm.slice(0, 100).map((c) => (
               <li key={c.id}>
-                <Link href={`/surveys/${surveyId}/r/${c.id}`} className="card grid gap-1.5 p-3 hover:border-line-2 md:grid-cols-[110px_1fr_auto] md:items-start md:gap-4">
+                <Link href={`/surveys/${surveyId}/r/${c.id}`} className="card grid gap-1.5 p-3 hover:border-[#444] md:grid-cols-[110px_1fr_auto] md:items-start md:gap-4">
                   <span className={`chip w-fit ${HEAT_STYLE[c.heat]}`}>
                     {c.heat === "hot" ? "●" : c.heat === "warm" ? "◐" : "○"} {HEAT_LABEL[c.heat]} · {c.points}
                   </span>

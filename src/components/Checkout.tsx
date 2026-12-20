@@ -66,7 +66,7 @@ export function CheckoutButton(p: { priceId: string; token: string; env: string;
       >
         {busy ? "Открываю…" : p.children}
       </button>
-      {err && <span className="cap text-red-text">{err}</span>}
+      {err && <span className="cap text-red">{err}</span>}
     </span>
   );
 }

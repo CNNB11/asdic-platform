@@ -59,22 +59,7 @@ const NOT_YET = [
   "Арабская и английская версии этой страницы.",
 ];
 
-const SIGNS = [
-  { cls: "dot-red", t: "Решает человек", d: "Цели, позиционирование, бюджет, бренд, запуск. ИИ готовит варианты с доводами за и против и не выбирает. Под решением остаются имя, дата и причина." },
-  { cls: "dot-yellow", t: "ИИ делает, человек проверяет", d: "Расчёты, описания клиентов, планы каналов. Пока человек не принял, это черновик в пунктирной рамке." },
-  { cls: "dot-green", t: "ИИ делает сам", d: "Сводки, сценарии, сверка цифр между уровнями. Всё можно открыть и поправить." },
-];
-
-const CLIENT_QA = [
-  { q: "Кто видит мои данные?", a: "Вы и те, кого вы пригласили в план. Администраторы платформы видят журнал вызовов ИИ: операцию, модель и стоимость." },
-  { q: "Учится ли ИИ на моих ответах?", a: "Нет. Данные плана не используются для обучения моделей, ни нами, ни Anthropic." },
-  { q: "Откуда ИИ берёт факты?", a: "Из записей плана и загруженных источников. Каждая цитата сверяется с текстом источника, а при поиске в интернете у факта стоит ссылка." },
-  { q: "Сколько стоит действие ИИ?", a: "Цена в кредитах написана на кнопке до нажатия. Рядом всегда есть «Сделаю сам» за 0." },
-  { q: "Можно ли забрать всё с собой?", a: "Документ выгружается в PDF, Word, Markdown и веб-страницу. Выгрузка всех данных аккаунта пока делается по запросу." },
-];
-
 const SECTIONS = [
-  { id: "signs", t: "Что делает ИИ и что решает человек" },
   { id: "ai", t: "Какой ИИ мы используем" },
   { id: "data", t: "Какие данные мы храним" },
   { id: "subprocessors", t: "Субподрядчики" },
@@ -89,7 +74,7 @@ export default function TrustPage() {
       <SiteHeader />
       <main className="mx-auto grid max-w-6xl gap-10 px-4 py-10 md:grid-cols-[220px_1fr] md:px-6 md:py-16">
         <aside className="md:sticky md:top-24 md:self-start">
-          <span className="lbl">На этой странице</span>
+          <span className="cap">На этой странице</span>
           <nav className="mt-3 grid gap-2 text-[15px]">
             {SECTIONS.map((s) => (
               <a key={s.id} href={`#${s.id}`} className="hover:text-head">{s.t}</a>
@@ -104,40 +89,6 @@ export default function TrustPage() {
               Стратегия бизнеса содержит цифры и планы, которые не хочется показывать посторонним. Поэтому здесь честно: какой ИИ работает в <Asdic />, кому уходят данные, что уже сделано и чего пока нет.
             </p>
           </div>
-
-          <section id="signs" className="grid scroll-mt-24 gap-4">
-            <h2>Что делает ИИ и что решает человек</h2>
-            <p>Три знака объяснены один раз и дальше работают по всей платформе. Их отличает не только цвет, но и форма.</p>
-            <div className="grid gap-3 md:grid-cols-3">
-              {SIGNS.map((x) => (
-                <div key={x.t} className="card grid content-start gap-3 p-5">
-                  <i className={`dot ${x.cls}`} style={{ width: 14, height: 14 }} />
-                  <h3 className="text-[19px] leading-[26px]">{x.t}</h3>
-                  <p className="text-[15px] leading-[22px]">{x.d}</p>
-                </div>
-              ))}
-            </div>
-            <div className="card min-w-0 p-2">
-              <div className="tb-wrap">
-                <table className="tb" style={{ minWidth: 520 }}>
-                  <thead>
-                    <tr>
-                      <th>Вопрос клиента</th>
-                      <th>Ответ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {CLIENT_QA.map((x) => (
-                      <tr key={x.q}>
-                        <td className="text-head">{x.q}</td>
-                        <td>{x.a}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
 
           <section id="ai" className="grid scroll-mt-24 gap-3">
             <h2>Какой ИИ мы используем</h2>
@@ -216,7 +167,7 @@ export default function TrustPage() {
                 <ul className="grid gap-2 text-[15px] leading-[22px]">
                   {NOT_YET.map((x) => (
                     <li key={x} className="flex gap-2.5">
-                      <i className="dot dot-done mt-2" />
+                      <i className="dot mt-2" style={{ background: "var(--muted)" }} />
                       <span>{x}</span>
                     </li>
                   ))}

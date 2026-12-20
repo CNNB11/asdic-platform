@@ -62,7 +62,7 @@ export default async function SourcesPage({ params }: PageProps<"/plans/[planId]
               </form>
             </div>
             {s.summary && <p className="mt-2 text-sm">{s.summary}</p>}
-            {s.error && <p className="mt-2 text-sm text-red-text">{s.error}</p>}
+            {s.error && <p className="mt-2 text-sm text-red">{s.error}</p>}
           </div>
         ))}
         {sources.length === 0 && <p>Источников пока нет.</p>}

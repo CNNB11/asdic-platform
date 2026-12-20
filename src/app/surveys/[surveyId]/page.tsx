@@ -13,7 +13,7 @@ export default async function SurveyEditPage({ params, searchParams }: PageProps
   const levels = ASDIC.stages.flatMap((st) => st.sections.map((s) => ({ key: s.key, label: `${st.title} → ${s.title}` })));
   return (
     <div className="grid gap-6">
-      {sp.err === "empty" && <p className="note-err">Добавьте хотя бы один вопрос, чтобы запустить анкету.</p>}
+      {sp.err === "empty" && <p className="rounded-lg border border-red/50 bg-red/10 px-3 py-2 text-sm text-head">Добавьте хотя бы один вопрос, чтобы запустить анкету.</p>}
       <section className="card grid gap-4 p-5">
         <div className="grid gap-1.5">
           <span className="text-head">Ссылка для участников</span>
@@ -55,7 +55,7 @@ export default async function SurveyEditPage({ params, searchParams }: PageProps
           )}
         </dl>
         <form action={deleteSurvey.bind(null, surveyId)} className="mt-5">
-          <button className="cap text-red-text hover:underline">Удалить анкету вместе с ответами</button>
+          <button className="cap text-red hover:underline">Удалить анкету вместе с ответами</button>
         </form>
       </details>
     </div>

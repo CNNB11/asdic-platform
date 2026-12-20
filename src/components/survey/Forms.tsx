@@ -5,7 +5,7 @@ import type { SurveyMail } from "@/db/schema";
 import { TEMPLATES } from "@/lib/surveys/templates";
 
 function Note({ s }: { s: SurveyFormState }) {
-  if (s?.error) return <p className="note-err">{s.error}</p>;
+  if (s?.error) return <p className="rounded-lg border border-red/50 bg-red/10 px-3 py-2 text-sm text-head">{s.error}</p>;
   if (s?.ok) return <p className="cap text-head">{s.ok}</p>;
   return null;
 }
@@ -38,10 +38,10 @@ export function NewSurveyForm({ action, cost }: { action: (s: SurveyFormState, f
         </label>
         <fieldset className="flex flex-wrap gap-4">
           <label className="flex items-center gap-2">
-            <input type="radio" name="kind" value="customers" defaultChecked className="accent-head" /> Опрос покупателей (5–8 минут, много ответов)
+            <input type="radio" name="kind" value="customers" defaultChecked className="accent-white" /> Опрос покупателей (5–8 минут, много ответов)
           </label>
           <label className="flex items-center gap-2">
-            <input type="radio" name="kind" value="brief" className="accent-head" /> Бриф заказчика (подробный)
+            <input type="radio" name="kind" value="brief" className="accent-white" /> Бриф заказчика (подробный)
           </label>
         </fieldset>
         <Note s={state} />
@@ -93,7 +93,7 @@ export function RecipientsForm({ action }: { action: (s: SurveyFormState, fd: Fo
         <textarea name="text" className="field" rows={4} placeholder={"ivan@zavod.ru; Иван Петров; Завод Металл\nanna@agro.ru; Анна"} />
       </label>
       <label className="flex items-start gap-2">
-        <input type="checkbox" name="consent" className="mt-1 accent-head" />
+        <input type="checkbox" name="consent" className="mt-1 accent-white" />
         <span className="text-sm">У меня есть контакт или согласие каждого получателя на письма. Покупные базы не использую.</span>
       </label>
       <Note s={state} />

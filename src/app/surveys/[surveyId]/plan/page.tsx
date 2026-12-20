@@ -55,7 +55,7 @@ export default async function PlanTransfer({ params, searchParams }: PageProps<"
 
   return (
     <div className="grid gap-6">
-      {sp.err === "noanswers" && <p className="note-err">Пока нет законченных анкет: переносить нечего.</p>}
+      {sp.err === "noanswers" && <p className="rounded-lg border border-red/50 bg-red/10 px-3 py-2 text-sm text-head">Пока нет законченных анкет: переносить нечего.</p>}
       <section className="card grid gap-4 p-6">
         <h3>Перенести результаты в план ASDIC</h3>
         <p className="prose-w">
@@ -82,7 +82,7 @@ export default async function PlanTransfer({ params, searchParams }: PageProps<"
               {used.length === 0 && <p className="cap">У вопросов не указаны уровни ASDIC. Укажите их во вкладке «Вопросы» или перенесите только источник.</p>}
               {used.map(({ stage, s }) => (
                 <label key={s.key} className="flex items-center gap-2.5">
-                  <input type="checkbox" name="level" value={s.key} defaultChecked className="accent-head" />
+                  <input type="checkbox" name="level" value={s.key} defaultChecked className="accent-white" />
                   <ModeDot mode={s.mode} />
                   <span>
                     {stage} → {s.title}

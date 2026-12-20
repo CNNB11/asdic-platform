@@ -5,17 +5,6 @@ import { SiteFooter, SiteHeader } from "@/components/Site";
 import { ChatVsAsdic } from "@/components/ChatVsAsdic";
 import { Asdic } from "@/components/ui";
 import { SIGNUP_CREDITS, TIERS, estimate } from "@/lib/billing/tiers";
-import { PLATFORM_MAKER, PLATFORM_NAME } from "@/lib/platform";
-import { ASDIC } from "@/method/asdic";
-import { Globe } from "@/components/Globe";
-import { AsdicLockup } from "@/components/Mark";
-
-/** Три дорожки: консультанты первыми, но владелец и отдел маркетинга покупают сами */
-const ROUTES = [
-  { k: "Основной путь", t: "Я консультант", d: "Веду несколько клиентов, отправляю им анкеты, собираю стратегию и подписываю решения вместе с клиентом.", cta: "Открыть кабинет", tier: "тариф Консультант", href: "/signup?as=consultant", main: true },
-  { k: "Сам для себя", t: "Для своего бизнеса", d: "Собираю стратегию своей компании шаг за шагом. Плачу только за то, что делает ИИ.", cta: "Начать свой план", tier: "тариф Pro", href: "/signup?as=owner" },
-  { k: "Компания", t: "Для отдела маркетинга", d: "Команда, роли и общий запас кредитов. Понятно, кто готовит, а кто подписывает.", cta: "Подключить команду", tier: "тариф Команда", href: "/signup?as=team" },
-];
 
 export const metadata: Metadata = {
   title: "ASDIC™ · стратегия бизнеса, которая не забывает ни одного шага",
@@ -48,21 +37,13 @@ const STAGES = [
 ];
 
 const TOOLS: { t: string; d: string; price: string; href?: string; cta?: string; soon?: boolean; img?: string }[] = [
-  { t: "Тест готовности стратегии", d: "10 вопросов и оценка по пяти этапам: где у вас пробел и с чего начать.", price: "Бесплатно, без регистрации", href: "/test", cta: "Пройти тест" },
+  { t: "Тест готовности стратегии", d: "10 вопросов и светофор по пяти этапам: где у вас пробел и с чего начать.", price: "Бесплатно, без регистрации", href: "/test", cta: "Пройти тест" },
   { t: "Светофор решений", d: "Четыре вопроса о задаче: что можно поручить ИИ, а что должен решать человек.", price: "Бесплатно, без регистрации", href: "/classify", cta: "Открыть" },
   { t: "Калькулятор цели", d: "Желаемая выручка к дате превращается в заявки и продажи в месяц и в день, с оценкой, реальна ли цель.", price: "Бесплатно, без регистрации", href: "/calc", cta: "Посчитать" },
   { t: "Бренд-борд", d: "Знак, три палитры с объяснением (ваша, по трендам и против конкурентов), шрифт, пример применения.", price: `≈ ${estimate("image")} кредита`, href: "/signup", cta: "Начать план", img: "/home/brand-board.webp" },
   { t: "Каналы и контент-план", d: "Какие каналы нужны сейчас, какие позже, а какие не нужны вовсе, и контент-план на 90 дней.", price: `от ${estimate("draft_sources")} кредитов`, href: "/signup", cta: "Начать план", img: "/home/channels.webp" },
   { t: "Анкеты", d: "Опрос клиентов или бриф по ссылке, без рекламы. Кабинет результатов с графиками, ответы одной кнопкой уходят в план.", price: "1 анкета бесплатно", href: "/signup?next=%2Fsurveys", cta: "Создать анкету" },
 ];
-
-const TIER_FOR: Record<string, string> = {
-  free: "Попробовать",
-  pro: "Для своего бизнеса",
-  team: "Для отдела маркетинга",
-  consultant: "Для консультантов",
-};
-const TIER_ROUTE: Record<string, string> = { free: "owner", pro: "owner", team: "team", consultant: "consultant" };
 
 const FAQ = [
   {
@@ -96,67 +77,26 @@ export default function Home() {
     <>
       <SiteHeader />
       <main>
-        {/* Первый экран: платформа, глобус и три дорожки */}
-        <section className="pub-hero">
-          <Globe variant="site" />
-          <div className="pub-x">
-            <div className="lbl">
-              {PLATFORM_NAME}
-              {PLATFORM_MAKER ? ` by ${PLATFORM_MAKER}` : ""} · 6 инструментов · ASDIC™ {ASDIC.version}
-            </div>
-            <h1>
-              Авторские
+        {/* Первый экран */}
+        <section className="mx-auto grid max-w-6xl gap-10 px-4 pb-16 pt-14 md:px-6 md:pt-24">
+          <div className="grid max-w-4xl gap-6">
+            <span className="cap">Стратегия бизнеса с ИИ, которую можно проверить</span>
+            <h1 className="text-[40px] leading-[44px] md:text-[64px] md:leading-[68px]">
+              Чат-бот рисует пиксели.
               <br />
-              бизнес-системы.
+              <Asdic /> собирает картину.
             </h1>
-            <div className="pub-sub">Knowledge-led. AI-assisted.</div>
-            <p>ИИ собирает, считает и предлагает. Решения, от которых зависит бизнес, остаются за человеком.</p>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link href="/signup" className="btn btn-primary btn-lg">
-                Начать бесплатно
-              </Link>
-              <Link href="/test" className="btn btn-lg">
-                Тест готовности <small>3 мин</small>
-              </Link>
+            <p className="prose-w text-[18px] leading-[27px] text-head/80">
+              Пять этапов от точки A, где бизнес сейчас, до точки B, куда вы хотите прийти. ИИ делает черновую работу, каждый шаг сверяется со всем планом, а ключевые решения подписываете вы.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href="/signup" className="btn btn-primary px-5 py-3 text-[16px]">Начать бесплатно</Link>
+              <Link href="/test" className="btn px-5 py-3 text-[16px]">Тест готовности за 3 минуты</Link>
             </div>
             <p className="cap">{SIGNUP_CREDITS} кредитов на старте, карта не нужна.</p>
           </div>
-        </section>
-        <section className="mx-auto grid max-w-6xl gap-3.5 px-4 pb-14 md:grid-cols-3 md:px-6">
-          {ROUTES.map((r) => (
-            <div key={r.t} className={`route ${r.main ? "route-main" : ""}`}>
-              <div className="lbl" style={r.main ? { color: "var(--head)" } : undefined}>
-                {r.k}
-              </div>
-              <h2 className="text-[24px]">{r.t}</h2>
-              <p>{r.d}</p>
-              <div className="flex flex-col items-start gap-3">
-                <Link href={r.href} className="btn">
-                  {r.cta}
-                </Link>
-                <span className="lbl">{r.tier}</span>
-              </div>
-            </div>
-          ))}
-        </section>
-
-        {/* Главный инструмент */}
-        <section className="border-t border-line">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:px-6 md:py-20">
-            <div className="grid max-w-4xl gap-5">
-              <AsdicLockup size={30} />
-              <h2 className="text-[34px] leading-[1.05] md:text-[56px]">
-                Чат-бот рисует пиксели.
-                <br />
-                <Asdic /> собирает картину.
-              </h2>
-              <p className="prose-w mut text-[18px] leading-[27px]">
-                Пять этапов от точки A, где бизнес сейчас, до точки B, куда вы хотите прийти. ИИ делает черновую работу, каждый шаг сверяется со всем планом, а ключевые решения подписываете вы.
-              </p>
-            </div>
-            <div className="card min-w-0 overflow-hidden p-2 md:p-3">
-              <img src="/home/pages.webp" alt="Страницы готовой стратегии в четырёх темах оформления: титул, стратегия на одной странице, цифры цели, дорожная карта" className="w-full rounded-[8px]" />
-            </div>
+          <div className="card min-w-0 overflow-hidden p-2 md:p-3">
+            <img src="/home/pages.webp" alt="Страницы готовой стратегии в четырёх темах оформления: титул, стратегия на одной странице, цифры цели, дорожная карта" className="w-full rounded-[8px]" />
           </div>
         </section>
 
@@ -252,7 +192,7 @@ export default function Home() {
               </div>
               <p className="cap">Выгрузка в PDF, Word, Markdown и веб-страницу, четыре темы оформления, ваш логотип на титуле.</p>
             </div>
-            <a href="/primer/zerno-strategiya.html" target="_blank" className="card block min-w-0 overflow-hidden p-2 hover:border-line-2">
+            <a href="/primer/zerno-strategiya.html" target="_blank" className="card block min-w-0 overflow-hidden p-2 hover:border-[#444]">
               <img src="/home/pages-dark.webp" alt="Страницы примера стратегии «Зерно: рост 2027» в тёмной теме" className="w-full rounded-[8px]" loading="lazy" />
             </a>
           </div>
@@ -335,66 +275,29 @@ export default function Home() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {TIERS.map((t) => {
-                const rec = t.key === "consultant";
+                const rec = t.key === "pro";
                 return (
-                  <div key={t.key} className="card flex flex-col gap-4 p-5" style={rec ? { borderColor: "var(--head)", boxShadow: "inset 0 0 0 1px var(--head)" } : undefined}>
-                    <span className={`lbl ${rec ? "text-head" : ""}`}>{TIER_FOR[t.key]}</span>
-                    <h3>{t.name}</h3>
-                    <div>
-                      <span className="kpi text-head">${t.priceMonth}</span>
-                      <span className="cap">в месяц{t.credits ? ` · ${t.credits.toLocaleString("ru-RU")} кредитов` : ""}</span>
+                  <div key={t.key} className="card grid content-start gap-4 p-5" style={rec ? { borderColor: "var(--head)" } : undefined}>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3>{t.name}</h3>
+                      {rec && <span className="chip text-head">Рекомендуем</span>}
                     </div>
-                    <ul className="lvs" style={{ margin: 0 }}>
+                    <div>
+                      <span className="text-[34px] leading-[40px] text-head">${t.priceMonth}</span>
+                      <span className="cap"> / месяц</span>
+                    </div>
+                    <p className="cap">{t.blurb}</p>
+                    <ul className="grid gap-1.5 text-[15px] leading-[22px]">
                       {t.features.map((f) => (
-                        <li key={f}>{f}</li>
+                        <li key={f}>— {f}</li>
                       ))}
                     </ul>
-                    <Link href={`/signup?as=${TIER_ROUTE[t.key]}`} className={`btn mt-auto justify-center ${rec ? "btn-primary btn-plain" : ""}`}>
+                    <Link href="/signup" className={`btn mt-2 justify-center ${rec ? "btn-primary" : ""}`}>
                       {t.priceMonth ? "Начать с Free" : "Начать бесплатно"}
                     </Link>
                   </div>
                 );
               })}
-            </div>
-            <div className="card card-p min-w-0">
-              <h3>Что стоит на готовом документе</h3>
-              <div className="tb-wrap mt-4">
-                <table className="tb" style={{ minWidth: 620 }}>
-                  <thead>
-                    <tr>
-                      <th>Тариф</th>
-                      <th>Знак платформы</th>
-                      <th>Знак метода</th>
-                      <th>Гриф NDA</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="text-head">Free</td>
-                      <td>Водяной знак «Сделано в {PLATFORM_NAME}»</td>
-                      <td>«По методу ASDIC™»</td>
-                      <td>Нет</td>
-                    </tr>
-                    <tr>
-                      <td className="text-head">Pro, Команда, Консультант</td>
-                      <td>Нет</td>
-                      <td>«По методу ASDIC™», одна строка в подвале</td>
-                      <td>Есть, включён сразу</td>
-                    </tr>
-                    <tr>
-                      <td className="text-head">
-                        Агентство · свой бренд <span className="chip ml-1">скоро</span>
-                      </td>
-                      <td>Нет</td>
-                      <td>Нет, только знак агентства</td>
-                      <td>Есть, включён сразу</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <p className="cap mt-4">
-                Логотип платформы на документ не ставится: документ принадлежит консультанту и его клиенту. Гриф NDA знак метода не убирает, это два разных переключателя.
-              </p>
             </div>
           </div>
         </section>
@@ -424,10 +327,10 @@ export default function Home() {
         <section className="border-t border-line">
           <div className="mx-auto grid max-w-6xl justify-items-start gap-5 px-4 py-16 md:px-6 md:py-24">
             <h2 className="max-w-3xl md:text-[40px] md:leading-[46px]">Узнайте, с какого этапа начинать именно вам</h2>
-            <p className="prose-w">Десять вопросов, три минуты и оценка по каждому этапу. Результат сразу ведёт в нужное место плана.</p>
+            <p className="prose-w">Десять вопросов, три минуты и светофор по каждому этапу. Результат сразу ведёт в нужное место плана.</p>
             <div className="flex flex-wrap gap-3">
-              <Link href="/test" className="btn btn-primary btn-lg">Пройти тест</Link>
-              <Link href="/signup" className="btn btn-lg">Начать бесплатно</Link>
+              <Link href="/test" className="btn btn-primary px-5 py-3 text-[16px]">Пройти тест</Link>
+              <Link href="/signup" className="btn px-5 py-3 text-[16px]">Начать бесплатно</Link>
             </div>
           </div>
         </section>
