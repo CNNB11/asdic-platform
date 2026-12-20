@@ -56,8 +56,8 @@ export const SITE: Dict = {
   "Неверный код приглашения": { en: "Wrong invitation code", ar: "رمز الدعوة غير صحيح" },
   "Такая почта уже зарегистрирована": { en: "This email is already registered", ar: "هذا البريد الإلكتروني مسجّل بالفعل" },
   "Неверная почта или пароль": { en: "Wrong email or password", ar: "البريد الإلكتروني أو كلمة المرور غير صحيحة" },
-  "В кабинете на вашем языке уже работают меню, главная, планы, клиенты, настройки, страница плана, этапы, записи, очередь проверки, источники, профиль компании и вывод этапа. Остальные страницы пока на русском.": {
-    en: "In the workspace the menu, home, plans, clients, settings, the plan page, its stages, records, the review queue, sources, the company profile and the stage summary already work in your language. Other pages are still in Russian.",
-    ar: "في مساحة العمل تعمل القائمة والرئيسية والخطط والعملاء والإعدادات وصفحة الخطة ومراحلها وسجلاتها وقائمة المراجعة والمصادر وملف الشركة وخلاصة المرحلة بلغتك. بقية الصفحات ما زالت بالروسية.",
+  "В кабинете на вашем языке уже работают меню, главная, планы, клиенты, настройки, страница плана, этапы, записи, очередь проверки, источники, профиль компании, вывод этапа, шаги ИИ и проверка плана. Остальные страницы пока на русском.": {
+    en: "In the workspace the menu, home, plans, clients, settings, the plan page, its stages, records, the review queue, sources, the company profile, the stage summary, AI steps and the plan check already work in your language. Other pages are still in Russian.",
+    ar: "في مساحة العمل تعمل القائمة والرئيسية والخطط والعملاء والإعدادات وصفحة الخطة ومراحلها وسجلاتها وقائمة المراجعة والمصادر وملف الشركة وخلاصة المرحلة وخطوات الذكاء الاصطناعي وفحص الخطة بلغتك. بقية الصفحات ما زالت بالروسية.",
   },
 };

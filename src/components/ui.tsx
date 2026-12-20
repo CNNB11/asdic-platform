@@ -184,7 +184,7 @@ export function ItemBadge({ red, status, t = (x) => x }: { red: boolean; status:
 }
 
 /** Где ограничить объём контекста для ИИ */
-export function ScopePicker() {
+export function ScopePicker({ t = asIs }: { t?: Tr }) {
   const opts = [
     { v: "plan", t: "Весь план", d: "ИИ видит все записи плана и все источники" },
     { v: "stage", t: "Только этот этап", d: "Записи текущего этапа и все источники" },
@@ -192,12 +192,12 @@ export function ScopePicker() {
   ];
   return (
     <fieldset className="grid gap-2.5">
-      <legend className="mb-2 text-head">Что учитывать</legend>
+      <legend className="mb-2 text-head">{t("Что учитывать")}</legend>
       {opts.map((o, i) => (
         <label key={o.v} className="opt">
           <input type="radio" name="scope" value={o.v} defaultChecked={i === 0} className="sr-only" />
-          <span className="block text-head">{o.t}</span>
-          <span className="cap block">{o.d}</span>
+          <span className="block text-head">{t(o.t)}</span>
+          <span className="cap block">{t(o.d)}</span>
         </label>
       ))}
     </fieldset>

@@ -489,6 +489,8 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
 [dir="rtl"] .pub-hero > canvas { transform: scaleX(-1); }
 /* Текст, который пишет человек (название плана, имя клиента), идёт в своём направлении, а встаёт у того же края, что и вся страница */
 [dir="rtl"] [dir="auto"] { text-align: right; }
+/* пустое поле с dir="auto" считается левосторонним: подсказку в нём показываем по направлению страницы */
+[dir="rtl"] .field:placeholder-shown { direction: rtl; }
 [dir="ltr"] [dir="auto"] { text-align: left; }
 /* Кабинет справа налево: глобус и затемнение под текстом зеркалятся, полоса активного пункта встаёт у своего края */
 [dir="rtl"] .hero > canvas { transform: scaleX(-1); }

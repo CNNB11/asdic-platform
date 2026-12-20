@@ -12,6 +12,7 @@ import { i18n } from "@/i18n/server";
 import { RECORD } from "@/i18n/dict/record";
 import { PLAN } from "@/i18n/dict/plan";
 import { REVIEW } from "@/i18n/dict/review";
+import { AISTEP } from "@/i18n/dict/aistep";
 import { METHOD } from "@/i18n/dict/method";
 import { createSession, destroySession, requireUser } from "@/lib/auth";
 import { requirePlan } from "@/lib/access";
@@ -1080,16 +1081,17 @@ export async function undismissCheck(planId: string, itemId: string, key: string
 export async function signConflict(planId: string, opId: string, conflictId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { user } = await requirePlan(planId);
   const c = await conflictOf(planId, opId, conflictId);
-  if (!c) return { error: "Вопрос не найден: возможно, проверку запустили заново" };
-  if (c.status !== "open") return { error: "Этот вопрос уже решён" };
+  const { t } = await i18n(AISTEP);
+  if (!c) return { error: t("Вопрос не найден: возможно, проверку запустили заново") };
+  if (c.status !== "open") return { error: t("Этот вопрос уже решён") };
   const decision = String(fd.get("decision") ?? "");
   const reason = String(fd.get("reason") ?? "").trim().slice(0, 1000);
   const sign = String(fd.get("signature") ?? "").trim();
-  if (!["fix", "fixed", "accept"].includes(decision)) return { error: "Выберите решение" };
-  if (decision === "fix" && !c.fix) return { error: "У этого вопроса нет готового исправления" };
-  if (reason.length < 10) return { error: "Объясните решение хотя бы одним предложением: к нему вернутся при Контроле" };
-  if (sign.toLocaleLowerCase("ru") !== user.name.trim().toLocaleLowerCase("ru")) return { error: `Для подписи введите своё имя так, как оно указано в профиле: ${user.name}` };
-  if (fd.get("confirm") !== "on") return { error: "Подтвердите, что понимаете последствия решения" };
+  if (!["fix", "fixed", "accept"].includes(decision)) return { error: t("Выберите решение") };
+  if (decision === "fix" && !c.fix) return { error: t("У этого вопроса нет готового исправления") };
+  if (reason.length < 10) return { error: t("Объясните решение хотя бы одним предложением: к нему вернутся при Контроле") };
+  if (sign.toLocaleLowerCase("ru") !== user.name.trim().toLocaleLowerCase("ru")) return { error: t("Для подписи введите своё имя так, как оно указано в профиле: {name}", { name: user.name }) };
+  if (fd.get("confirm") !== "on") return { error: t("Подтвердите, что понимаете последствия решения") };
   if (decision === "fix") {
     const f = new FormData();
     f.set("value", String(fd.get("value") ?? c.fix!.proposed));
