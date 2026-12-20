@@ -320,10 +320,10 @@ article>.mg{margin-top:.3mm}
 html{scroll-behavior:smooth;scroll-padding-top:70px;background:color-mix(in srgb,var(--ink) 9%,var(--paper))}
 body{font-size:15px}
 .webnav{display:flex;position:sticky;top:0;z-index:20;gap:14px;align-items:center;padding:9px 20px;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line2);font-size:13.5px}
-.webnav .brand{display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:0}.webnav .brand>span{overflow:hidden;text-overflow:ellipsis}
+.webnav .brand{display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:0;flex:0 1 auto;max-width:46%}.webnav .brand>span{overflow:hidden;text-overflow:ellipsis;min-width:0}.webnav .brand>.gr{flex:none;overflow:visible}
 .webnav .lgo{height:24px;max-width:130px}
 .webnav .gr{margin:0;color:var(--ink);border-color:var(--line2)}
-.webnav .links{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-left:auto}
+.webnav .links{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 0;min-width:0}.webnav .links a:first-child{margin-left:auto}
 .webnav .links a{color:var(--mut);text-decoration:none;white-space:nowrap;padding:7px 10px;border-radius:8px}
 .webnav .links a:hover{color:var(--ink);background:var(--soft)}
 .webnav label{display:inline-flex;border:1px solid var(--line2);border-radius:9px;padding:2px;cursor:pointer;flex:none}
@@ -354,7 +354,7 @@ body{font-size:15px}
 .tsk li{grid-template-columns:9mm minmax(0,1fr)}.tsk li>span{grid-column:2;text-align:left;max-width:none}
 .tk{font-size:5.5pt;letter-spacing:0}.tk span{overflow:hidden;white-space:nowrap}
 .cover .cf{flex-direction:column;align-items:flex-start}.cover .by{text-align:left;flex-direction:row-reverse}
-.webnav{padding:8px 10px;gap:8px}.webnav .links{display:none}.webnav label{margin-left:auto}
+.webnav{padding:8px 10px;gap:8px}.webnav .links{display:none}.webnav label{margin-left:auto}.webnav .brand{max-width:none;flex:1 1 0}.webnav .brand>.gr{display:none}
 .gantt{min-width:640px}table.cp{min-width:560px}
 }
 }
