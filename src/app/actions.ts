@@ -113,7 +113,7 @@ export async function saveProfile(planId: string, _: FormState, fd: FormData): P
   const next = { company: str("company"), pointA: str("pointA"), pointB: str("pointB"), profile };
   await db
     .update(schema.plans)
-    .set({ ...next, title: str("title") || plan.title, updatedAt: new Date() })
+    .set({ ...next, title: str("title") || plan.title, client: fd.has("client") ? str("client").slice(0, 120) : plan.client, updatedAt: new Date() })
     .where(eq(schema.plans.id, planId));
   revalidatePath(`/plans/${planId}`, "layout");
   const gaps = profileGaps(next);

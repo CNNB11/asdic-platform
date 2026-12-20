@@ -11,22 +11,23 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const gaps = profileGaps(plan);
   const back = typeof sp.back === "string" && sp.back.startsWith(`/plans/${planId}`) ? sp.back : sp.new ? `/plans/${planId}/analysis` : undefined;
   return (
-    <div className="grid max-w-3xl gap-6">
-      <div>
-        <p className="cap">Профиль компании</p>
-        <h1 className="mt-1">{sp.new ? "Расскажите о компании" : "Профиль компании и точки A и B"}</h1>
-        <p className="prose-w mt-2">
-          Это всё, что ИИ знает о вашей компании. Он читает профиль перед каждым черновиком и ничего не додумывает: если данных не хватает, он задаёт вопрос вместо того, чтобы выдумать ответ.
+    <div className="grid grid-cols-1 gap-6">
+      <header className="grid grid-cols-1 gap-3">
+        <span className="lbl">Профиль компании</span>
+        <h1>{sp.new ? "Расскажите о компании" : "Компания и точки A и B"}</h1>
+        <p className="prose-w">
+          Это всё, что ИИ знает о компании. Он читает профиль перед каждым черновиком и ничего не додумывает: если данных не хватает, он задаёт вопрос вместо того, чтобы выдумать ответ.
         </p>
-      </div>
-      {sp.need && gaps.length > 0 && (
-        <p className="card border-amber/60 px-4 py-3 text-head">
-          Чтобы ИИ сделал черновик без догадок, сначала заполните: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Кредиты не списаны.
-        </p>
-      )}
+        {sp.need && gaps.length > 0 && (
+          <p className="note-warn">
+            Чтобы ИИ сделал черновик без догадок, сначала заполните: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Кредиты не списаны.
+          </p>
+        )}
+      </header>
       <ProfileForm
         action={saveProfile.bind(null, planId)}
         title={plan.title}
+        client={plan.client}
         back={back}
         fields={PROFILE_FIELDS.map((f) => ({ key: f.key, label: f.label, help: f.help, required: f.required, rows: f.rows, value: profileValue(plan, f.key) }))}
       />
