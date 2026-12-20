@@ -5,7 +5,7 @@ import { db, schema } from "@/db";
 import { requirePlan } from "@/lib/access";
 import { planClosures, planItems, planSources, planSummaries } from "@/lib/data";
 import { SummaryView } from "@/components/StageSummary";
-import { planProgress } from "@/lib/progress";
+import { isOptionalEmpty, planProgress, tally } from "@/lib/progress";
 import { displayValue, itemTitle } from "@/method";
 import { ItemBadge, MODE_LABEL, ModeDot, OP_LABEL, fmtDate } from "@/components/ui";
 import { closeStage, recheckPages, reopenStage, startStageCheck } from "@/app/actions";
@@ -44,9 +44,12 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
   const canClose = st.complete && (!chk || chk.state === "ok");
 
   const LETTER = "ASDIC"[idx] ?? stage.num;
-  const doneCount = st.sections.filter((s) => s.complete).length;
+  const stTally = tally(st.sections);
   const w = await wallet(user.id);
   const sourcesCount = (await planSources(planId)).length;
+  // Первый запуск: в плане ещё нет ни одной записи. Открываем первый уровень, чтобы первое действие было на виду.
+  const firstRun = raw.length === 0 && st.unlocked && !st.closure && gaps.length === 0;
+  const firstKey = firstRun ? st.sections.find((s) => s.section.mode !== "red")?.section.key : undefined;
   const sum = (await planSummaries(planId)).find((x) => x.stageKey === stageKey);
   const sumSigned = sum?.status === "signed";
   const price = (red: boolean, web: boolean) => `${estimate(draftKind(red, web))} кр.`;
@@ -83,6 +86,20 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
               Сначала профиль компании: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Без него ИИ не делает черновики, чтобы не додумывать.
             </Link>
           )}
+          {firstRun && (
+            <div className="banner mt-4 flex-wrap">
+              <span className="min-w-0 flex-[1_1_240px]">
+                {sourcesCount === 0
+                  ? "Материалов в плане пока нет. С ними ИИ приводит цитату к каждому выводу, без них пишет только предположения."
+                  : `Материалы есть: ${sourcesCount}. Начните с первого уровня: ИИ подготовит черновик, вы его проверите и примете.`}
+              </span>
+              {sourcesCount === 0 && (
+                <Link href={`${base}/sources`} className="btn btn-sm">
+                  Добавить материалы
+                </Link>
+              )}
+            </div>
+          )}
           {!st.unlocked && <p className="note-warn mt-4">Этап откроется, когда будет закрыт предыдущий. Пока его можно только посмотреть.</p>}
 
           <div className="mt-6">
@@ -90,7 +107,7 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
               const sec = s.section;
               const pending = ops.filter((o) => o.sectionKey === sec.key && !o.itemId);
               const red = sec.mode === "red";
-              const optional = s.complete && sec.requirements.length === 0 && s.items.length === 0;
+              const optional = isOptionalEmpty(s);
               const waits = st.unlocked && !st.closure && !s.complete;
               const state = s.complete
                 ? optional
@@ -109,7 +126,7 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
                           : s.items.length === 0
                             ? { cls: "", text: "Пусто" }
                             : { cls: "", text: `Нужно ещё: ${s.needed}` };
-              const openNow = waits && (red || pending.length > 0 || s.unreviewed > 0 || s.blocked > 0 || sp.open === sec.key);
+              const openNow = waits && (red || pending.length > 0 || s.unreviewed > 0 || s.blocked > 0 || sp.open === sec.key || firstKey === sec.key);
               return (
                 <details key={sec.key} id={sec.key} className={`lv ${red && waits ? "lv-red" : ""} ${st.unlocked ? "" : "lv-ahead"}`} open={openNow || undefined}>
                   <summary>
@@ -209,14 +226,14 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
           <div className="card card-p">
             <div className="lbl">Этап</div>
             <h2 className="mt-2">
-              Принято {doneCount} из {st.sections.length}
+              Принято {stTally.done} из {stTally.total}
             </h2>
-            <div className="ln" style={{ ["--v" as string]: `${st.sections.length ? Math.round((doneCount / st.sections.length) * 100) : 0}%` }}>
+            <div className="ln" style={{ ["--v" as string]: `${Math.round(stTally.share * 100)}%` }}>
               <i />
               <div className="tk">
                 <span>0</span>
-                <span>{Math.round(st.sections.length / 2)}</span>
-                <span>{st.sections.length}</span>
+                <span>{Math.round(stTally.total / 2)}</span>
+                <span>{stTally.total}</span>
               </div>
             </div>
             <div className="kv mt-3.5">

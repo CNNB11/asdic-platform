@@ -261,8 +261,6 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
   @media (max-width: 860px) {
     .hero-x { max-width: 100%; background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 80%, transparent), var(--panel) 40%); }
     .hero-c { position: relative; right: auto; top: auto; padding: 0 22px 22px; flex-wrap: wrap; }
-    .queue > li { flex-wrap: wrap; }
-    .queue > li > em { max-width: 100%; order: 3; margin-left: 24px; flex-basis: 60%; }
   }
   .queue { list-style: none; margin: 14px 0 0; padding: 0; }
   .queue > li { display: flex; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
@@ -271,6 +269,14 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
   .cnt { display: inline-flex; border-radius: 10px; overflow: hidden; font-family: var(--mono); font-size: 13px; border: 1px solid var(--line-2); white-space: nowrap; }
   .cnt > span { padding: 9px 12px; background: var(--panel-2); }
   .cnt > span + span { background: var(--head); color: var(--bg); }
+  /* На телефоне имя плана уходит на свою строку под названием дела, а не обрезается справа */
+  @media (max-width: 860px) {
+    .queue > li { flex-wrap: wrap; }
+    .queue > li > em { max-width: none; order: 3; margin-left: 24px; flex-basis: calc(100% - 24px); color: var(--muted); }
+    .queue > li > .btn { margin-left: auto; }
+    .hero-c .cnt { max-width: 100%; }
+    .hero-c .cnt > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  }
   .sect { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
   .grid-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 
