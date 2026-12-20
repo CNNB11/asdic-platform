@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin";
 import { paddleConfig, paddleReady, priceIds, webhookSecret, wantedPrices } from "@/lib/billing/paddle";
 import { TIERS, tierOf } from "@/lib/billing/tiers";
 import { TopBar } from "@/components/TopBar";
+import { AdminTabs } from "@/components/AdminTabs";
 import { fmtDate } from "@/components/ui";
 import { adminGrant, adminSetTier, adminSetupPaddle } from "@/app/billing/actions";
 
@@ -39,42 +40,53 @@ export default async function AdminBillingPage({ searchParams }: PageProps<"/adm
   return (
     <>
       <TopBar userName={admin.name}>
-        <span className="text-head">Оплата</span>
+        <div className="crumbs">
+          <span>Управление</span>
+          <span className="dim">/</span>
+          <b className="truncate">Оплата и клиенты</b>
+        </div>
       </TopBar>
-      <main className="mx-auto grid max-w-6xl gap-8 px-4 py-8 md:px-6">
-        {sp.ok && <p className="card p-4 text-head">{one(sp.ok)}</p>}
-        {sp.err && <p className="card border-red p-4 text-red-text">{one(sp.err)}</p>}
+      <main className="page grid grid-cols-1 gap-6">
+        <AdminTabs />
+        {sp.ok && <p className="note-ok">{one(sp.ok)}</p>}
+        {sp.err && <p className="note-err">{one(sp.err)}</p>}
 
-        <section className="grid gap-3 sm:grid-cols-3">
-          <div className="card p-4">
-            <div className="cap">Платящих клиентов</div>
-            <div className="text-2xl text-head">{paying.length}</div>
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="card card-p">
+            <span className="lbl">Платящих клиентов</span>
+            <span className="kpi mt-2 text-head">{paying.length}</span>
           </div>
-          <div className="card p-4">
-            <div className="cap">Выручка в месяц (по тарифам)</div>
-            <div className="text-2xl text-head">${mrr}</div>
+          <div className="card card-p">
+            <span className="lbl">Выручка в месяц, по тарифам</span>
+            <span className="kpi mt-2 text-head">${mrr}</span>
           </div>
-          <div className="card p-4">
-            <div className="cap">За 30 дней: списано кредитов / себестоимость ИИ</div>
-            <div className="text-2xl text-head">
+          <div className="card card-p">
+            <span className="lbl">За 30 дней: кредиты и себестоимость ИИ</span>
+            <span className="kpi mt-2 text-head">
               {rev.spent} / ${rev.cost.toFixed(2)}
-            </div>
+            </span>
           </div>
         </section>
 
-        <section className="card grid gap-3 p-5">
-          <h3>Paddle ({cfg.env === "production" ? "боевой режим" : "тестовый режим"})</h3>
-          <ul className="grid gap-1 text-sm">
-            <li>{ready ? "✓" : "✗"} Ключи PADDLE_API_KEY и PADDLE_CLIENT_TOKEN</li>
+        <section className="card card-p grid grid-cols-1 gap-3">
+          <span className="lbl">Paddle · {cfg.env === "production" ? "боевой режим" : "тестовый режим"}</span>
+          <ul className="lvs !my-0">
             <li>
-              {have >= wantedPrices().length ? "✓" : "✗"} Тарифы и пакеты в Paddle: {have} из {wantedPrices().length}
-              {priceErr ? ` (${priceErr})` : ""}
+              Ключи PADDLE_API_KEY и PADDLE_CLIENT_TOKEN<em>{ready ? "есть" : "нет"}</em>
             </li>
-            <li>{hook ? "✓" : "✗"} Вебхук (Paddle сообщает об оплатах)</li>
+            <li>
+              Тарифы и пакеты в Paddle{priceErr ? ` (${priceErr})` : ""}
+              <em>
+                {have} из {wantedPrices().length}
+              </em>
+            </li>
+            <li>
+              Вебхук: Paddle сообщает об оплатах<em>{hook ? "подключён" : "нет"}</em>
+            </li>
           </ul>
           {ready ? (
             <form action={adminSetupPaddle}>
-              <button className="btn btn-primary">Создать тарифы в Paddle и подключить вебхук</button>
+              <button className="btn">Создать тарифы в Paddle и подключить вебхук</button>
               <p className="cap mt-2">Безопасно нажимать повторно: существующее не дублируется. После смены цен в коде нажмите снова, добавятся новые цены.</p>
             </form>
           ) : (
@@ -82,9 +94,9 @@ export default async function AdminBillingPage({ searchParams }: PageProps<"/adm
           )}
         </section>
 
-        <section className="grid gap-4 md:grid-cols-2">
-          <form action={adminGrant} className="card grid gap-3 p-5">
-            <h3>Начислить кредиты</h3>
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <form action={adminGrant} className="card card-p grid grid-cols-1 content-start gap-3">
+            <span className="lbl">Начислить кредиты</span>
             <input name="email" type="email" required placeholder="почта клиента" className="field" />
             <input name="credits" type="number" required placeholder="сколько (минус = списать)" className="field" />
             <input name="note" placeholder="за что, необязательно" className="field" />
@@ -92,8 +104,8 @@ export default async function AdminBillingPage({ searchParams }: PageProps<"/adm
               <button className="btn">Начислить</button>
             </div>
           </form>
-          <form action={adminSetTier} className="card grid gap-3 p-5">
-            <h3>Выдать тариф вручную</h3>
+          <form action={adminSetTier} className="card card-p grid grid-cols-1 content-start gap-3">
+            <span className="lbl">Выдать тариф вручную</span>
             <input name="email" type="email" required placeholder="почта клиента" className="field" />
             <select name="tier" className="field">
               {TIERS.map((t) => (
@@ -109,33 +121,37 @@ export default async function AdminBillingPage({ searchParams }: PageProps<"/adm
           </form>
         </section>
 
-        <section>
-          <h3>Клиенты</h3>
-          <table className="mt-3 w-full text-sm">
-            <thead className="cap text-left">
-              <tr>
-                <th className="py-1.5">Почта</th>
-                <th>Тариф</th>
-                <th>Подписка</th>
-                <th className="text-right">Кредиты</th>
-                <th className="text-right">С нами с</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u.id} className="border-b border-line">
-                  <td className="py-1.5 pr-3">{u.email}</td>
-                  <td className="pr-3">
-                    {tierOf(u.tier).name}
-                    {u.billingInterval === "year" ? ", год" : ""}
-                  </td>
-                  <td className="pr-3">{u.subscriptionStatus ?? "—"}</td>
-                  <td className="pr-3 text-right">{u.creditsPlan + u.creditsExtra}</td>
-                  <td className="cap text-right">{fmtDate(u.createdAt)}</td>
+        <section className="card overflow-hidden">
+          <div className="card-p !pb-2">
+            <span className="lbl">Клиенты · {users.length}</span>
+          </div>
+          <div className="tb-wrap px-3">
+            <table className="tb">
+              <thead>
+                <tr>
+                  <th>Почта</th>
+                  <th>Тариф</th>
+                  <th>Подписка</th>
+                  <th className="n">Кредиты</th>
+                  <th className="n">С нами с</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td className="text-head">{u.email}</td>
+                    <td>
+                      {tierOf(u.tier).name}
+                      {u.billingInterval === "year" ? ", год" : ""}
+                    </td>
+                    <td>{u.subscriptionStatus ?? "—"}</td>
+                    <td className="n">{u.creditsPlan + u.creditsExtra}</td>
+                    <td className="n mut">{fmtDate(u.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       </main>
     </>

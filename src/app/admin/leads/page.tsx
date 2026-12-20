@@ -3,6 +3,7 @@ import { desc } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireAdmin } from "@/lib/admin";
 import { TopBar } from "@/components/TopBar";
+import { AdminTabs } from "@/components/AdminTabs";
 import { fmtDate } from "@/components/ui";
 import { stageInfo } from "@/lib/readiness";
 
@@ -16,53 +17,62 @@ export default async function LeadsPage() {
   const registered = rows.filter((r) => r.userId).length;
   return (
     <>
-      <TopBar userName={user.name} />
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-10 md:px-6">
+      <TopBar userName={user.name}>
+        <div className="crumbs">
+          <span>Управление</span>
+          <span className="dim">/</span>
+          <b className="truncate">Тест готовности</b>
+        </div>
+      </TopBar>
+      <main className="page grid grid-cols-1 gap-6">
+        <AdminTabs />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1>Тест готовности</h1>
-            <p className="cap mt-2">
+            <h1 className="text-[32px] leading-[38px]">Тест готовности</h1>
+            <p className="mt-2 text-text">
               Прошли: {rows.length} · согласны на рассылку: {news} · начали план: {registered}
             </p>
           </div>
-          <a href="/api/admin/leads" className="btn">Скачать CSV</a>
+          <a href="/api/admin/leads" className="btn">
+            Скачать CSV
+          </a>
         </div>
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-[14px]">
-            <thead className="cap">
-              <tr className="border-b border-line">
-                <th className="px-4 py-3">Дата</th>
-                <th className="px-4 py-3">Почта</th>
-                <th className="px-4 py-3">Этапы</th>
-                <th className="px-4 py-3">Готовность</th>
-                <th className="px-4 py-3">Начать с</th>
-                <th className="px-4 py-3">Рассылка</th>
-                <th className="px-4 py-3">План</th>
+        <div className="card tb-wrap px-3">
+          <table className="tb">
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>Почта</th>
+                <th>Этапы</th>
+                <th>Готовность</th>
+                <th>Начать с</th>
+                <th>Рассылка</th>
+                <th>План</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6">Пока никто не прошёл тест.</td>
+                  <td colSpan={7}>Пока никто не прошёл тест.</td>
                 </tr>
               )}
               {rows.map((r) => (
-                <tr key={r.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3">{fmtDate(r.createdAt)}</td>
-                  <td className="px-4 py-3 text-head">{r.email}</td>
-                  <td className="px-4 py-3">
+                <tr key={r.id}>
+                  <td>{fmtDate(r.createdAt)}</td>
+                  <td className="text-head">{r.email}</td>
+                  <td>
                     <span className="flex gap-1">
                       {r.result.stages.map((s) => (
                         <i key={s.key} className={`dot ${DOT[s.light]}`} title={stageInfo(s.key).title} />
                       ))}
                     </span>
                   </td>
-                  <td className="px-4 py-3">{r.result.total}%</td>
-                  <td className="px-4 py-3">
+                  <td>{r.result.total}%</td>
+                  <td>
                     <Link className="link" href={`/test/r/${r.id}`}>{stageInfo(r.result.start).title}</Link>
                   </td>
-                  <td className="px-4 py-3">{r.consentNews ? "да" : "нет"}</td>
-                  <td className="px-4 py-3">{r.userId ? "да" : "—"}</td>
+                  <td>{r.consentNews ? "да" : "нет"}</td>
+                  <td>{r.userId ? "да" : "—"}</td>
                 </tr>
               ))}
             </tbody>
