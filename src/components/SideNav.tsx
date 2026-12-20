@@ -16,8 +16,6 @@ export type NavData = {
   clients: number;
   /** Куда ведёт ASDIC™: последний план или страница старта */
   asdicHref: string;
-  visualsHref: string;
-  contentHref: string;
 };
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
@@ -78,19 +76,19 @@ export function SideNav({ data, sub }: { data: NavData; sub?: NavSub[] }) {
         <i />
         Калькулятор
       </Item>
-      <Item href={data.visualsHref} on={false} tool="var(--t-visuals)">
+      <Item href="/visuals" on={under(path, "/visuals")} tool="var(--t-visuals)">
         <i />
         Визуалы
       </Item>
-      <Item href={data.contentHref} on={false} tool="var(--t-content)">
+      <Item href="/content" on={under(path, "/content")} tool="var(--t-content)">
         <i />
         Контент
       </Item>
-      <span className="ni" style={{ "--k": "var(--t-law)" } as React.CSSProperties} aria-disabled="true">
+      <Item href="/laws" on={under(path, "/laws")} tool="var(--t-law)">
         <i />
         Законы
         <small>скоро</small>
-      </span>
+      </Item>
       {data.admin && (
         <>
           <div className="lbl">Админ</div>
@@ -115,7 +113,7 @@ export function MobileBar({ consultant }: { consultant: boolean }) {
       <Link href={consultant ? "/clients" : "/plans"} className={on("/clients") || on("/plans") || on("/start") ? "on" : ""}>
         {consultant ? "Клиенты" : "Планы"}
       </Link>
-      <Link href="/home#tools" className={on("/surveys") || on("/calc") ? "on" : ""}>
+      <Link href="/home#tools" className={on("/surveys") || on("/calc") || on("/visuals") || on("/content") || on("/laws") ? "on" : ""}>
         Инструменты
       </Link>
       <Link href="/settings" className={on("/settings") || on("/billing") || on("/team") ? "on" : ""}>

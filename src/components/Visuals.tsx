@@ -49,9 +49,9 @@ export async function Visuals({
   const spent = rows.reduce((n, r) => n + Number(r.costUsd), 0);
 
   return (
-    <section id="visuals" className="card grid gap-4 p-5">
+    <section id="visuals" className="card card-p grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h3>{board ? "Бренд-борды" : "Макеты"}</h3>
+        <span className="lbl">{board ? "Бренд-доски" : "Макеты"}</span>
         <span className="cap">
           {provider ? `Генерирует: ${provider.label}` : providerError}
           {spent > 0 ? ` · потрачено ≈ $${spent.toFixed(2)}` : ""}
@@ -61,22 +61,22 @@ export async function Visuals({
       {provider?.selfLogged && (
         <p className="cap">
           {board
-            ? "Claude верстает бренд-борд кодом: знак, его версии и размеры, палитра, шрифт, применение и принципы. Опирается на утверждённые записи плана."
+            ? "Claude верстает бренд-доску кодом: знак, его версии и размеры, палитра, шрифт, применение и принципы. Опирается на утверждённые записи плана."
             : "Claude верстает макет кодом с настоящим текстом в цветах и шрифте бренда. Опирается на утверждённые записи плана."}
         </p>
       )}
       {made && (
-        <p className="text-head">
+        <p className="note-ok">
           Готово: {made}
           {failed ? `, не получилось: ${failed}` : ""}.
         </p>
       )}
-      {edited && <p className="text-head">Правка готова: новая версия сверху, прежняя сохранена ниже.</p>}
-      {error && <p className="text-red-text">{error}</p>}
+      {edited && <p className="note-ok">Правка готова: новая версия сверху, прежняя сохранена ниже.</p>}
+      {error && <p className="note-err">{error}</p>}
 
       {provider && (
         <form action={generateVisual.bind(null, planId, item.id)} className="flex flex-wrap items-end gap-3">
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="cap">Вариантов</span>
             <select name="count" defaultValue="1" className="field w-24">
               {[1, 2, 3, 4].map((n) => (
@@ -85,7 +85,7 @@ export async function Visuals({
             </select>
           </label>
           {!board && (
-          <label className="grid gap-1">
+          <label className="grid grid-cols-1 gap-1">
             <span className="cap">Формат</span>
             <select name="aspect" defaultValue={aspect} className="field w-32">
               {Object.keys(RATIO).map((a) => (
@@ -95,8 +95,8 @@ export async function Visuals({
           </label>
           )}
           <div>
-            <Submit pending={board ? "Claude верстает бренд-борд…" : "Claude верстает макет…"}>{rows.length ? "Сделать ещё" : board ? "Сверстать бренд-борд" : "Сверстать макет"}</Submit>
-            <PendingNote text={board ? "Бренд-борд занимает 1–3 минуты. Не закрывайте страницу." : "Макет занимает до минуты. Не закрывайте страницу."} />
+            <Submit pending={board ? "Claude верстает бренд-доску…" : "Claude верстает макет…"}>{rows.length ? "Сделать ещё" : board ? "Сверстать бренд-доску" : "Сверстать макет"}</Submit>
+            <PendingNote text={board ? "Бренд-доска занимает 1–3 минуты. Не закрывайте страницу." : "Макет занимает до минуты. Не закрывайте страницу."} />
           </div>
           <div className="basis-full">
             <Cost kind="image" note="Один вариант стоит" />
@@ -105,36 +105,36 @@ export async function Visuals({
       )}
 
       {rows.length === 0 ? (
-        <p className="cap">Пока ничего нет. Проверьте бриф выше: его можно поправить кнопкой «Редактировать».</p>
+        <div className="empty">Вариантов пока нет. Проверьте бриф выше: его можно поправить кнопкой «Редактировать».</div>
       ) : (
-        <ul className={`grid gap-6 ${board ? "" : "sm:grid-cols-2"}`}>
+        <ul className={`grid grid-cols-1 gap-6 ${board ? "" : "sm:grid-cols-2"}`}>
           {rows.map((v) => (
-            <li key={v.id} className={`grid content-start gap-2 ${v.verdict === "rejected" ? "opacity-50" : ""}`}>
+            <li key={v.id} className={`grid grid-cols-1 content-start gap-3 ${v.verdict === "rejected" ? "opacity-50" : ""}`}>
               {v.mime === "text/html" ? (
                 <iframe
                   src={`/api/plans/${planId}/visuals/${v.id}`}
                   title={`Бренд-борд от ${fmtDate(v.createdAt)}`}
                   sandbox=""
                   loading="lazy"
-                  className="h-[720px] w-full rounded border border-line bg-white"
+                  className="h-[720px] w-full rounded-[12px] border border-line bg-white"
                 />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={`/api/plans/${planId}/visuals/${v.id}`}
                   alt={`Вариант концепции от ${fmtDate(v.createdAt)}`}
-                  className="w-full rounded border border-line object-cover"
+                  className="w-full rounded-[12px] border border-line object-cover"
                   style={{ aspectRatio: RATIO[v.aspect] ?? "1 / 1" }}
                 />
               )}
-              {v.notes && <p className="text-sm">{v.notes}</p>}
+              {v.notes && <p className="text-[14.5px] text-text">{v.notes}</p>}
               {v.meta && <PaletteChoice planId={planId} meta={v.meta} taken={taken} />}
               {board && v.mime === "text/html" && !v.meta && (
                 <p className="cap">Карточки выбора палитры и шрифта появляются у бордов, сверстанных после обновления. Нажмите «Сделать ещё», чтобы получить их.</p>
               )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex flex-wrap gap-2">
-                  <span className={`chip ${v.verdict === "accepted" || v.verdict === "base" ? "border-head text-head" : ""}`}>
+                  <span className={`chip ${v.verdict === "accepted" || v.verdict === "base" ? "chip-ok" : ""}`}>
                     {VERDICT_LABEL[v.verdict] ?? v.verdict}
                     {v.verdictBy ? ` · ${v.verdictBy}` : ""}
                   </span>
@@ -147,36 +147,36 @@ export async function Visuals({
               <div className="flex flex-wrap gap-2">
                 {v.verdict !== "accepted" && (
                   <form action={setVisualVerdict.bind(null, planId, v.id, "accepted")}>
-                    <button className="btn">Принять</button>
+                    <button className="btn btn-sm">Принять</button>
                   </form>
                 )}
                 {v.verdict !== "base" && (
                   <form action={setVisualVerdict.bind(null, planId, v.id, "base")}>
-                    <button className="btn">Взять как основу</button>
+                    <button className="btn btn-sm">Взять как основу</button>
                   </form>
                 )}
                 {v.verdict !== "rejected" && (
                   <form action={setVisualVerdict.bind(null, planId, v.id, "rejected")}>
-                    <button className="btn btn-ghost">Отклонить</button>
+                    <button className="btn btn-ghost btn-sm">Отклонить</button>
                   </form>
                 )}
                 {(v.mime === "text/html" || v.mime === "image/svg+xml") && (
-                  <a href={`/api/plans/${planId}/visuals/${v.id}?format=png`} className="btn btn-ghost">
+                  <a href={`/api/plans/${planId}/visuals/${v.id}?format=png`} className="btn btn-ghost btn-sm">
                     PNG
                   </a>
                 )}
-                <a href={`/api/plans/${planId}/visuals/${v.id}?download=1`} className="btn btn-ghost">
+                <a href={`/api/plans/${planId}/visuals/${v.id}?download=1`} className="btn btn-ghost btn-sm">
                   {v.mime === "text/html" ? "HTML" : v.mime === "image/svg+xml" ? "SVG" : "Скачать"}
                 </a>
                 {v.mime === "text/html" && (
-                  <a href={`/api/plans/${planId}/visuals/${v.id}`} target="_blank" rel="noopener" className="btn btn-ghost">
+                  <a href={`/api/plans/${planId}/visuals/${v.id}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm">
                     Открыть целиком
                   </a>
                 )}
               </div>
               {(v.mime === "text/html" || v.mime === "image/svg+xml") && provider?.selfLogged && (
-                <form action={editVisual.bind(null, planId, v.id)} className="grid gap-2">
-                  <label className="grid gap-1">
+                <form action={editVisual.bind(null, planId, v.id)} className="grid grid-cols-1 gap-2 border-t border-line pt-3">
+                  <label className="grid grid-cols-1 gap-1">
                     <span className="cap">Точечная правка: Claude поменяет только это, остальное останется как есть</span>
                     <textarea
                       name="instruction"
@@ -195,8 +195,8 @@ export async function Visuals({
                 </form>
               )}
               <details>
-                <summary className="cap cursor-pointer">{v.parentId ? "Что просили поправить" : "Бриф, по которому сделано"}</summary>
-                <p className="mt-1 text-sm">{v.prompt}</p>
+                <summary className="cursor-pointer text-[14px] text-text hover:text-head">{v.parentId ? "Что просили поправить" : "Бриф, по которому сделано"}</summary>
+                <p className="mt-2 whitespace-pre-line text-[14px] text-text">{v.prompt}</p>
               </details>
             </li>
           ))}

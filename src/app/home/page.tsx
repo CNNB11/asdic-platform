@@ -131,7 +131,7 @@ export default async function HomePage() {
       ],
       feeds: [2],
       foot: "Делается внутри плана, на этапе D",
-      action: { label: "Открыть в плане", href: last ? `/plans/${last.plan.id}/design` : "/plans" },
+      action: { label: "Открыть", href: "/visuals" },
       mine: boards > 0,
     },
     {
@@ -148,7 +148,7 @@ export default async function HomePage() {
       ],
       feeds: [3],
       foot: "Делается внутри плана, на этапе I",
-      action: { label: "Открыть в плане", href: last ? `/plans/${last.plan.id}/interaction` : "/plans" },
+      action: { label: "Открыть", href: "/content" },
     },
     {
       key: "laws",
