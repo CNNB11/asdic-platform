@@ -7,7 +7,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { db, schema } from "@/db";
-import { isLang, localePath } from "@/i18n/core";
+import { isLang, localePath, makeT } from "@/i18n/core";
+import { i18n } from "@/i18n/server";
+import { RECORD } from "@/i18n/dict/record";
+import { METHOD } from "@/i18n/dict/method";
 import { createSession, destroySession, requireUser } from "@/lib/auth";
 import { requirePlan } from "@/lib/access";
 import { newId } from "@/lib/ids";
@@ -192,10 +195,14 @@ export async function saveItem(planId: string, sectionKey: string, itemId: strin
   const { user, plan, method } = await requirePlan(planId);
   const { section } = findSection(method, sectionKey);
   const values = deriveValues(sectionKey, readValues(section, fd), await planItemsFor(planId));
+  // Форма отправляется со страницы записи, поэтому язык запроса тот же, что у страницы: ошибки говорят на нём
+  const { t, lang } = await i18n(RECORD);
+  const tm = makeT(lang, METHOD);
+  const sep = lang === "ar" ? "، " : ", ";
   const missing = missingRequired(section, values);
-  if (missing.length) return { error: `Заполните: ${missing.join(", ")}` };
+  if (missing.length) return { error: t("Заполните: {fields}", { fields: missing.map((x) => tm(x)).join(sep) }) };
   const bad = badNumbers(section, values);
-  if (bad.length) return { error: `Нужно число (без слов, единицу пишите отдельно): ${bad.join(", ")}` };
+  if (bad.length) return { error: t("Нужно число (без слов, единицу пишите отдельно): {fields}", { fields: bad.map((x) => tm(x)).join(sep) }) };
   const now = new Date();
   const red = section.mode === "red";
   let decision = null as typeof schema.items.$inferSelect.decision;
@@ -223,7 +230,7 @@ export async function saveItem(planId: string, sectionKey: string, itemId: strin
   let id = itemId;
   if (id) {
     const [it] = await db.select().from(schema.items).where(and(eq(schema.items.id, id), eq(schema.items.planId, planId)));
-    if (!it) return { error: "Запись не найдена" };
+    if (!it) return { error: t("Запись не найдена") };
     await db
       .update(schema.items)
       .set({

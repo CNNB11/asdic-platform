@@ -16,13 +16,21 @@ import { Cost } from "@/components/Cost";
 import { ItemBadge, ORIGIN_LABEL, OP_LABEL, ValuesView, fmtDate } from "@/components/ui";
 import { LevelHead } from "@/components/LevelHead";
 import { estimate } from "@/lib/billing/tiers";
+import { i18n } from "@/i18n/server";
+import { trSection } from "@/i18n/method";
+import { PLAN } from "@/i18n/dict/plan";
+import { FORM } from "@/i18n/dict/form";
+import { RECORD } from "@/i18n/dict/record";
 
 export default async function ItemPage({ params, searchParams }: PageProps<"/plans/[planId]/items/[itemId]">) {
   const { planId, itemId } = await params;
   const sp = await searchParams;
   const { method } = await requirePlan(planId);
   const item = await itemOr404(planId, itemId);
-  const { stage, section } = sectionOr404(method, item.sectionKey);
+  const { stage, section: sectionRu } = sectionOr404(method, item.sectionKey);
+  // Уровень на языке страницы: подписи полей и варианты выбора. Ключи и сохранённые значения те же
+  const { t, lang } = await i18n(RECORD, PLAN, FORM);
+  const section = trSection(sectionRu, lang);
   const { webSearch } = await capabilities();
   const base = `/plans/${planId}`;
   const red = section.mode === "red";
@@ -47,7 +55,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
   const ref = (id: string) => {
     const x = all.find((i) => i.id === id);
     if (!x || !hasSection(method, x.sectionKey)) return null;
-    const sec = findSection(method, x.sectionKey).section;
+    const sec = trSection(findSection(method, x.sectionKey).section, lang);
     return { id, title: itemTitle(sec, x.values), level: sec.title, mode: sec.mode };
   };
   const basedOn = (item.links ?? []).map(ref).filter((x): x is NonNullable<typeof x> => !!x);
@@ -64,12 +72,12 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
         const now = parseNum(v.revenue_now);
         const conv = parseNum(v.lead_conv) || 1;
         return [
-          { label: "Цель по выручке", href: q({ goal: "Выйти на целевую выручку", metric: "Выручка за период", unit: cur || "₽", current: now ? String(Math.round((now * gm.months) / 12)) : "0", target: String(parseNum(v.revenue_target) ?? ""), deadline }) },
+          { label: t("Цель по выручке"), href: q({ goal: t("Выйти на целевую выручку"), metric: t("Выручка за период"), unit: cur || "₽", current: now ? String(Math.round((now * gm.months) / 12)) : "0", target: String(parseNum(v.revenue_target) ?? ""), deadline }) },
           {
-            label: "Цель по заявкам в месяц",
-            href: q({ goal: "Получать нужный поток заявок", metric: "Заявки в месяц", unit: "заявок в месяц", current: now ? String(Math.round((now / (parseNum(v.avg_check) || 1) / 12 / (conv / 100)) || 0)) : "0", target: String(Math.ceil(gm.leadsMonth)), deadline }),
+            label: t("Цель по заявкам в месяц"),
+            href: q({ goal: t("Получать нужный поток заявок"), metric: t("Заявки в месяц"), unit: t("заявок в месяц"), current: now ? String(Math.round((now / (parseNum(v.avg_check) || 1) / 12 / (conv / 100)) || 0)) : "0", target: String(Math.ceil(gm.leadsMonth)), deadline }),
           },
-          { label: "Цель по продажам в месяц", href: q({ goal: "Выйти на нужное число продаж", metric: "Продажи в месяц", unit: "продаж в месяц", current: "0", target: String(Math.ceil(gm.salesMonth)), deadline }) },
+          { label: t("Цель по продажам в месяц"), href: q({ goal: t("Выйти на нужное число продаж"), metric: t("Продажи в месяц"), unit: t("продаж в месяц"), current: "0", target: String(Math.ceil(gm.salesMonth)), deadline }) },
         ];
       })()
     : null;
@@ -80,75 +88,77 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
     <div className="max-w-6xl">
       <LevelHead stage={stage} section={section} title={itemTitle(section, item.values)} backHref={`${base}/${stage.key}`} done={!unrev}>
         <div className="flex flex-wrap items-center gap-3">
-          <ItemBadge red={red} status={item.reviewStatus} />
+          <ItemBadge red={red} status={item.reviewStatus} t={t} />
           <span className="cap">
-            {section.title} · создано: {ORIGIN_LABEL[item.origin] ?? item.origin}
+            {section.title} · {t("создано: {who}", { who: t(ORIGIN_LABEL[item.origin] ?? item.origin) })}
           </span>
         </div>
       </LevelHead>
 
       <div className="dcg">
         <div className="grid min-w-0 grid-cols-1 gap-5">
-          {sp.applied && <p className="note-ok">Применено изменений: {String(sp.applied)}. Запись снова требует {red ? "подписи" : "проверки"}.</p>}
+          {sp.applied && <p className="note-ok">{red ? t("Применено изменений: {n}. Запись снова требует подписи.", { n: String(sp.applied) }) : t("Применено изменений: {n}. Запись снова требует проверки.", { n: String(sp.applied) })}</p>}
 
           {pending.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {pending.map((o) => (
                 <Link key={o.id} href={`${base}/ops/${o.id}`} className="chip chip-draft">
-                  {OP_LABEL[o.kind]} ждёт вашего решения
+                  {t("{op} ждёт вашего решения", { op: t(OP_LABEL[o.kind]) })}
                 </Link>
               ))}
             </div>
           )}
 
           <section className={unrev && !red ? "draft" : "card card-p"}>
-            {unrev && !red && <span className="draft-lb">Черновик ИИ</span>}
-            <ValuesView section={section} values={item.values} evidence={evidence} />
-            {evidence.length === 0 && section.fields.some((f) => f.evidence === "recommended") && <p className="cap mt-4">У записи нет цитат из источников.</p>}
+            {unrev && !red && <span className="draft-lb">{t("Черновик ИИ")}</span>}
+            <ValuesView section={section} values={item.values} evidence={evidence} t={t} lang={lang} />
+            {evidence.length === 0 && section.fields.some((f) => f.evidence === "recommended") && <p className="cap mt-4">{t("У записи нет цитат из источников.")}</p>}
           </section>
 
           {shown.length > 0 && (
             <section id="checks" className="card card-p grid gap-3">
-              <h3>Проверки записи</h3>
-              {sp.err === "reason" && <p className="note-err">Чтобы отклонить проверку, напишите причину, хотя бы пару слов.</p>}
+              <h3>{t("Проверки записи")}</h3>
+              {sp.err === "reason" && <p className="note-err">{t("Чтобы отклонить проверку, напишите причину, хотя бы пару слов.")}</p>}
               <ul className="grid gap-3">
                 {shown.map((c) => (
                   <li key={c.key} className={`rounded-[12px] border p-4 ${c.dismissed ? "border-line opacity-80" : c.level === "required" ? "border-head" : "border-line-2"}`}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={`chip ${c.level === "required" && !c.dismissed ? "text-head" : ""}`}>{c.level === "required" ? "Обязательная" : "Необязательная"}</span>
-                      <span className="text-head">{c.title}</span>
+                      <span className={`chip ${c.level === "required" && !c.dismissed ? "text-head" : ""}`}>{c.level === "required" ? t("Обязательная") : t("Необязательная")}</span>
+                      <span className="text-head">{t(c.title)}</span>
                     </div>
-                    <p className="cap mt-2">{c.detail}</p>
+                    <p className="cap mt-2" dir="auto">
+                      {c.tpl ? t(c.tpl.key, c.tpl.vars) : t(c.detail)}
+                    </p>
                     {c.dismissed ? (
                       <div className="mt-2 flex flex-wrap items-center gap-3">
-                        <span className="cap">
-                          Отклонено: {c.dismissed.by}, {fmtDate(c.dismissed.at)}. Причина: {c.dismissed.reason}
+                        <span className="cap" dir="auto">
+                          {t("Отклонено: {by}, {date}. Причина: {reason}", { by: c.dismissed.by, date: fmtDate(c.dismissed.at, lang), reason: c.dismissed.reason })}
                         </span>
                         <form action={undismissCheck.bind(null, planId, item.id, c.key)}>
                           <Submit className="btn btn-ghost btn-sm" pending="…">
-                            Вернуть
+                            {t("Вернуть")}
                           </Submit>
                         </form>
                       </div>
                     ) : (
                       <form action={dismissCheck.bind(null, planId, item.id, c.key)} className="mt-3 flex flex-wrap gap-2">
-                        <input name="reason" className="field min-w-56 flex-1" placeholder={c.key === "assumption" ? "Откуда это известно, например: данные нашей CRM за 2026 год" : "Почему с этим можно жить"} />
+                        <input name="reason" className="field min-w-56 flex-1" placeholder={c.key === "assumption" ? t("Откуда это известно, например: данные нашей CRM за 2026 год") : t("Почему с этим можно жить")} />
                         <Submit className="btn" pending="…">
-                          Отклонить с причиной
+                          {t("Отклонить с причиной")}
                         </Submit>
                       </form>
                     )}
                   </li>
                 ))}
               </ul>
-              <p className="cap">Обязательные проверки не дают закрыть этап, пока запись не исправлена или проверка не отклонена с причиной. Причина попадёт в документ этапа.</p>
+              <p className="cap">{t("Обязательные проверки не дают закрыть этап, пока запись не исправлена или проверка не отклонена с причиной. Причина попадёт в документ этапа.")}</p>
             </section>
           )}
 
           {goalLinks && (
             <section className="card card-p">
-              <h3>Создать цель из расчёта</h3>
-              <p className="cap mt-1">Цифры перенесутся в форму цели. Контроль будет сверять факт именно с ними.</p>
+              <h3>{t("Создать цель из расчёта")}</h3>
+              <p className="cap mt-1">{t("Цифры перенесутся в форму цели. Контроль будет сверять факт именно с ними.")}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {goalLinks.map((g) => (
                   <Link key={g.label} href={g.href} className="btn btn-red">
@@ -172,18 +182,20 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
 
           {red && d && d.options.length > 0 && (
             <section className="card card-p">
-              <h3>Рассмотренные варианты</h3>
+              <h3>{t("Рассмотренные варианты")}</h3>
               <ul className="lvs" style={{ marginBottom: 0 }}>
                 {d.options.map((o, i) => (
                   <li key={i} className={i === d.chosenIndex ? "wait" : ""}>
                     <span className="lbl">{i + 1}</span>
-                    <span className={i === d.chosenIndex ? "text-head" : ""}>{o.title}</span>
-                    {i === d.chosenIndex && <em>выбран</em>}
+                    <span dir="auto" className={i === d.chosenIndex ? "text-head" : ""}>
+                      {o.title}
+                    </span>
+                    {i === d.chosenIndex && <em>{t("выбран")}</em>}
                   </li>
                 ))}
                 {d.chosenIndex == null && (
                   <li className="wait">
-                    <span className="text-head">Записан собственный вариант</span>
+                    <span className="text-head">{t("Записан собственный вариант")}</span>
                   </li>
                 )}
               </ul>
@@ -196,32 +208,32 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
             {unrev ? (
               red ? (
                 <>
-                  <span className="lbl redc">Ждёт подписи</span>
-                  <p className="cap">Решение не подписано и не засчитывается в этап. Проверьте поля, при необходимости поправьте и подпишите. Обоснование выбора обязательно.</p>
+                  <span className="lbl redc">{t("Ждёт подписи")}</span>
+                  <p className="cap">{t("Решение не подписано и не засчитывается в этап. Проверьте поля, при необходимости поправьте и подпишите. Обоснование выбора обязательно.")}</p>
                   <Link href={`${base}/items/${item.id}/edit`} className="btn btn-primary btn-plain btn-red w-full">
-                    Проверить и подписать
+                    {t("Проверить и подписать")}
                   </Link>
                 </>
               ) : (
                 <>
-                  <span className="lbl">Ждёт проверки</span>
-                  <p className="cap">Запись сделана ИИ. Сверьте утверждения с цитатами. Если всё верно, примите; если нет, исправьте.</p>
+                  <span className="lbl">{t("Ждёт проверки")}</span>
+                  <p className="cap">{t("Запись сделана ИИ. Сверьте утверждения с цитатами. Если всё верно, примите; если нет, исправьте.")}</p>
                   <form action={approveItem.bind(null, planId, item.id)} className="grid gap-2">
-                    <Submit className="btn btn-primary btn-plain w-full">Принять</Submit>
+                    <Submit className="btn btn-primary btn-plain w-full">{t("Принять")}</Submit>
                     <Link href={`${base}/items/${item.id}/edit`} className="btn w-full">
-                      Исправить
+                      {t("Исправить")}
                     </Link>
                   </form>
                 </>
               )
             ) : (
               <>
-                <span className="lbl">{red ? "Подписано" : "Кто принял"}</span>
-                <h3>{item.reviewedBy ?? "Без имени"}</h3>
+                <span className="lbl">{red ? t("Подписано") : t("Кто принял")}</span>
+                <h3 dir="auto">{item.reviewedBy ?? t("Без имени")}</h3>
                 <p className="cap">
-                  {fmtDate(item.reviewedAt)} · версия {revisions.length || 1}
-                  {red && d?.confirmedBy ? `. Подтвердил: ${d.confirmedBy}` : ""}
-                  {red && d?.methodVersion ? `. Метод ${d.methodVersion}` : ""}
+                  {t("{date} · версия {n}", { date: fmtDate(item.reviewedAt, lang), n: revisions.length || 1 })}
+                  {red && d?.confirmedBy ? t(". Подтвердил: {name}", { name: d.confirmedBy }) : ""}
+                  {red && d?.methodVersion ? t(". Метод {v}", { v: d.methodVersion }) : ""}
                 </p>
               </>
             )}
@@ -230,22 +242,25 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
                 {revisions.map((r, i) => (
                   <li key={r.id}>
                     <span className="min-w-0">
-                      Версия {revisions.length - i}
-                      {r.note ? ` · ${r.note}` : ""}
-                      <span className="cap block">{r.actor === "ai" ? `ИИ, сохранил ${r.savedBy}` : r.savedBy}</span>
+                      {t("Версия {n}", { n: revisions.length - i })}
+                      {/* Пометка версии хранится в записи по-русски: стандартные переводятся, написанные человеком остаются как есть */}
+                      {r.note ? ` · ${t(r.note)}` : ""}
+                      <span className="cap block">{r.actor === "ai" ? t("ИИ, сохранил {name}", { name: r.savedBy ?? "" }) : r.savedBy}</span>
                     </span>
-                    <em>{fmtDate(r.createdAt)}</em>
+                    <em>{fmtDate(r.createdAt, lang)}</em>
                   </li>
                 ))}
                 {lastOps.map((o) => (
                   <li key={o.id}>
                     <span className="min-w-0">
                       <Link href={`${base}/ops/${o.id}`} className="link">
-                        {OP_LABEL[o.kind]}
+                        {t(OP_LABEL[o.kind])}
                       </Link>
-                      <span className="cap block">{o.outcome ?? o.error ?? o.status}</span>
+                      <span className="cap block" dir="auto">
+                        {o.outcome ?? o.error ?? o.status}
+                      </span>
                     </span>
-                    <em>{fmtDate(o.createdAt)}</em>
+                    <em>{fmtDate(o.createdAt, lang)}</em>
                   </li>
                 ))}
               </ul>
@@ -254,12 +269,12 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
 
           {basedOn.length > 0 && (
             <div className="card card-p">
-              <span className="lbl">На чём основано</span>
+              <span className="lbl">{t("На чём основано")}</span>
               <ul className="lvs" style={{ marginBottom: 0 }}>
                 {basedOn.map((x) => (
                   <li key={x.id}>
                     <i className={`dot dot-${x.mode} is-done`} aria-hidden="true" />
-                    <Link href={`${base}/items/${x.id}`} className="min-w-0 hover:text-head">
+                    <Link href={`${base}/items/${x.id}`} className="min-w-0 hover:text-head" dir="auto">
                       {x.title}
                       <span className="cap block">{x.level}</span>
                     </Link>
@@ -271,12 +286,12 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
 
           {usedBy.length > 0 && (
             <div className="card card-p">
-              <span className="lbl">От неё зависит</span>
+              <span className="lbl">{t("От неё зависит")}</span>
               <ul className="lvs" style={{ marginBottom: 0 }}>
                 {usedBy.map((x) => (
                   <li key={x.id}>
                     <i className={`dot dot-${x.mode}`} aria-hidden="true" />
-                    <Link href={`${base}/items/${x.id}`} className="min-w-0 hover:text-head">
+                    <Link href={`${base}/items/${x.id}`} className="min-w-0 hover:text-head" dir="auto">
                       {x.title}
                       <span className="cap block">{x.level}</span>
                     </Link>
@@ -287,33 +302,33 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pla
           )}
 
           <div className="card card-p grid gap-2">
-            <span className="lbl">Действия</span>
+            <span className="lbl">{t("Действия")}</span>
             {/* У неподписанного решения кнопка «Проверить и подписать» уже стоит выше: второй такой же здесь не нужно */}
             {(!red || item.reviewStatus === "signed") && (
               <Link href={`${base}/items/${item.id}/edit`} className={`btn w-full ${red ? "btn-red" : ""}`}>
-                {red ? "Изменить и подписать заново" : "Править"}
+                {red ? t("Изменить и подписать заново") : t("Править")}
               </Link>
             )}
             <Link href={`${base}/items/${item.id}/ai?kind=improve_sources`} className="btn w-full">
-              Улучшить по источникам <small>{estimate("improve_sources")} кр.</small>
+              {t("Улучшить по источникам")} <small>{t("{n} кр.", { n: estimate("improve_sources") })}</small>
             </Link>
             {webSearch && (
               <Link href={`${base}/items/${item.id}/ai?kind=improve_web`} className="btn w-full">
-                Улучшить с поиском <small>{estimate("improve_web")} кр.</small>
+                {t("Улучшить с поиском")} <small>{t("{n} кр.", { n: estimate("improve_web") })}</small>
               </Link>
             )}
             <form action={startCritique.bind(null, planId, item.id)} className="grid gap-2">
-              <Submit className="btn w-full" pending="ИИ проверяет…">
-                Критика ИИ <small>{estimate("critique")} кр.</small>
+              <Submit className="btn w-full" pending={t("ИИ проверяет…")}>
+                {t("Критика ИИ")} <small>{t("{n} кр.", { n: estimate("critique") })}</small>
               </Submit>
-              <PendingNote text="Обычно до минуты." />
+              <PendingNote text={t("Обычно до минуты.")} />
             </form>
             <Cost kind="critique" note="Критика стоит" />
           </div>
 
           <form action={deleteItem.bind(null, planId, item.id)}>
-            <Submit className="btn btn-ghost btn-sm" pending="Удаляю…">
-              Удалить запись
+            <Submit className="btn btn-ghost btn-sm" pending={t("Удаляю…")}>
+              {t("Удалить запись")}
             </Submit>
           </form>
         </aside>

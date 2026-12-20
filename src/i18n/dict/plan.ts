@@ -180,6 +180,8 @@ export const PLAN: Dict = {
   "Открываю страницы…": { en: "Opening the pages…", ar: "جارٍ فتح الصفحات…" },
   "Перепроверить ссылки": { en: "Recheck the links", ar: "إعادة فحص الروابط" },
   "Проверка этапа стоит": { en: "The stage check costs", ar: "كلفة فحص المرحلة" },
+  "Критика стоит": { en: "A critique costs", ar: "كلفة النقد" },
+  "Один вариант стоит": { en: "One variant costs", ar: "كلفة النسخة الواحدة" },
   Стоимость: { en: "Cost:", ar: "الكلفة:" },
   "{what} {cost} · у вас {have}.": { en: "{what} {cost} · you have {have}.", ar: "{what} {cost} · لديك {have}." },
   "Стоимость {cost}. Для админа бесплатно.": { en: "Cost: {cost}. Free for the admin.", ar: "الكلفة: {cost}. مجانًا للمشرف." },

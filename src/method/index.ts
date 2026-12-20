@@ -47,12 +47,15 @@ export function itemTitle(section: Section, values: Record<string, unknown>): st
   return String(v ?? "").slice(0, 120) || section.itemLabel;
 }
 
-export function displayValue(section: Section, key: string, v: unknown): string {
+const YES_NO = { ru: ["Да", "Нет"], en: ["Yes", "No"], ar: ["نعم", "لا"] } as const;
+
+/** Значение поля для показа. Без языка = по-русски: так его видят документ, ИИ и ещё не переведённые страницы. */
+export function displayValue(section: Section, key: string, v: unknown, lang: "ru" | "en" | "ar" = "ru"): string {
   const f = section.fields.find((x) => x.key === key);
   if (v === undefined || v === null || v === "") return "";
-  if (f?.type === "bool") return v === true || v === "true" ? "Да" : "Нет";
+  if (f?.type === "bool") return YES_NO[lang][v === true || v === "true" ? 0 : 1];
   if (f?.type === "enum") return f.options?.find((o) => o.value === v)?.label ?? String(v);
-  if (f?.type === "number" && /^-?\d+(\.\d+)?$/.test(String(v))) return Number(v).toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+  if (f?.type === "number" && /^-?\d+(\.\d+)?$/.test(String(v))) return Number(v).toLocaleString(lang === "ru" ? "ru-RU" : "en-US", { maximumFractionDigits: 2 });
   if (f?.type === "date") {
     const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (m) return `${m[3]}.${m[2]}.${m[1]}`;

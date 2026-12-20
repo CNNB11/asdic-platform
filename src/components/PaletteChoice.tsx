@@ -3,8 +3,12 @@ import type { VisualMeta } from "@/db/schema";
 
 const KIND: Record<string, string> = { brand: "Бренд", trend: "По тренду", counter: "Контр-палитра" };
 
-/** Палитры и шрифты бренд-борда: человек выбирает, выбор уходит в подписываемое решение уровня «Бренд» */
-export function PaletteChoice({ planId, meta, taken }: { planId: string; meta: VisualMeta; taken: Set<string> }) {
+/**
+ * Палитры и шрифты бренд-борда: человек выбирает, выбор уходит в подписываемое решение уровня «Бренд».
+ * Подписи переводятся (t), а текст, которым заполняется форма решения, остаётся на языке ответа ИИ:
+ * палитру назвал и объяснил ИИ, и по этому же названию страница узнаёт уже выбранную.
+ */
+export function PaletteChoice({ planId, meta, taken, t = (x) => x }: { planId: string; meta: VisualMeta; taken: Set<string>; t?: (ru: string) => string }) {
   const link = (v: Record<string, string>) => `/plans/${planId}/s/brand/new?${new URLSearchParams(v)}`;
   const palettes = meta.palettes ?? [];
   const fonts = meta.fonts ?? [];
@@ -13,7 +17,7 @@ export function PaletteChoice({ planId, meta, taken }: { planId: string; meta: V
     <div className="grid gap-3">
       {palettes.length > 0 && (
         <>
-          <span className="cap">Выберите палитру: она откроется как решение «Бренд», которое вы поправите и подпишете</span>
+          <span className="cap">{t("Выберите палитру: она откроется как решение «Бренд», которое вы поправите и подпишете")}</span>
           <div className="grid gap-3 md:grid-cols-3">
             {palettes.map((p, i) => {
               const name = `Палитра: ${p.name}`;
@@ -28,10 +32,12 @@ export function PaletteChoice({ planId, meta, taken }: { planId: string; meta: V
               return (
                 <div key={i} className={`card grid content-start gap-3 p-4 ${p.recommended ? "border-head/60" : ""}`}>
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h4 className="text-head">{p.name}</h4>
+                    <h4 className="text-head" dir="auto">
+                      {p.name}
+                    </h4>
                     <span className="cap">
-                      {KIND[p.kind] ?? p.kind}
-                      {p.recommended ? " · рекомендуем" : ""}
+                      {t(KIND[p.kind] ?? p.kind)}
+                      {p.recommended ? ` · ${t("рекомендуем")}` : ""}
                     </span>
                   </div>
                   <div className="flex h-12 overflow-hidden rounded border border-line">
@@ -47,12 +53,14 @@ export function PaletteChoice({ planId, meta, taken }: { planId: string; meta: V
                       </li>
                     ))}
                   </ul>
-                  <p className="text-sm">{p.why}</p>
+                  <p className="text-sm" dir="auto">
+                    {p.why}
+                  </p>
                   {chosen ? (
-                    <span className="chip border-head text-head">Выбрана</span>
+                    <span className="chip border-head text-head">{t("Выбрана")}</span>
                   ) : (
                     <Link href={href} className="btn btn-red">
-                      Выбрать
+                      {t("Выбрать")}
                     </Link>
                   )}
                 </div>
@@ -63,7 +71,7 @@ export function PaletteChoice({ planId, meta, taken }: { planId: string; meta: V
       )}
       {fonts.length > 0 && (
         <div className="grid gap-2">
-          <span className="cap">Шрифты борда, бесплатные, из Google Fonts</span>
+          <span className="cap">{t("Шрифты борда, бесплатные, из Google Fonts")}</span>
           <div className="flex flex-wrap gap-3">
             {fonts.map((f) => {
               const name = `Шрифт: ${f.family}`;
@@ -72,9 +80,11 @@ export function PaletteChoice({ planId, meta, taken }: { planId: string; meta: V
                   <span className="text-head">
                     {f.family} <span className="cap">· {f.role}</span>
                   </span>
-                  <p className="text-sm">{f.why}</p>
+                  <p className="text-sm" dir="auto">
+                    {f.why}
+                  </p>
                   {taken.has(name.toLowerCase()) ? (
-                    <span className="chip border-head text-head">Выбран</span>
+                    <span className="chip border-head text-head">{t("Выбран")}</span>
                   ) : (
                     <Link
                       href={link({
@@ -84,7 +94,7 @@ export function PaletteChoice({ planId, meta, taken }: { planId: string; meta: V
                       })}
                       className="btn"
                     >
-                      Выбрать шрифт
+                      {t("Выбрать шрифт")}
                     </Link>
                   )}
                 </div>

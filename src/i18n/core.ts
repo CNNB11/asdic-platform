@@ -24,10 +24,14 @@ export function makeT(lang: Lang, ...dicts: Dict[]): T {
   if (lang === "ru") return fill;
   // В арабской строке знак ™ после латинского слова уходит на другую сторону слова: невидимая метка направления держит его на месте
   const fix = lang === "ar" ? (s: string) => s.replace(/([A-Za-z])™/g, "$1™\u200E") : (s: string) => s;
+  // Подстановки не на арабском (имя, название записи, дата, код уровня) встают в арабскую фразу отдельным куском слева направо:
+  // иначе точки, запятые и цифры рядом с ними переставляются. Знаки U+2066 и U+2069 невидимы.
+  const iso = (vars?: Vars): Vars | undefined =>
+    lang === "ar" && vars ? Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === "string" && v && !/[\u0600-\u06FF]/.test(v) ? `\u2066${v}\u2069` : v])) : vars;
   return (ru, vars) => {
     for (const d of dicts) {
       const hit = d[ru]?.[lang];
-      if (hit) return fix(fill(hit, vars));
+      if (hit) return fix(fill(hit, iso(vars)));
     }
     return fill(ru, vars);
   };
@@ -78,7 +82,7 @@ export const isTranslated = (path: string) => TRANSLATED.some((p) => (p === "/" 
  * поэтому язык берётся из выбора человека (cookie lang). Остальные страницы кабинета пока русские целиком, вместе с меню.
  * Список повторён в matcher файла proxy.ts: там нужны буквальные строки.
  */
-const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/, /^\/plans\/[^/]+$/, /^\/plans\/[^/]+\/(analysis|strategy|design|interaction)$/];
+const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/, /^\/plans\/[^/]+$/, /^\/plans\/[^/]+\/(analysis|strategy|design|interaction)$/, /^\/plans\/[^/]+\/items(\/[^/]+(\/edit)?)?$/, /^\/plans\/[^/]+\/s\/[^/]+\/new$/];
 export const isCabinetTranslated = (path: string) => CABINET.some((r) => r.test(path));
 
 /**
