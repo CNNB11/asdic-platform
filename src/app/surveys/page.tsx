@@ -68,7 +68,7 @@ export default async function SurveysPage() {
             </div>
           ) : (
             <div className="card tb-wrap" style={{ padding: "6px 14px" }}>
-              <table className="tb">
+              <table className="tb tb-stack">
                 <thead>
                   <tr>
                     <th>Анкета</th>
@@ -89,7 +89,7 @@ export default async function SurveysPage() {
                       <td>
                         <span className={`chip ${s.status === "live" ? "chip-ok" : ""}`}>{STATUS[s.status]}</span>
                       </td>
-                      <td className={`n ${s.done ? "" : "mut"}`}>{s.status === "draft" ? "не отправлена" : s.invited ? `${s.done} из ${s.invited}` : s.done}</td>
+                      <td className={`n ${s.done ? "" : "mut"}`} data-l="Ответы">{s.status === "draft" ? "не отправлена" : s.invited ? `${s.done} из ${s.invited}` : s.done}</td>
                       <td className="n mut">{fmtDate(s.updatedAt)}</td>
                     </tr>
                   ))}

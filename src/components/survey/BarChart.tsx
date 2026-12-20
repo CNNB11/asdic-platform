@@ -36,9 +36,9 @@ export function BarChart({ bars, base, series, mine }: { bars: ChartBar[]; base:
               {s} <span className="dim num">{base[i]}</span>
             </span>
           ))}
-        <span className="seg ml-auto" role="group" aria-label="Показывать" style={{ padding: 3 }}>
+        <span className="seg seg-sm ml-auto" role="group" aria-label="Показывать">
           {(["pct", "n"] as const).map((m) => (
-            <button key={m} type="button" onClick={() => setMode(m)} className={mode === m ? "on" : undefined} aria-pressed={mode === m} style={{ padding: "5px 10px", fontSize: 13 }}>
+            <button key={m} type="button" onClick={() => setMode(m)} className={mode === m ? "on" : undefined} aria-pressed={mode === m}>
               {m === "pct" ? "%" : "шт."}
             </button>
           ))}

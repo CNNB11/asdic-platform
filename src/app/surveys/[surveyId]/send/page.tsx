@@ -121,7 +121,7 @@ export default async function SendPage({ params, searchParams }: PageProps<"/sur
           <p className="dim text-[14.5px]">Получателей пока нет. Добавьте их файлом или списком выше.</p>
         ) : (
           <div className="tb-wrap">
-            <table className="tb">
+            <table className="tb tb-stack">
               <thead>
                 <tr>
                   <th>Почта</th>
@@ -141,8 +141,8 @@ export default async function SendPage({ params, searchParams }: PageProps<"/sur
                       {r.reminders ? ` · напоминаний ${r.reminders}` : ""}
                       {r.error ? <span className="field-err mt-1">{r.error.slice(0, 80)}</span> : null}
                     </td>
-                    <td className="n mut">{r.sentAt ? fmtDate(r.sentAt) : "ещё нет"}</td>
-                    <td className="n">
+                    <td className="n mut" data-l="Отправлено">{r.sentAt ? fmtDate(r.sentAt) : "ещё нет"}</td>
+                    <td className="n end">
                       <form action={removeRecipient.bind(null, surveyId, r.id)}>
                         <button className="btn btn-ghost btn-sm">Убрать</button>
                       </form>

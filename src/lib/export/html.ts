@@ -199,6 +199,7 @@ a{color:inherit}
 .cover .ln i{display:block;height:.8mm;border-radius:.4mm;background:linear-gradient(90deg,var(--cvl),var(--cvt))}
 .tk{display:grid;grid-template-columns:repeat(5,1fr);margin-top:1.6mm;font:400 6.5pt/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--cvm)}
 .tk span{border-left:.25mm solid var(--cvl);padding:1mm 0 0 1.6mm}
+.tk em{font-style:normal}
 .cover .cf{margin-top:13mm;display:flex;align-items:flex-end;gap:6mm;font-size:9.5pt;line-height:1.5;color:var(--cvm)}
 .cover .cf b{font-weight:400;color:var(--cvi)}
 .cover .by{display:flex;align-items:center;gap:3.5mm;text-align:right}
@@ -359,9 +360,9 @@ body{font-size:15px}
 .st5>a{grid-template-columns:8mm minmax(0,1fr)}.st5>a>:nth-child(n+3){grid-column:2}
 .wz{grid-template-columns:minmax(0,1fr)}.wz>s{display:none}
 .tsk li{grid-template-columns:9mm minmax(0,1fr)}.tsk li>span{grid-column:2;text-align:left;max-width:none}.opn th,.opn td{display:block;width:auto}.opn th{padding-bottom:0}.opn td{border-top:0;padding-top:1mm}
-.tk{font-size:5.5pt;letter-spacing:0}.tk span{overflow:hidden;white-space:nowrap}
+.tk em{display:none}
 .cover .cf{flex-direction:column;align-items:flex-start}.cover .by{text-align:left;flex-direction:row-reverse}
-.webnav{padding:8px 10px;gap:8px}.webnav .links{display:none}.webnav label{margin-left:auto}.webnav .brand{max-width:none;flex:1 1 0}.webnav .brand>.gr{display:none}
+.webnav{padding:8px 10px;gap:8px}.webnav>a.pdf{min-height:40px;display:inline-flex;align-items:center}.webnav label span{padding:9px 10px}.webnav .links{display:none}.webnav label{margin-left:auto}.webnav .brand{max-width:none;flex:1 1 0}.webnav .brand>.gr{display:none}
 .gantt{min-width:640px}table.cp{min-width:560px}
 }
 }
@@ -422,7 +423,7 @@ function cover(c: Ctx) {
 <div class="hd">${logo ? `<img class="lgo${logoFx(c, true)}" src="${logo}" alt="">` : company ? `<b>${e(company)}</b>` : ""}<span class="sp"></span><span>${e(m.preparedAt)}</span></div>
 <div class="ct"><div class="cap">${full ? "Стратегия развития" : `Этап ${e(letterOf(m.stageNum))} · ${e(m.stageTitleRu)} · ${e(m.stageTitle)}`}</div><h1>${e(m.planTitle)}</h1><p>${e(clip(sub, 220))}</p></div>
 <div class="abx">${ends ? `<div class="ends">${ends}</div>` : ""}
-<div class="ln"><i></i><div class="tk">${stages.map(([l, n], i) => `<span${i === cur ? ` style="color:var(--cvi)"` : ""}>${e(l)} · ${e(n)}</span>`).join("")}</div></div></div>
+<div class="ln"><i></i><div class="tk">${stages.map(([l, n], i) => `<span${i === cur ? ` style="color:var(--cvi)"` : ""}>${e(l)}<em> · ${e(n)}</em></span>`).join("")}</div></div></div>
 <div class="cf"><div>Подготовил(а) <b>${e(m.preparedBy)}</b>${m.brand?.preparedFor || company ? `<br>Получатель: <b>${e(m.brand?.preparedFor || company)}</b>` : ""}${marks.conf ? `<br><span class="gr">Конфиденциально</span>` : ""}</div><span class="sp"></span>${by}</div>
 </div>`;
 }

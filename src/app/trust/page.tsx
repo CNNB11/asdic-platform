@@ -90,9 +90,9 @@ export default function TrustPage() {
       <main className="mx-auto grid max-w-6xl gap-10 px-4 py-10 md:grid-cols-[220px_1fr] md:px-6 md:py-16">
         <aside className="md:sticky md:top-24 md:self-start">
           <span className="lbl">На этой странице</span>
-          <nav className="mt-3 grid gap-2 text-[15px]">
+          <nav className="mt-3 grid gap-2 text-[15px] max-md:gap-0">
             {SECTIONS.map((s) => (
-              <a key={s.id} href={`#${s.id}`} className="hover:text-head">{s.t}</a>
+              <a key={s.id} href={`#${s.id}`} className="hover:text-head max-md:py-2.5">{s.t}</a>
             ))}
           </nav>
         </aside>
@@ -118,8 +118,8 @@ export default function TrustPage() {
               ))}
             </div>
             <div className="card min-w-0 p-2">
-              <div className="tb-wrap">
-                <table className="tb" style={{ minWidth: 520 }}>
+              <div className="tb-wrap max-sm:px-2">
+                <table className="tb tb-stack" style={{ minWidth: 520 }}>
                   <thead>
                     <tr>
                       <th>Вопрос клиента</th>
@@ -130,7 +130,7 @@ export default function TrustPage() {
                     {CLIENT_QA.map((x) => (
                       <tr key={x.q}>
                         <td className="text-head">{x.q}</td>
-                        <td>{x.a}</td>
+                        <td className="wide">{x.a}</td>
                       </tr>
                     ))}
                   </tbody>

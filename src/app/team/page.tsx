@@ -71,7 +71,7 @@ export default async function TeamOverviewPage() {
             </div>
             <section className="card overflow-hidden">
               <div className="tb-wrap px-3">
-                <table className="tb">
+                <table className="tb tb-stack">
                   <thead>
                     <tr>
                       <th>План</th>
@@ -89,7 +89,7 @@ export default async function TeamOverviewPage() {
                           </Link>
                           {r.p.client ? <span className="mut block text-[14px]">{r.p.client}</span> : null}
                         </td>
-                        <td>
+                        <td className="wide" data-l="Роли есть">
                           <span className="num text-head">
                             {r.have} из {r.total}
                           </span>
@@ -97,8 +97,8 @@ export default async function TeamOverviewPage() {
                             <i />
                           </div>
                         </td>
-                        <td>{r.marked === 0 ? <span className="mut">роли ещё не отмечены</span> : r.gaps.length ? r.gaps.map((g) => g.label).join(", ") : <span className="mut">всё закрыто</span>}</td>
-                        <td className="n">
+                        <td data-l="Не хватает">{r.marked === 0 ? <span className="mut">роли ещё не отмечены</span> : r.gaps.length ? r.gaps.map((g) => g.label).join(", ") : <span className="mut">всё закрыто</span>}</td>
+                        <td className="n end">
                           <Link href={`/plans/${r.p.id}/team`} className="btn btn-sm">
                             Команда плана
                           </Link>

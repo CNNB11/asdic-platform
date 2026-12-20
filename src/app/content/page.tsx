@@ -110,8 +110,8 @@ export default async function ContentPage({ searchParams }: PageProps<"/content"
                 </ol>
               </section>
               <section className="card overflow-hidden">
-                <div className="tb-wrap">
-                  <table className="tb">
+                <div className="tb-wrap max-sm:px-4">
+                  <table className="tb tb-stack">
                     <thead>
                       <tr>
                         <th className="n">Нед.</th>
@@ -124,8 +124,8 @@ export default async function ContentPage({ searchParams }: PageProps<"/content"
                     <tbody>
                       {rows.map((r) => (
                         <tr key={r.id}>
-                          <td className="n">{r.week}</td>
-                          <td>
+                          <td className="n" data-l="Неделя">{r.week}</td>
+                          <td className="lead">
                             <Link href={`/plans/${plan.id}/items/${r.id}`} className="text-head hover:underline">
                               {r.topic || "Без темы"}
                             </Link>

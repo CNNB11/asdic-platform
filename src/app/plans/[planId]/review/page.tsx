@@ -61,7 +61,7 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/p
             {method.stages.map((stage) => {
               const n = items.filter((i) => stage.sections.some((s) => s.key === i.sectionKey)).length;
               return n ? (
-                <a key={stage.key} href={`#q-${stage.key}`} className="link">
+                <a key={stage.key} href={`#q-${stage.key}`} className="link jump">
                   {stage.title[0]} · {stage.titleRu} <span className="num dim">{n}</span>
                 </a>
               ) : null;

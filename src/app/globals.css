@@ -101,6 +101,10 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
 }
 
 @layer components {
+  /* Сетка без заданных колонок не шире своего блока: иначе длинная таблица или строка растягивает страницу за край экрана телефона.
+     Стоит первым в слое, поэтому свои колонки компонентов и классы grid-cols-* сильнее. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
+
   /* ── текст ── */
   .cap { font-size: 14px; line-height: 1.45; color: var(--text); }
   .lbl { font-family: var(--mono); font-size: 11.5px; line-height: 1.4; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text); }
@@ -183,6 +187,8 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
   /* ── переключатели, таблицы, цифры ── */
   .seg { display: inline-flex; padding: 4px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .seg > * { padding: 8px 14px; border-radius: 7px; font-size: 14.5px; line-height: 1.2; color: var(--text); white-space: nowrap; cursor: pointer; }
+  .seg.seg-sm { padding: 3px; }
+  .seg.seg-sm > * { padding: 5px 10px; font-size: 13px; }
   .seg > .on, .seg > [aria-selected="true"], .seg > [aria-current="page"] { background: var(--panel-2); color: var(--head); box-shadow: inset 0 0 0 1px var(--line-2); }
   .tb { width: 100%; border-collapse: collapse; font-size: 14.5px; }
   .tb th { font-family: var(--mono); font-size: 11.5px; line-height: 1.4; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); text-align: left; padding: 10px; }
@@ -268,6 +274,19 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
   .queue > li > span.t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Письмо клиенту показываем на светлой бумаге в обеих темах: так оно и придёт */
   .mail-frame { display: block; width: 100%; height: 560px; border: 1px solid var(--line-2); border-radius: 12px; background: #f3f2ef; }
+  /* ── телефон: зона нажатия не меньше 40 px ── */
+  @media (max-width: 860px) {
+    .btn-sm { height: 40px; padding: 0 14px; }
+    .theme-btn { width: 40px; height: 40px; }
+    .app-tabbar { padding: 0 4px env(safe-area-inset-bottom); }
+    .app-tabbar a { flex: 1 1 0; display: grid; place-items: center; min-height: 56px; padding: 0 6px; }
+    .subnav > a { padding: 11px 12px; }
+    .seg > * { padding: 12px 14px; }
+    .seg.seg-sm > * { padding: 11px 13px; }
+    summary { padding-block: 9px; }
+    button.link, a.jump { min-height: 40px; display: inline-flex; align-items: center; }
+  }
+
   /* ── ссылки клиенту на документ ── */
   .dl { list-style: none; margin: 18px 0 0; padding: 0; }
   .dl > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); }
@@ -358,6 +377,24 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
   .tb-wrap > .tb { min-width: 640px; }
   .tb thead th { position: sticky; top: 0; background: var(--bg); z-index: 1; }
   .tb td .ln { margin: 0; min-width: 150px; }
+  /* ── телефон: таблица-список складывается в строки, а не уезжает за правый край ── */
+  @media (max-width: 640px) {
+    .tb-wrap > .tb.tb-stack, .tb.tb-stack { min-width: 0 !important; }
+    .tb.tb-stack, .tb.tb-stack tbody { display: block; }
+    .tb.tb-stack thead { display: none; }
+    .tb.tb-stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+    .tb.tb-stack tbody tr:first-child { border-top: 0; }
+    .tb.tb-stack tr:hover td { background: none; }
+    .tb.tb-stack td { display: block; padding: 0; border: 0; max-width: none !important; white-space: normal; text-align: left; font-size: 13.5px; color: var(--muted); }
+    .tb.tb-stack td:first-child:not(.n), .tb.tb-stack td.lead { flex: 1 1 100%; font-size: 15.5px; color: var(--text); }
+    .tb.tb-stack td.lead { order: -1; }
+    .tb.tb-stack td:first-child .truncate { white-space: normal !important; overflow: visible !important; }
+    .tb.tb-stack td:empty { display: none; }
+    .tb.tb-stack td[data-l]::before { content: attr(data-l) ": "; }
+    .tb.tb-stack td.end { margin-left: auto; }
+    .tb.tb-stack td.wide { flex: 1 1 100%; color: var(--text); }
+    .tb.tb-stack td .ln { min-width: 0; width: 100%; }
+  }
 
   /* ── план и этап ── */
   .plang { display: grid; gap: 16px; margin-top: 18px; align-items: start; }
@@ -400,6 +437,11 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
   .lv-items { list-style: none; margin: 0; padding: 0; }
   .lv-items > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
   .lv-items > li:first-child { border-top: 0; }
+  /* На телефоне название записи идёт своей строкой, знаки состояния под ним: иначе от названия остаётся одна буква */
+  @media (max-width: 640px) {
+    .lv-items > li { flex-wrap: wrap; justify-content: flex-start; gap: 6px 10px; padding: 11px 0; }
+    .lv-items > li > a { flex: 1 1 100%; white-space: normal !important; overflow: visible !important; }
+  }
   .draft-lb { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber-text); }
   @media (max-width: 640px) { .lv > summary { font-size: 15px; padding: 12px 2px; gap: 10px; } .lv > summary > .chip { grid-column: 2; justify-self: start; } .lv-body { padding-left: 4px; } }
 

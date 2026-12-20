@@ -106,7 +106,7 @@ export default async function ResultsPage({ params, searchParams }: PageProps<"/
           <p className="dim text-[14.5px]">Пока нет тёплых и горячих контактов.</p>
         ) : (
           <div className="tb-wrap">
-            <table className="tb">
+            <table className="tb tb-stack">
               <thead>
                 <tr>
                   <th>Контакт</th>
@@ -131,8 +131,8 @@ export default async function ResultsPage({ params, searchParams }: PageProps<"/
                       </span>
                       {c.callReady && <div className="mt-1 text-[13.5px] text-head">готов к звонку</div>}
                     </td>
-                    <td className="text-[14px]">{c.reasons.slice(0, 3).map((r) => `${r.text} (+${r.points})`).join("; ") || "нет баллов"}</td>
-                    <td className="text-[14px]">{CONTACT[c.status]}</td>
+                    <td className="wide text-[14px]" data-l="За что баллы">{c.reasons.slice(0, 3).map((r) => `${r.text} (+${r.points})`).join("; ") || "нет баллов"}</td>
+                    <td className="text-[14px]" data-l="Работа">{CONTACT[c.status]}</td>
                     <td className="n mut">
                       {fmtDate(c.at)}
                       {!c.completed && <div className="text-[13.5px]">не закончил</div>}

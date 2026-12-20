@@ -289,49 +289,11 @@ function Chart({ a, b, start, deadline, facts, unit }: { a?: number; b?: number;
   const t0 = new Date(start).getTime();
   const t1 = new Date(deadline).getTime();
   if (!(t1 > t0)) return null;
-  const W = 480;
-  const H = 150;
-  const L = 12;
-  const R = 12;
-  const T = 26;
-  const B = 26;
-  const vals = [a, b, ...facts.map((f) => f.value)];
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
-  const x = (d: string) => L + Math.max(0, Math.min(1, (new Date(d).getTime() - t0) / (t1 - t0))) * (W - L - R);
-  const y = (v: number) => (hi === lo ? H / 2 : H - B - ((v - lo) / (hi - lo)) * (H - T - B));
-  const last = facts[facts.length - 1];
-  const lx = last ? x(last.date) : 0;
   return (
     <figure className="m-0">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-2xl text-text" role="img" aria-label={`План от ${fmtNum(a)} до ${fmtNum(b)} ${unit} и факт на даты сверок`}>
-        <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke="var(--line-2)" />
-        <line x1={x(start)} y1={y(a)} x2={x(deadline)} y2={y(b)} stroke="currentColor" strokeWidth="1.5" strokeDasharray="5 4" />
-        <circle cx={x(deadline)} cy={y(b)} r="4.5" fill="var(--panel)" stroke="currentColor" strokeWidth="1.5" />
-        <text x={x(deadline)} y={y(b) - 10} textAnchor="end" fontSize="12" fill="currentColor">
-          цель {fmtNum(b)}
-        </text>
-        <text x={x(start)} y={y(a) + (b >= a ? -12 : 20)} fontSize="12" fill="currentColor">
-          {fmtNum(a)}
-        </text>
-        {facts.length > 1 && <polyline points={facts.map((f) => `${x(f.date)},${y(f.value)}`).join(" ")} fill="none" stroke="var(--head)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
-        {facts.map((f) => (
-          <circle key={f.date} cx={x(f.date)} cy={y(f.value)} r="4.5" fill="var(--head)" stroke="var(--panel)" strokeWidth="2">
-            <title>{`${ruDay(f.date)}: ${fmtNum(f.value)} ${unit}`}</title>
-          </circle>
-        ))}
-        {last && (
-          <text x={lx > W - 120 ? lx - 10 : lx + 10} y={y(last.value) + 4} textAnchor={lx > W - 120 ? "end" : "start"} fontSize="12" fill="var(--head)">
-            факт {fmtNum(last.value)}
-          </text>
-        )}
-        <text x={L} y={H - 8} fontSize="11" fill="var(--muted)">
-          {ruDay(start)}
-        </text>
-        <text x={W - R} y={H - 8} textAnchor="end" fontSize="11" fill="var(--muted)">
-          {ruDay(deadline)}
-        </text>
-      </svg>
+      {/* На телефоне свой рисунок: уже и выше, чтобы подписи не сжимались до нечитаемых */}
+      <ChartPlot a={a} b={b} start={start} deadline={deadline} facts={facts} unit={unit} t0={t0} t1={t1} W={480} H={150} className="max-sm:hidden" />
+      <ChartPlot a={a} b={b} start={start} deadline={deadline} facts={facts} unit={unit} t0={t0} t1={t1} W={320} H={170} className="sm:hidden" />
       <figcaption className="cap mt-1 flex flex-wrap gap-x-4">
         <span>
           <svg width="22" height="8" aria-hidden="true" className="mr-1.5 inline text-text">
@@ -347,5 +309,49 @@ function Chart({ a, b, start, deadline, facts, unit }: { a?: number; b?: number;
         </span>
       </figcaption>
     </figure>
+  );
+}
+
+function ChartPlot({ a, b, start, deadline, facts, unit, t0, t1, W, H, className }: { a: number; b: number; start: string; deadline: string; facts: { date: string; value: number }[]; unit: string; t0: number; t1: number; W: number; H: number; className: string }) {
+  const L = 12;
+  const R = 12;
+  const T = 26;
+  const B = 26;
+  const vals = [a, b, ...facts.map((f) => f.value)];
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const x = (d: string) => L + Math.max(0, Math.min(1, (new Date(d).getTime() - t0) / (t1 - t0))) * (W - L - R);
+  const y = (v: number) => (hi === lo ? H / 2 : H - B - ((v - lo) / (hi - lo)) * (H - T - B));
+  const last = facts[facts.length - 1];
+  const lx = last ? x(last.date) : 0;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className={`w-full max-w-2xl text-text ${className}`} role="img" aria-label={`План от ${fmtNum(a)} до ${fmtNum(b)} ${unit} и факт на даты сверок`}>
+      <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke="var(--line-2)" />
+      <line x1={x(start)} y1={y(a)} x2={x(deadline)} y2={y(b)} stroke="currentColor" strokeWidth="1.5" strokeDasharray="5 4" />
+      <circle cx={x(deadline)} cy={y(b)} r="4.5" fill="var(--panel)" stroke="currentColor" strokeWidth="1.5" />
+      <text x={x(deadline)} y={y(b) - 10} textAnchor="end" fontSize="12" fill="currentColor">
+        цель {fmtNum(b)}
+      </text>
+      <text x={x(start)} y={y(a) + (b >= a ? -12 : 20)} fontSize="12" fill="currentColor">
+        {fmtNum(a)}
+      </text>
+      {facts.length > 1 && <polyline points={facts.map((f) => `${x(f.date)},${y(f.value)}`).join(" ")} fill="none" stroke="var(--head)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
+      {facts.map((f) => (
+        <circle key={f.date} cx={x(f.date)} cy={y(f.value)} r="4.5" fill="var(--head)" stroke="var(--panel)" strokeWidth="2">
+          <title>{`${ruDay(f.date)}: ${fmtNum(f.value)} ${unit}`}</title>
+        </circle>
+      ))}
+      {last && (
+        <text x={lx > W - 120 ? lx - 10 : lx + 10} y={y(last.value) + 4} textAnchor={lx > W - 120 ? "end" : "start"} fontSize="12" fill="var(--head)">
+          факт {fmtNum(last.value)}
+        </text>
+      )}
+      <text x={L} y={H - 8} fontSize="11" fill="var(--muted)">
+        {ruDay(start)}
+      </text>
+      <text x={W - R} y={H - 8} textAnchor="end" fontSize="11" fill="var(--muted)">
+        {ruDay(deadline)}
+      </text>
+    </svg>
   );
 }

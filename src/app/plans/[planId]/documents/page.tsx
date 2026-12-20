@@ -149,7 +149,7 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
             <h3>Документы этапов</h3>
             <p className="mut mt-1">Отдельный документ по одному этапу: вывод этапа на первой странице, пояснения ниже.</p>
             <div className="tb-wrap mt-3">
-              <table className="tb">
+              <table className="tb tb-stack">
                 <thead>
                   <tr>
                     <th>Этап</th>
@@ -183,7 +183,7 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
                             <span className="mut">нет</span>
                           )}
                         </td>
-                        <td className="n">
+                        <td className="n end">
                           {st.unlocked ? (
                             <form action={generateDocument.bind(null, planId, st.stage.key)}>
                               <Submit className="btn btn-sm" pending="Собираю…">
@@ -264,7 +264,7 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
 function Versions({ planId, list, shownId, ready }: { planId: string; list: Doc[]; shownId?: string; ready?: string }) {
   return (
     <div className="tb-wrap mt-4">
-      <table className="tb">
+      <table className="tb tb-stack">
         <thead>
           <tr>
             <th>Версия</th>
@@ -292,7 +292,7 @@ function Versions({ planId, list, shownId, ready }: { planId: string; list: Doc[
                   ))}
                 </span>
               </td>
-              <td className="n">
+              <td className="n end">
                 <form action={deleteDocuments.bind(null, planId, [d.id])}>
                   <Submit className="link mut" pending="…">
                     Удалить
