@@ -1,3 +1,4 @@
+import type { Lang } from "@/i18n/core";
 import { fmtNum, parseDate, parseNum } from "./num";
 
 /** Поля калькулятора: те же ключи, что у уровня «Расчёт цели» в Strategy, чтобы расчёт переносился в план без пересчёта */
@@ -36,8 +37,8 @@ const VERDICT_TEXT = {
 const DAY = 86400000;
 
 /** Темп человеческими словами: «1,1 в день», «1,5 в неделю» или «0,8 в месяц», а не «0,3 в день» */
-export function pace(perMonth: number, workDays = 22) {
-  const r = (n: number) => fmtNum(n >= 100 ? Math.round(n) : Math.ceil(n * 10) / 10);
+export function pace(perMonth: number, workDays = 22, lang: Lang = "ru") {
+  const r = (n: number) => fmtNum(n >= 100 ? Math.round(n) : Math.ceil(n * 10) / 10, lang);
   const perDay = perMonth / workDays;
   if (perDay >= 1) return { value: r(perDay), unit: "в рабочий день" };
   const perWeek = perMonth / (52 / 12);

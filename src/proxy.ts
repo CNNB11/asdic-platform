@@ -54,5 +54,5 @@ export function proxy(req: NextRequest) {
 
 // Вторая строка = переведённые страницы кабинета, тот же список, что CABINET в src/i18n/core.ts
 export const config = {
-  matcher: ["/", "/en", "/en/:path*", "/ar", "/ar/:path*", "/home", "/plans", "/clients", "/clients/:name", "/settings", "/start", "/plans/:id", "/plans/:id/:stage", "/plans/:id/:stage/summary", "/plans/:id/items/:item", "/plans/:id/items/:item/edit", "/plans/:id/s/:section/new", "/plans/:id/items/:item/ai", "/plans/:id/s/:section/ai", "/plans/:id/ops/:op", "/plans/:id/decide/:op/:conflict", "/surveys", "/surveys/:id", "/surveys/:id/:tab", "/surveys/:id/r/:rid"],
+  matcher: ["/", "/en", "/en/:path*", "/ar", "/ar/:path*", "/home", "/plans", "/clients", "/clients/:name", "/settings", "/start", "/plans/:id", "/plans/:id/:stage", "/plans/:id/:stage/summary", "/plans/:id/items/:item", "/plans/:id/items/:item/edit", "/plans/:id/s/:section/new", "/plans/:id/items/:item/ai", "/plans/:id/s/:section/ai", "/plans/:id/ops/:op", "/plans/:id/decide/:op/:conflict", "/surveys", "/surveys/:id", "/surveys/:id/:tab", "/surveys/:id/r/:rid", "/calc", "/calc/save", "/visuals", "/content"],
 };

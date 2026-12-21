@@ -153,9 +153,9 @@ export const TEST: Dict = {
     ar: "ستنشئ خطة بالنقطتين A وB وتنتقل مباشرة إلى مرحلة «{name}». الذكاء الاصطناعي يقترح المسودات، وأنت تراجعها وتوقّع القرارات التي تبقى للإنسان. التسجيل مجاني، ومعه {n} رصيدًا للبداية.",
   },
   "Начать бесплатно": { en: "Start free", ar: "ابدأ مجانًا" },
-  "В кабинете на вашем языке уже работают меню, главная, планы, клиенты, настройки и весь план стратегии: этапы, записи, проверка, документы, контроль и команда. Из инструментов уже переведены анкеты, остальные инструменты и оплата пока на русском.": {
-    en: "In the workspace the menu, home, plans, clients, settings and the whole strategy plan already work in your language: stages, records, checks, documents, control and team. Of the tools, surveys are translated; the other tools and billing are still in Russian.",
-    ar: "في مساحة العمل تعمل بلغتك القائمة والرئيسية والخطط والعملاء والإعدادات وخطة الاستراتيجية كاملة: المراحل والسجلات والفحص والمستندات والمتابعة والفريق. من الأدوات تُرجمت الاستبيانات، وباقي الأدوات والدفع ما زالت بالروسية.",
+  "В кабинете на вашем языке уже работают меню, главная, планы, клиенты, настройки и весь план стратегии: этапы, записи, проверка, документы, контроль и команда. Из инструментов уже переведены анкеты, калькулятор цели, визуалы и контент; светофор решений и оплата пока на русском.": {
+    en: "In the workspace the menu, home, plans, clients, settings and the whole strategy plan already work in your language: stages, records, checks, documents, control and team. Of the tools, questionnaires, the goal calculator, visuals and content are translated; the decision traffic light and billing are still in Russian.",
+    ar: "في مساحة العمل تعمل بلغتك القائمة والرئيسية والخطط والعملاء والإعدادات وخطة الاستراتيجية كاملة: المراحل والسجلات والفحص والمستندات والمتابعة والفريق. من الأدوات تُرجمت الاستبيانات وحاسبة الهدف والهوية البصرية والمحتوى، وما زالت إشارة القرارات والدفع بالروسية.",
   },
   "Результат сохранён по этой ссылке. Тест показывает картину по вашим ответам и не заменяет разбор с экспертом.": {
     en: "The result is saved at this link. The test shows the picture based on your answers and does not replace a review with an expert.",
