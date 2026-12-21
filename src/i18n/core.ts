@@ -82,7 +82,7 @@ export const isTranslated = (path: string) => TRANSLATED.some((p) => (p === "/" 
  * поэтому язык берётся из выбора человека (cookie lang). Остальные страницы кабинета пока русские целиком, вместе с меню.
  * Список повторён в matcher файла proxy.ts: там нужны буквальные строки.
  */
-const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/, /^\/plans\/[^/]+$/, /^\/plans\/[^/]+\/(analysis|strategy|design|interaction)$/, /^\/plans\/[^/]+\/(review|sources|profile|check|documents|control|team)$/, /^\/plans\/[^/]+\/[^/]+\/summary$/, /^\/plans\/[^/]+\/items(\/[^/]+(\/(edit|ai))?)?$/, /^\/plans\/[^/]+\/s\/[^/]+\/(new|ai)$/, /^\/plans\/[^/]+\/ops\/[^/]+$/, /^\/plans\/[^/]+\/decide\/[^/]+\/[^/]+$/];
+const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/, /^\/plans\/[^/]+$/, /^\/plans\/[^/]+\/(analysis|strategy|design|interaction)$/, /^\/plans\/[^/]+\/(review|sources|profile|check|documents|control|team)$/, /^\/plans\/[^/]+\/[^/]+\/summary$/, /^\/plans\/[^/]+\/items(\/[^/]+(\/(edit|ai))?)?$/, /^\/plans\/[^/]+\/s\/[^/]+\/(new|ai)$/, /^\/plans\/[^/]+\/ops\/[^/]+$/, /^\/plans\/[^/]+\/decide\/[^/]+\/[^/]+$/, /^\/surveys$/, /^\/surveys\/[^/]+$/, /^\/surveys\/[^/]+\/(send|results|plan)$/, /^\/surveys\/[^/]+\/r\/[^/]+$/];
 export const isCabinetTranslated = (path: string) => CABINET.some((r) => r.test(path));
 
 /**

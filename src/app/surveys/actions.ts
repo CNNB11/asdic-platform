@@ -23,6 +23,8 @@ import { appUrl, mailProvider, renderMail, sendMail } from "@/lib/surveys/mail";
 import { letterMarks } from "@/lib/mail/letter";
 import { isPaidUser } from "@/lib/billing/credits";
 import { PLATFORM_NAME } from "@/lib/platform";
+import { i18n } from "@/i18n/server";
+import { SURVEYS } from "@/i18n/dict/surveys";
 
 export type SurveyFormState = { error?: string; ok?: string } | undefined;
 
@@ -44,6 +46,7 @@ async function gate(user: { id: string; email: string }, kind: string, times = 1
 // ---------- создание и правка ----------
 
 export async function createSurvey(_: SurveyFormState, fd: FormData): Promise<SurveyFormState> {
+  const { t } = await i18n(SURVEYS);
   const user = await requireUser();
   if (!(await canCreateSurvey(user))) redirect("/billing?limit=surveys");
   const mode = str(fd, "mode", 40);
@@ -59,7 +62,7 @@ export async function createSurvey(_: SurveyFormState, fd: FormData): Promise<Su
   const audience = str(fd, "audience");
   const extra = str(fd, "extra");
   const kind = fd.get("kind") === "brief" ? "brief" : "customers";
-  if (!client || !purpose || !audience) return { error: "Заполните три вводные: кто клиент и ниша, зачем опрос и кому он адресован." };
+  if (!client || !purpose || !audience) return { error: t("Заполните три вводные: кто клиент и ниша, зачем опрос и кому он адресован.") };
   if (mode === "blank") {
     await db.insert(schema.surveys).values({ ...base, title: client.slice(0, 80), client, purpose, audience, extra, kind, questions: [] });
     redirect(`/surveys/${id}`);
@@ -69,7 +72,7 @@ export async function createSurvey(_: SurveyFormState, fd: FormData): Promise<Su
   try {
     built = await buildSurvey(user.id, { client, purpose, audience, extra, kind });
   } catch (e) {
-    return { error: `ИИ не собрал анкету: ${(e as Error).message}` };
+    return { error: t("ИИ не собрал анкету: {e}", { e: (e as Error).message }) };
   }
   await db.insert(schema.surveys).values({ ...base, title: built.title || client.slice(0, 80), client, purpose, audience, extra, kind, intro: built.intro, thanks: built.thanks, questions: built.questions });
   redirect(`/surveys/${id}`);
@@ -77,12 +80,13 @@ export async function createSurvey(_: SurveyFormState, fd: FormData): Promise<Su
 
 /** Сохранение из редактора: вопросы приходят JSON-ом */
 export async function saveSurvey(id: string, _: SurveyFormState, fd: FormData): Promise<SurveyFormState> {
+  const { t } = await i18n(SURVEYS);
   const { survey } = await requireSurvey(id);
   let questions: SurveyQuestion[];
   try {
     questions = sanitizeQuestions(JSON.parse(String(fd.get("questions") ?? "[]")));
   } catch {
-    return { error: "Не удалось прочитать вопросы" };
+    return { error: t("Не удалось прочитать вопросы") };
   }
   const hot = Math.max(1, Math.round(Number(fd.get("hot")) || DEFAULT_SCORING.hot));
   const warm = Math.max(1, Math.min(hot, Math.round(Number(fd.get("warm")) || DEFAULT_SCORING.warm)));
@@ -98,7 +102,7 @@ export async function saveSurvey(id: string, _: SurveyFormState, fd: FormData): 
     })
     .where(eq(schema.surveys.id, id));
   revalidatePath(`/surveys/${id}`, "layout");
-  return { ok: `Сохранено: ${questions.length} вопросов` };
+  return { ok: t("Сохранено вопросов: {n}", { n: questions.length }) };
 }
 
 export async function setSurveyStatus(id: string, status: "draft" | "live" | "closed") {
@@ -185,20 +189,21 @@ export async function followUpSurvey(id: string) {
 
 /** Ответы из выгрузки Яндекс Форм, Google Форм или любой таблицы. Личные данные не переносятся. Повторная загрузка не дублирует. */
 export async function importResponsesFile(id: string, _: SurveyFormState, fd: FormData): Promise<SurveyFormState> {
+  const { t } = await i18n(SURVEYS);
   const { survey } = await requireSurvey(id);
   const file = fd.get("file");
-  if (!(file instanceof File) || !file.size) return { error: "Выберите файл выгрузки (.xlsx или .csv)" };
-  if (file.size > 10 * 1024 * 1024) return { error: "Файл больше 10 МБ" };
-  if (!/\.(xlsx|csv|tsv|txt)$/i.test(file.name)) return { error: "Нужен файл Excel (.xlsx) или CSV" };
+  if (!(file instanceof File) || !file.size) return { error: t("Выберите файл выгрузки (.xlsx или .csv)") };
+  if (file.size > 10 * 1024 * 1024) return { error: t("Файл больше 10 МБ") };
+  if (!/\.(xlsx|csv|tsv|txt)$/i.test(file.name)) return { error: t("Нужен файл Excel (.xlsx) или CSV") };
   const source = str(fd, "source", 40) || "file";
   let rows: string[][];
   try {
     rows = await readTable(file.name, Buffer.from(await file.arrayBuffer()));
   } catch {
-    return { error: "Не удалось прочитать файл. Сохраните его как .xlsx или .csv и попробуйте снова." };
+    return { error: t("Не удалось прочитать файл. Сохраните его как .xlsx или .csv и попробуйте снова.") };
   }
   const r = importResponses(rows, survey.questions);
-  if (!r.matched.length) return { error: "Ни одна колонка не совпала с вопросами анкеты. Проверьте, что вопросы в анкете написаны так же, как в форме." };
+  if (!r.matched.length) return { error: t("Ни одна колонка не совпала с вопросами анкеты. Проверьте, что вопросы в анкете написаны так же, как в форме.") };
   const existing = new Set(
     (await loadResponses(id)).map((x) => String((x.answers as Record<string, unknown>).__ext ?? "")).filter(Boolean),
   );
@@ -217,32 +222,33 @@ export async function importResponsesFile(id: string, _: SurveyFormState, fd: Fo
     );
   }
   revalidatePath(`/surveys/${id}`, "layout");
-  const parts = [`Загружено ${fresh.length} из ${r.responses.length}`];
-  if (r.responses.length - fresh.length) parts.push(`${r.responses.length - fresh.length} уже были`);
-  parts.push(`совпало вопросов: ${r.matched.length} из ${survey.questions.filter((q) => q.type !== "info" && !q.personal).length}`);
-  if (r.skippedPersonal.length) parts.push(`личные поля не переносились (${r.skippedPersonal.length})`);
-  if (r.unmatchedColumns.length) parts.push(`не нашлись в анкете: ${r.unmatchedColumns.join("; ")}`);
-  if (r.unmatchedValues.length) parts.push(`не совпали с вариантами: ${r.unmatchedValues.join("; ")}`);
+  const parts = [t("Загружено {a} из {b}", { a: fresh.length, b: r.responses.length })];
+  if (r.responses.length - fresh.length) parts.push(t("{n} уже были", { n: r.responses.length - fresh.length }));
+  parts.push(t("совпало вопросов: {a} из {b}", { a: r.matched.length, b: survey.questions.filter((q) => q.type !== "info" && !q.personal).length }));
+  if (r.skippedPersonal.length) parts.push(t("личные поля не переносились ({n})", { n: r.skippedPersonal.length }));
+  if (r.unmatchedColumns.length) parts.push(t("не нашлись в анкете: {s}", { s: r.unmatchedColumns.join("; ") }));
+  if (r.unmatchedValues.length) parts.push(t("не совпали с вариантами: {s}", { s: r.unmatchedValues.join("; ") }));
   return { ok: parts.join("; ") + "." };
 }
 
 // ---------- рассылка ----------
 
 export async function addRecipients(id: string, _: SurveyFormState, fd: FormData): Promise<SurveyFormState> {
+  const { t } = await i18n(SURVEYS);
   await requireSurvey(id);
-  if (fd.get("consent") !== "on") return { error: "Подтвердите, что у вас есть контакт или согласие каждого получателя. Иначе письма уйдут в спам и испортят репутацию домена." };
+  if (fd.get("consent") !== "on") return { error: t("Подтвердите, что у вас есть контакт или согласие каждого получателя. Иначе письма уйдут в спам и испортят репутацию домена.") };
   const file = fd.get("file");
   let list = parsePasted(String(fd.get("text") ?? ""));
   if (file instanceof File && file.size > 0) {
-    if (file.size > 5 * 1024 * 1024) return { error: "Файл больше 5 МБ" };
-    if (!/\.(xlsx|csv|txt)$/i.test(file.name)) return { error: "Нужен файл Excel (.xlsx) или CSV" };
+    if (file.size > 5 * 1024 * 1024) return { error: t("Файл больше 5 МБ") };
+    if (!/\.(xlsx|csv|txt)$/i.test(file.name)) return { error: t("Нужен файл Excel (.xlsx) или CSV") };
     try {
       list = [...list, ...(await importRecipients(file))];
     } catch {
-      return { error: "Не удалось прочитать файл. Сохраните его как .xlsx или .csv и попробуйте снова." };
+      return { error: t("Не удалось прочитать файл. Сохраните его как .xlsx или .csv и попробуйте снова.") };
     }
   }
-  if (!list.length) return { error: "В списке не нашлось ни одной почты" };
+  if (!list.length) return { error: t("В списке не нашлось ни одной почты") };
   // Кто отписался от любых анкет этого владельца, повторно не добавляется
   const { user } = await requireSurvey(id);
   const mine = await db.select({ id: schema.surveys.id }).from(schema.surveys).where(eq(schema.surveys.ownerId, user.id));
@@ -263,7 +269,7 @@ export async function addRecipients(id: string, _: SurveyFormState, fd: FormData
   }
   revalidatePath(`/surveys/${id}/send`);
   const skipped = list.length - fresh.length;
-  return { ok: `Добавлено до ${fresh.length} получателей${skipped ? `, пропущено ${skipped} отписавшихся` : ""}. Повторы не добавляются.` };
+  return { ok: t("Добавлено получателей: до {n}", { n: fresh.length }) + (skipped ? t(", пропущено отписавшихся: {n}", { n: skipped }) : "") + t(". Повторы не добавляются.") };
 }
 
 export async function removeRecipient(id: string, rid: string) {
@@ -286,6 +292,7 @@ export async function draftInvite(id: string) {
 }
 
 export async function saveMail(id: string, _: SurveyFormState, fd: FormData): Promise<SurveyFormState> {
+  const { t } = await i18n(SURVEYS);
   await requireSurvey(id);
   const mail: SurveyMail = {
     fromName: str(fd, "fromName", 80),
@@ -296,7 +303,7 @@ export async function saveMail(id: string, _: SurveyFormState, fd: FormData): Pr
   };
   await db.update(schema.surveys).set({ mail }).where(eq(schema.surveys.id, id));
   revalidatePath(`/surveys/${id}/send`);
-  return { ok: "Письмо сохранено" };
+  return { ok: t("Письмо сохранено") };
 }
 
 /** Приглашения новым получателям или напоминания тем, кто не ответил (не больше двух, не чаще раза в 2 дня) */
