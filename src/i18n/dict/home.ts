@@ -53,11 +53,6 @@ export const HOME: Dict = {
     en: "Five stages from point A, where the business is now, to point B, where you want it to be. AI does the groundwork, every step is checked against the whole plan, and you sign the key decisions.",
     ar: "خمس مراحل من النقطة A، حيث يقف عملك الآن، إلى النقطة B، حيث تريد أن تصل. الذكاء الاصطناعي يُعدّ المسودات، كل خطوة تُراجَع مقابل الخطة كلها، وأنت توقّع القرارات الأساسية.",
   },
-  "Страницы готовой стратегии в четырёх темах оформления: титул, стратегия на одной странице, цифры цели, дорожная карта": {
-    en: "Pages of a finished strategy in four document styles: cover, one-page strategy, goal figures, roadmap",
-    ar: "صفحات من استراتيجية جاهزة بأربعة أنماط: الغلاف، الاستراتيجية في صفحة واحدة، أرقام الهدف، خارطة الطريق",
-  },
-
   // почему не чат
   "Почему не просто чат": { en: "Why not just a chatbot", ar: "لماذا لا يكفي روبوت المحادثة" },
   "Стратегия состоит из десятков решений, которые должны сходиться": { en: "A strategy is dozens of decisions that have to agree with each other", ar: "الاستراتيجية عشرات القرارات التي يجب أن تتوافق فيما بينها" },
@@ -140,14 +135,11 @@ export const HOME: Dict = {
   "Пример результата": { en: "A sample result", ar: "نموذج للنتيجة" },
   "Стратегия, которую не стыдно показать совету директоров": { en: "A strategy you can put in front of a board", ar: "استراتيجية تليق بالعرض على مجلس الإدارة" },
   "Демо-компания «Зерно», обжарщик кофе: рост с 48 до 90 млн ₽ через выход в Поволжье. Стратегия на одной странице, цели с цифрами, дорожная карта, SWOT, каналы и контрольные точки. Компания вымышленная, документ собран в платформе целиком.": {
-    en: "Demo company Zerno, a coffee roaster: growth from 48 to 90 million roubles by entering the Volga region. A one-page strategy, goals with figures, a roadmap, SWOT, channels and milestones. The company is fictional, the document was built entirely in the platform. The sample is in Russian.",
-    ar: "الشركة التجريبية «زيرنو» لتحميص القهوة: نمو من 48 إلى 90 مليون روبل عبر دخول منطقة الفولغا. استراتيجية في صفحة واحدة، أهداف بالأرقام، خارطة طريق، تحليل SWOT، القنوات ونقاط المتابعة. الشركة خيالية، والمستند أُعدّ كاملًا داخل المنصة. النموذج باللغة الروسية.",
+    en: "Demo company Grain Coffee Roasters: growth from $4.8M to $9M by expanding across Texas. A one-page strategy, goals with figures, a roadmap, SWOT, channels and milestones. The company is fictional, the document was built entirely in the platform.",
+    ar: "الشركة التجريبية «حبّة» لتحميص القهوة: نمو من 19.2 إلى 36 مليون ر.س عبر التوسع إلى جدة والدمام. استراتيجية في صفحة واحدة، أهداف بالأرقام، خارطة طريق، تحليل SWOT، القنوات ونقاط المتابعة. الشركة خيالية، والمستند أُعدّ كاملًا في المنصة.",
   },
   "Открыть пример": { en: "Open the sample", ar: "افتح النموذج" },
   "Скачать PDF": { en: "Download PDF", ar: "تنزيل PDF" },
-  "Выгрузка в PDF, Word, Markdown и веб-страницу, четыре темы оформления, ваш логотип на титуле.": { en: "Export to PDF, Word, Markdown and a web page, several document styles, your logo on the cover.", ar: "تصدير إلى PDF وWord وMarkdown وصفحة ويب، عدة أنماط للمستند، وشعارك على الغلاف." },
-  "Страницы примера стратегии «Зерно: рост 2027» в тёмной теме": { en: "Pages of the sample strategy “Zerno: growth 2027” in the dark style", ar: "صفحات من نموذج استراتيجية «زيرنو: نمو 2027» بالنمط الداكن" },
-
   // инструменты
   "Можно начать с одной задачи": { en: "You can start with a single task", ar: "يمكنك البدء بمهمة واحدة" },
   "Каждый инструмент решает одну задачу за минуты, а его результат становится частью вашего плана.": { en: "Each tool solves one task in minutes, and its result becomes part of your plan.", ar: "كل أداة تحلّ مهمة واحدة في دقائق، ونتيجتها تصبح جزءًا من خطتك." },
@@ -172,7 +164,6 @@ export const HOME: Dict = {
   "Опрос клиентов или бриф по ссылке, без рекламы. Кабинет результатов с графиками, ответы одной кнопкой уходят в план.": { en: "A client survey or a brief by link, with no ads. A results view with charts; answers go into the plan with one button.", ar: "استطلاع للعملاء أو موجز عبر رابط، دون إعلانات. صفحة نتائج برسوم بيانية، والإجابات تنتقل إلى الخطة بضغطة واحدة." },
   "1 анкета бесплатно": { en: "1 questionnaire free", ar: "استبيان واحد مجانًا" },
   "Создать анкету": { en: "Create a questionnaire", ar: "أنشئ استبيانًا" },
-  "пока на русском": { en: "in Russian for now", ar: "بالروسية حاليًا" },
 
   // консультантам
   "Консультантам и агентствам": { en: "For consultants and agencies", ar: "للمستشارين والوكالات" },
@@ -271,4 +262,16 @@ export const HOME: Dict = {
   // финал
   "Узнайте, с какого этапа начинать именно вам": { en: "Find out which stage you should start from", ar: "اعرف من أي مرحلة عليك أن تبدأ" },
   "Десять вопросов, три минуты и оценка по каждому этапу. Результат сразу ведёт в нужное место плана.": { en: "Ten questions, three minutes and a score for each stage. The result takes you straight to the right place in the plan.", ar: "عشرة أسئلة، ثلاث دقائق وتقييم لكل مرحلة. النتيجة تقودك مباشرة إلى الموضع المناسب في الخطة." },
+  "Страницы готовой стратегии: титул, стратегия на одной странице, решения и риски, цифры цели с дорожной картой, юнит-экономика, контент-план": {
+    en: "Pages of a finished strategy: cover, one-page strategy, decisions and risks, goal figures with a roadmap, unit economics, content plan",
+    ar: "صفحات من استراتيجية جاهزة: الغلاف، الاستراتيجية في صفحة واحدة، القرارات والمخاطر، أرقام الهدف مع خارطة الطريق، اقتصاديات الوحدة، خطة المحتوى",
+  },
+  "Выгрузка в PDF, Word, Markdown и веб-страницу, пять стилей оформления, ваш логотип на титуле.": {
+    en: "Export to PDF, Word, Markdown and a web page, five document styles, your logo on the cover.",
+    ar: "تصدير إلى PDF وWord وMarkdown وصفحة ويب، خمسة أنماط للمستند، وشعارك على الغلاف.",
+  },
+  "Титул примера стратегии «Зерно: рост 2027» в пяти стилях оформления": {
+    en: "The cover of the sample strategy “Grain: growth 2027” in five document styles",
+    ar: "غلاف نموذج استراتيجية «حبّة: النمو 2027» بخمسة أنماط",
+  },
 };

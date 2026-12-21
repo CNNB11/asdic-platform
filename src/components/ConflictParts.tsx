@@ -47,7 +47,8 @@ export function describe(method: Method, plan: { id: string; pointA: string; poi
   const section = trSection(sectionRu, lang);
   const f = section.fields.find((ff) => ff.key === x.field);
   return {
-    where: `${section.title}: ${itemTitle(section, it.values).slice(0, 50)}`,
+    // Название записи изолировано (FSI…PDI): дата «2027-03-31» в арабской строке иначе читается задом наперёд
+    where: `${section.title}: \u2068${itemTitle(section, it.values).slice(0, 50)}\u2069`,
     code: levelCode(stage, sectionRu),
     label: f?.label ?? x.field,
     value: f ? displayValue(section, x.field, it.values[x.field], lang) : String(it.values[x.field] ?? ""),

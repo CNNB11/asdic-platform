@@ -1,0 +1,43 @@
+import type { Dict } from "../core";
+
+/** Тексты расчётов, которые платформа пишет в запись сама (расчёт цели, юнит-экономика, каналы, сценарии): на языке плана */
+export const GOALMATH: Dict = {
+  "в рабочий день": { en: "per working day", ar: "في يوم العمل" },
+  "в неделю": { en: "per week", ar: "أسبوعيًا" },
+  "в месяц": { en: "per month", ar: "شهريًا" },
+  ", это {v} {unit}": { en: ", that is {v} {unit}", ar: "، أي {v} {unit}" },
+  "Срок: {n} мес.": { en: "Period: {n} months.", ar: "المدة: {n} شهرًا." },
+  "Из цели {a} дадут текущие клиенты, на новые продажи остаётся {b}.": { en: "Current customers will bring {a} of the goal, leaving {b} for new sales.", ar: "سيجلب العملاء الحاليون {a} من الهدف، ويبقى {b} للمبيعات الجديدة." },
+  "Нужно новых продаж: {n} по среднему чеку {check}.": { en: "New sales needed: {n} at an average ticket of {check}.", ar: "المبيعات الجديدة المطلوبة: {n} بمتوسط فاتورة {check}." },
+  "Продажи: {n} в месяц": { en: "Sales: {n} per month", ar: "المبيعات: {n} شهريًا" },
+  "Заявки: {n} всего, {m} в месяц": { en: "Leads: {n} in total, {m} per month", ar: "الطلبات: {n} إجمالًا، و{m} شهريًا" },
+  "Заявки надо собрать до {date}: позже они не успеют стать оплатой к сроку.": { en: "Leads must come in by {date}: later ones won't turn into payments in time.", ar: "يجب جمع الطلبات قبل {date}: ما يأتي بعد ذلك لن يتحول إلى دفع في الموعد." },
+  "Обращения или визиты: {n} в месяц.": { en: "Enquiries or visits: {n} per month.", ar: "الاستفسارات أو الزيارات: {n} شهريًا." },
+  "Цель в {n} раза больше текущего дохода за такой же срок.": { en: "The goal is {n} times current revenue for the same period.", ar: "الهدف أكبر بـ{n} مرة من الإيرادات الحالية للفترة نفسها." },
+  "Оценка: реально, рост до 30% к текущему доходу за такой же срок.": { en: "Verdict: realistic, up to 30% growth on current revenue for the same period.", ar: "التقييم: واقعي، نمو حتى 30% على الإيرادات الحالية للفترة نفسها." },
+  "Оценка: напряжённо, нужно зарабатывать в 1,3–2 раза больше, чем сейчас за такой же срок. Без изменений в продукте, каналах или чеке цель под угрозой.": {
+    en: "Verdict: a stretch, you need to earn 1.3–2 times more than now for the same period. Without changes to product, channels or ticket, the goal is at risk.",
+    ar: "التقييم: طموح، يلزم كسب 1.3–2 ضعف الدخل الحالي للفترة نفسها. دون تغييرات في المنتج أو القنوات أو الفاتورة يصبح الهدف في خطر.",
+  },
+  "Оценка: нереально без изменений, нужно больше чем вдвое против текущего дохода за такой же срок. Меняем средний чек, конверсию, сегменты или срок.": {
+    en: "Verdict: unrealistic without changes, it needs more than double current revenue for the same period. Change the average ticket, conversion, segments or deadline.",
+    ar: "التقييم: غير واقعي دون تغييرات، يتطلب أكثر من ضعف الدخل الحالي للفترة نفسها. غيّر متوسط الفاتورة أو التحويل أو الشرائح أو الموعد.",
+  },
+  "Оценки нет: укажите доход за последние 12 месяцев.": { en: "No verdict: enter revenue for the last 12 months.", ar: "لا تقييم: أدخل إيرادات آخر 12 شهرًا." },
+  "Допущения: средний чек и конверсии не меняются весь срок, продажи распределены равномерно": { en: "Assumptions: average ticket and conversions stay the same throughout, sales are spread evenly", ar: "الافتراضات: متوسط الفاتورة ونسب التحويل ثابتة طوال المدة، والمبيعات موزعة بالتساوي" },
+  ", первые месяцы закрываются сделками, которые уже в работе": { en: ", the first months close deals already in progress", ar: "، وتُغلق الأشهر الأولى صفقات قيد التنفيذ" },
+  "Бенчмарков ниши в расчёте нет.": { en: "No niche benchmarks are used in this calculation.", ar: "لا تتضمن الحسابات معايير مرجعية للمجال." },
+  "Маржа с одной продажи: {a}. Ценность клиента за всё время (LTV): {b}.": { en: "Margin per sale: {a}. Customer lifetime value (LTV): {b}.", ar: "الهامش من البيع الواحد: {a}. قيمة العميل طوال فترة التعامل (LTV): {b}." },
+  "Здоровая экономика: клиент приносит в 3 раза больше, чем стоит.": { en: "Healthy economics: a customer brings 3 times more than they cost.", ar: "اقتصاديات سليمة: يجلب العميل 3 أضعاف تكلفته." },
+  "На грани: клиент окупается, но запаса мало.": { en: "Borderline: a customer pays back, but with little margin.", ar: "على الحافة: يسترد العميل تكلفته لكن بهامش قليل." },
+  "Убыточно: клиент приносит меньше, чем стоит его привлечение.": { en: "Loss-making: a customer brings less than it costs to win them.", ar: "خاسر: يجلب العميل أقل من تكلفة استقطابه." },
+  "Привлечение клиента окупается за {a} покупки, примерно {b} мес.": { en: "Acquisition pays back in {a} purchases, about {b} months.", ar: "تُسترد تكلفة الاستقطاب خلال {a} عملية شراء، أي نحو {b} شهر." },
+  "Привлечение не окупается: маржа с продажи нулевая.": { en: "Acquisition never pays back: margin per sale is zero.", ar: "لا تُسترد تكلفة الاستقطاب: الهامش من البيع صفر." },
+  "Точка безубыточности: {n} продаж в месяц, чтобы покрыть постоянные расходы.": { en: "Break-even: {n} sales a month to cover fixed costs.", ar: "نقطة التعادل: {n} عملية بيع شهريًا لتغطية التكاليف الثابتة." },
+  "Нужно продаж в день: {a} вместо {b} ({d}).": { en: "Sales needed per day: {a} instead of {b} ({d}).", ar: "المبيعات المطلوبة يوميًا: {a} بدل {b} ({d})." },
+  "Заявок в день: {a} вместо {b} ({d}).": { en: "Leads per day: {a} instead of {b} ({d}).", ar: "الطلبات يوميًا: {a} بدل {b} ({d})." },
+  "Обращений в день: {a} вместо {b}.": { en: "Enquiries per day: {a} instead of {b}.", ar: "الاستفسارات يوميًا: {a} بدل {b}." },
+  "{n} заявок в месяц": { en: "{n} leads per month", ar: "{n} طلبًا شهريًا" },
+  ", {n} продаж, цена продажи {price}": { en: ", {n} sales, cost per sale {price}", ar: "، {n} مبيعات، تكلفة البيع {price}" },
+  "Сначала сделайте расчёт цели: сценарий считается от него.": { en: "Do the goal maths first: the scenario is calculated from it.", ar: "أجرِ حساب الهدف أولًا: يُحسب السيناريو بناءً عليه." },
+};

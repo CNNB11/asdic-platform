@@ -6,7 +6,7 @@ import { ChatVsAsdic } from "@/components/ChatVsAsdic";
 import { Asdic } from "@/components/ui";
 import { HOME } from "@/i18n/dict/home";
 import { SITE } from "@/i18n/dict/site";
-import { numLocale } from "@/i18n/core";
+import { numLocale, type Lang } from "@/i18n/core";
 import { rich } from "@/i18n/rich";
 import { altLangs, i18n } from "@/i18n/server";
 import { SIGNUP_CREDITS, TIERS, estimate } from "@/lib/billing/tiers";
@@ -14,6 +14,7 @@ import { PLATFORM_MAKER, PLATFORM_NAME } from "@/lib/platform";
 import { ASDIC } from "@/method/asdic";
 import { Globe } from "@/components/Globe";
 import { AsdicLockup } from "@/components/Mark";
+import { PRIMER } from "@/lib/primer";
 
 /** Три дорожки: консультанты первыми, но владелец и отдел маркетинга покупают сами */
 const ROUTES = [
@@ -55,13 +56,23 @@ const STAGES = [
   { num: "05", t: "Control", ru: "Контроль", q: "Идём ли к цели?", get: "Сверка факта с целью раз в неделю, месяц или квартал, отклонения и новый круг.", when: "Каждый месяц" },
 ];
 
-/** price: фраза или [фраза с {n}, число]. ruOnly: страница инструмента пока не переведена. */
-const TOOLS: { t: string; d: string; price: string | [string, number]; href?: string; cta?: string; soon?: boolean; img?: string; ruOnly?: boolean }[] = [
+/** Скриншот кабинета в теме посетителя: обе картинки в разметке, лишнюю прячет CSS (.shot-dark / .shot-light) */
+function Shot({ lang, name, alt, className = "", lazy = true }: { lang: Lang; name: string; alt: string; className?: string; lazy?: boolean }) {
+  return (
+    <>
+      <img src={`/home/${lang}/${name}-dark.webp`} alt={alt} className={`shot-dark ${className}`} loading={lazy ? "lazy" : undefined} />
+      <img src={`/home/${lang}/${name}-light.webp`} alt={alt} className={`shot-light ${className}`} loading={lazy ? "lazy" : undefined} />
+    </>
+  );
+}
+
+/** price: фраза или [фраза с {n}, число]. img: картинка из public/home/<язык>/, themed: своя для тёмной и светлой темы. */
+const TOOLS: { t: string; d: string; price: string | [string, number]; href?: string; cta?: string; soon?: boolean; img?: string; themed?: boolean }[] = [
   { t: "Тест готовности стратегии", d: "10 вопросов и оценка по пяти этапам: где у вас пробел и с чего начать.", price: "Бесплатно, без регистрации", href: "/test", cta: "Пройти тест" },
   { t: "Светофор решений", d: "Четыре вопроса о задаче: что можно поручить ИИ, а что должен решать человек.", price: "Бесплатно, без регистрации", href: "/classify", cta: "Открыть" },
   { t: "Калькулятор цели", d: "Желаемая выручка к дате превращается в заявки и продажи в месяц и в день, с оценкой, реальна ли цель.", price: "Бесплатно, без регистрации", href: "/calc", cta: "Посчитать" },
-  { t: "Бренд-борд", d: "Знак, три палитры с объяснением (ваша, по трендам и против конкурентов), шрифт, пример применения.", price: ["≈ {n} кредита", estimate("image")], href: "/signup", cta: "Начать план", img: "/home/brand-board.webp" },
-  { t: "Каналы и контент-план", d: "Какие каналы нужны сейчас, какие позже, а какие не нужны вовсе, и контент-план на 90 дней.", price: ["от {n} кредитов", estimate("draft_sources")], href: "/signup", cta: "Начать план", img: "/home/channels.webp" },
+  { t: "Бренд-борд", d: "Знак, три палитры с объяснением (ваша, по трендам и против конкурентов), шрифт, пример применения.", price: ["≈ {n} кредита", estimate("image")], href: "/signup", cta: "Начать план", img: "brand-board" },
+  { t: "Каналы и контент-план", d: "Какие каналы нужны сейчас, какие позже, а какие не нужны вовсе, и контент-план на 90 дней.", price: ["от {n} кредитов", estimate("draft_sources")], href: "/signup", cta: "Начать план", img: "channels", themed: true },
   { t: "Анкеты", d: "Опрос клиентов или бриф по ссылке, без рекламы. Кабинет результатов с графиками, ответы одной кнопкой уходят в план.", price: "1 анкета бесплатно", href: "/signup?next=%2Fsurveys", cta: "Создать анкету" },
 ];
 
@@ -102,7 +113,6 @@ const FAQ = [
 
 export default async function Home() {
   const { t, L, lang } = await i18n(HOME, SITE);
-  const other = lang !== "ru";
   /** Строка тарифа «50 кредитов один раз» собрана с числом: переводится по образцу */
   const feature = (f: string) => {
     const m = /^(\d+) кредитов один раз$/.exec(f);
@@ -171,7 +181,7 @@ export default async function Home() {
               </p>
             </div>
             <div className="card min-w-0 overflow-hidden p-2 md:p-3">
-              <img src="/home/pages.webp" alt={t("Страницы готовой стратегии в четырёх темах оформления: титул, стратегия на одной странице, цифры цели, дорожная карта")} className="w-full rounded-[8px]" />
+              <img src={`/home/${lang}/pages.webp`} alt={t("Страницы готовой стратегии: титул, стратегия на одной странице, решения и риски, цифры цели с дорожной картой, юнит-экономика, контент-план")} className="w-full rounded-[8px]" />
             </div>
           </div>
         </section>
@@ -203,7 +213,7 @@ export default async function Home() {
                 </p>
               </div>
               <div className="card min-w-0 overflow-hidden p-2">
-                <img src="/home/contradiction.webp" alt={t("Окно найденного противоречия между контрольной точкой и датой старта рекламы")} className="w-full rounded-[8px]" loading="lazy" />
+                <Shot lang={lang} name="contradiction" alt={t("Окно найденного противоречия между контрольной точкой и датой старта рекламы")} className="w-full rounded-[8px]" />
               </div>
             </div>
           </div>
@@ -241,7 +251,7 @@ export default async function Home() {
             </ol>
             <div className="grid items-center gap-6 md:grid-cols-[1.2fr_1fr]">
               <div className="card min-w-0 overflow-hidden p-2">
-                <img src="/home/control.webp" alt={t("Экран Контроля: факт против цели по трём показателям")} className="w-full rounded-[8px]" loading="lazy" />
+                <Shot lang={lang} name="control" alt={t("Экран Контроля: факт против цели по трём показателям")} className="w-full rounded-[8px]" />
               </div>
               <div className="grid gap-3">
                 <span className="cap">Control</span>
@@ -264,14 +274,13 @@ export default async function Home() {
                 {t("Демо-компания «Зерно», обжарщик кофе: рост с 48 до 90 млн ₽ через выход в Поволжье. Стратегия на одной странице, цели с цифрами, дорожная карта, SWOT, каналы и контрольные точки. Компания вымышленная, документ собран в платформе целиком.")}
               </p>
               <div className="flex flex-wrap gap-3">
-                <a href="/primer/zerno-strategiya.html" target="_blank" className="btn btn-primary">{t("Открыть пример")}</a>
-                <a href="/primer/zerno-strategiya.pdf" target="_blank" className="btn">{t("Скачать PDF")}</a>
-                {other && <span className="chip">{t("пока на русском")}</span>}
+                <a href={`${PRIMER[lang]}.html`} target="_blank" className="btn btn-primary">{t("Открыть пример")}</a>
+                <a href={`${PRIMER[lang]}.pdf`} target="_blank" className="btn">{t("Скачать PDF")}</a>
               </div>
-              <p className="cap">{t("Выгрузка в PDF, Word, Markdown и веб-страницу, четыре темы оформления, ваш логотип на титуле.")}</p>
+              <p className="cap">{t("Выгрузка в PDF, Word, Markdown и веб-страницу, пять стилей оформления, ваш логотип на титуле.")}</p>
             </div>
-            <a href="/primer/zerno-strategiya.html" target="_blank" className="card block min-w-0 overflow-hidden p-2 hover:border-line-2">
-              <img src="/home/pages-dark.webp" alt={t("Страницы примера стратегии «Зерно: рост 2027» в тёмной теме")} className="w-full rounded-[8px]" loading="lazy" />
+            <a href={`${PRIMER[lang]}.html`} target="_blank" className="card block min-w-0 overflow-hidden p-2 hover:border-line-2">
+              <img src={`/home/${lang}/covers.webp`} alt={t("Титул примера стратегии «Зерно: рост 2027» в пяти стилях оформления")} className="w-full rounded-[8px]" loading="lazy" />
             </a>
           </div>
         </section>
@@ -289,7 +298,11 @@ export default async function Home() {
                 <div key={tool.t} className={`card grid min-w-0 grid-cols-1 content-start gap-3 overflow-hidden p-5 ${tool.soon ? "opacity-70" : ""}`}>
                   {tool.img && (
                     <div className="-mx-5 -mt-5 mb-1 h-36 overflow-hidden border-b border-line">
-                      <img src={tool.img} alt="" className="block h-full w-full object-cover object-top" />
+                      {tool.themed ? (
+                        <Shot lang={lang} name={tool.img} alt="" className="block h-full w-full object-cover object-top" />
+                      ) : (
+                        <img src={`/home/${lang}/${tool.img}.webp`} alt="" className="block h-full w-full object-cover object-top" loading="lazy" />
+                      )}
                     </div>
                   )}
                   <div className="flex items-start justify-between gap-3">
@@ -299,7 +312,6 @@ export default async function Home() {
                   <div className="mt-auto flex items-center justify-between gap-3 pt-2">
                     <span className="cap">
                       {typeof tool.price === "string" ? t(tool.price) : t(tool.price[0], { n: tool.price[1] })}
-                      {other && tool.ruOnly ? ` · ${t("пока на русском")}` : ""}
                     </span>
                     {tool.href && tool.cta && (
                       <Link href={L(tool.href)} className="btn">{t(tool.cta)}</Link>
