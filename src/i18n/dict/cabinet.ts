@@ -248,9 +248,9 @@ export const CABINET: Dict = {
     ar: "تدور الكرة ببطء وتتوقف تلقائيًا إذا كان خيار «تقليل الحركة» مفعّلًا في نظامك.",
   },
   Язык: { en: "Language", ar: "اللغة" },
-  "На выбранном языке уже работают меню, главная, планы, клиенты, настройки, новый план и весь план стратегии: этапы, записи, проверка, документы, контроль и команда. Из инструментов уже переведены анкеты, остальные инструменты и оплата пока на русском: их переводим по очереди.": {
-    en: "The menu, home, plans, clients, settings, new plan and the whole strategy plan already work in the chosen language: stages, records, checks, documents, control and team. Of the tools, surveys are translated; the other tools and billing are still in Russian: we translate them one by one.",
-    ar: "القائمة والرئيسية والخطط والعملاء والإعدادات والخطة الجديدة وخطة الاستراتيجية كاملة تعمل الآن باللغة المختارة: المراحل والسجلات والفحص والمستندات والمتابعة والفريق. من الأدوات تُرجمت الاستبيانات، وباقي الأدوات والدفع ما زالت بالروسية: نترجمها تباعًا.",
+  "На выбранном языке уже работают меню, главная, планы, клиенты, настройки, новый план и весь план стратегии: этапы, записи, проверка, документы, контроль и команда. Из инструментов уже переведены анкеты, калькулятор цели, визуалы и контент; светофор решений и оплата пока на русском: их переводим по очереди.": {
+    en: "The menu, home, plans, clients, settings, new plan and the whole strategy plan already work in the chosen language: stages, records, checks, documents, control and team. Of the tools, questionnaires, the goal calculator, visuals and content are translated; the decision traffic light and billing are still in Russian: we translate them one by one.",
+    ar: "القائمة والرئيسية والخطط والعملاء والإعدادات والخطة الجديدة وخطة الاستراتيجية كاملة تعمل الآن باللغة المختارة: المراحل والسجلات والفحص والمستندات والمتابعة والفريق. من الأدوات تُرجمت الاستبيانات وحاسبة الهدف والهوية البصرية والمحتوى، وما زالت إشارة القرارات والدفع بالروسية: نترجمها تباعًا.",
   },
   Профиль: { en: "Profile", ar: "الملف الشخصي" },
   "Тариф и пополнение": { en: "Subscription and top-up", ar: "الباقة والشحن" },

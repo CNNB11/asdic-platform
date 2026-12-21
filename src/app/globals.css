@@ -491,6 +491,8 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
 [dir="rtl"] [dir="auto"] { text-align: right; }
 /* пустое поле с dir="auto" считается левосторонним: подсказку в нём показываем по направлению страницы */
 [dir="rtl"] .field:placeholder-shown { direction: rtl; }
+/* Числа в полях пишутся слева направо и на арабском: иначе «12 000 000» показывается как «000 000 12». Прижаты вправо, как остальные поля. */
+[dir="rtl"] .field[inputmode="decimal"], [dir="rtl"] .field[inputmode="numeric"], [dir="rtl"] .field[type="number"] { direction: ltr; text-align: right; }
 [dir="ltr"] [dir="auto"] { text-align: left; }
 /* Кабинет справа налево: глобус и затемнение под текстом зеркалятся, полоса активного пункта встаёт у своего края */
 [dir="rtl"] .hero > canvas { transform: scaleX(-1); }

@@ -26,8 +26,9 @@ export function makeT(lang: Lang, ...dicts: Dict[]): T {
   const fix = lang === "ar" ? (s: string) => s.replace(/([A-Za-z])™/g, "$1™\u200E") : (s: string) => s;
   // Подстановки не на арабском (имя, название записи, дата, код уровня) встают в арабскую фразу отдельным куском слева направо:
   // иначе точки, запятые и цифры рядом с ними переставляются. Знаки U+2066 и U+2069 невидимы.
+  // Метки направления U+200E/U+200F, которые браузер ставит в арабскую дату «1/12/2027», внутри куска убираем: иначе дата рассыпается.
   const iso = (vars?: Vars): Vars | undefined =>
-    lang === "ar" && vars ? Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === "string" && v && !/[\u0600-\u06FF]/.test(v) ? `\u2066${v}\u2069` : v])) : vars;
+    lang === "ar" && vars ? Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === "string" && v && !/[\u0600-\u06FF]/.test(v) ? `\u2066${v.replace(/[\u200e\u200f]/g, "")}\u2069` : v])) : vars;
   return (ru, vars) => {
     for (const d of dicts) {
       const hit = d[ru]?.[lang];
@@ -74,7 +75,7 @@ export function makeTN(lang: Lang, ...dicts: Dict[]): TN {
  * Страницы, у которых уже есть перевод: только они открываются по адресам /en и /ar.
  * Остальные пока работают на русском, и адрес с языком ведёт на обычный.
  */
-const TRANSLATED = ["/", "/login", "/signup", "/test", "/trust"];
+const TRANSLATED = ["/", "/login", "/signup", "/test", "/trust", "/calc"];
 export const isTranslated = (path: string) => TRANSLATED.some((p) => (p === "/" ? path === "/" : path === p || path.startsWith(p + "/")));
 
 /**
@@ -82,7 +83,7 @@ export const isTranslated = (path: string) => TRANSLATED.some((p) => (p === "/" 
  * поэтому язык берётся из выбора человека (cookie lang). Остальные страницы кабинета пока русские целиком, вместе с меню.
  * Список повторён в matcher файла proxy.ts: там нужны буквальные строки.
  */
-const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/, /^\/plans\/[^/]+$/, /^\/plans\/[^/]+\/(analysis|strategy|design|interaction)$/, /^\/plans\/[^/]+\/(review|sources|profile|check|documents|control|team)$/, /^\/plans\/[^/]+\/[^/]+\/summary$/, /^\/plans\/[^/]+\/items(\/[^/]+(\/(edit|ai))?)?$/, /^\/plans\/[^/]+\/s\/[^/]+\/(new|ai)$/, /^\/plans\/[^/]+\/ops\/[^/]+$/, /^\/plans\/[^/]+\/decide\/[^/]+\/[^/]+$/, /^\/surveys$/, /^\/surveys\/[^/]+$/, /^\/surveys\/[^/]+\/(send|results|plan)$/, /^\/surveys\/[^/]+\/r\/[^/]+$/];
+const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/, /^\/plans\/[^/]+$/, /^\/plans\/[^/]+\/(analysis|strategy|design|interaction)$/, /^\/plans\/[^/]+\/(review|sources|profile|check|documents|control|team)$/, /^\/plans\/[^/]+\/[^/]+\/summary$/, /^\/plans\/[^/]+\/items(\/[^/]+(\/(edit|ai))?)?$/, /^\/plans\/[^/]+\/s\/[^/]+\/(new|ai)$/, /^\/plans\/[^/]+\/ops\/[^/]+$/, /^\/plans\/[^/]+\/decide\/[^/]+\/[^/]+$/, /^\/surveys$/, /^\/surveys\/[^/]+$/, /^\/surveys\/[^/]+\/(send|results|plan)$/, /^\/surveys\/[^/]+\/r\/[^/]+$/, /^\/calc(\/save)?$/, /^\/(visuals|content)$/];
 export const isCabinetTranslated = (path: string) => CABINET.some((r) => r.test(path));
 
 /**

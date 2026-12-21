@@ -56,8 +56,8 @@ export const SITE: Dict = {
   "Неверный код приглашения": { en: "Wrong invitation code", ar: "رمز الدعوة غير صحيح" },
   "Такая почта уже зарегистрирована": { en: "This email is already registered", ar: "هذا البريد الإلكتروني مسجّل بالفعل" },
   "Неверная почта или пароль": { en: "Wrong email or password", ar: "البريد الإلكتروني أو كلمة المرور غير صحيحة" },
-  "В кабинете на вашем языке уже работают меню, главная, планы, клиенты, настройки и весь план стратегии: этапы, записи, проверка, документы, контроль и команда. Из инструментов уже переведены анкеты, остальные инструменты и оплата пока на русском.": {
-    en: "In the workspace the menu, home, plans, clients, settings and the whole strategy plan already work in your language: stages, records, checks, documents, control and team. Of the tools, surveys are translated; the other tools and billing are still in Russian.",
-    ar: "في مساحة العمل تعمل بلغتك القائمة والرئيسية والخطط والعملاء والإعدادات وخطة الاستراتيجية كاملة: المراحل والسجلات والفحص والمستندات والمتابعة والفريق. من الأدوات تُرجمت الاستبيانات، وباقي الأدوات والدفع ما زالت بالروسية.",
+  "В кабинете на вашем языке уже работают меню, главная, планы, клиенты, настройки и весь план стратегии: этапы, записи, проверка, документы, контроль и команда. Из инструментов уже переведены анкеты, калькулятор цели, визуалы и контент; светофор решений и оплата пока на русском.": {
+    en: "In the workspace the menu, home, plans, clients, settings and the whole strategy plan already work in your language: stages, records, checks, documents, control and team. Of the tools, questionnaires, the goal calculator, visuals and content are translated; the decision traffic light and billing are still in Russian.",
+    ar: "في مساحة العمل تعمل بلغتك القائمة والرئيسية والخطط والعملاء والإعدادات وخطة الاستراتيجية كاملة: المراحل والسجلات والفحص والمستندات والمتابعة والفريق. من الأدوات تُرجمت الاستبيانات وحاسبة الهدف والهوية البصرية والمحتوى، وما زالت إشارة القرارات والدفع بالروسية.",
   },
 };
