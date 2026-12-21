@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/i18n/client";
+import { PAY } from "@/i18n/dict/billing";
 
 type PaddleJs = {
   Environment: { set: (env: string) => void };
@@ -35,6 +37,7 @@ function loadPaddle(token: string, env: string) {
 
 /** Кнопка оплаты: открывает окно Paddle поверх страницы */
 export function CheckoutButton(p: { priceId: string; token: string; env: string; email: string; userId: string; children: React.ReactNode; className?: string }) {
+  const { t, lang } = useI18n(PAY);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -55,16 +58,16 @@ export function CheckoutButton(p: { priceId: string; token: string; env: string;
               items: [{ priceId: p.priceId, quantity: 1 }],
               customer: { email: p.email },
               customData: { userId: p.userId },
-              settings: { displayMode: "overlay", locale: "ru", successUrl: `${location.origin}/billing?paid=1` },
+              settings: { displayMode: "overlay", locale: lang, successUrl: `${location.origin}/billing?paid=1` },
             });
           } catch (e) {
-            setErr((e as Error).message);
+            setErr(t((e as Error).message));
           } finally {
             setBusy(false);
           }
         }}
       >
-        {busy ? "Открываю…" : p.children}
+        {busy ? t("Открываю…") : p.children}
       </button>
       {err && <span className="field-err">{err}</span>}
     </span>
