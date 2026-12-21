@@ -51,9 +51,7 @@ export async function SiteHeader({ path = "/" }: { path?: string }) {
 }
 
 export async function SiteFooter() {
-  const { t, L, lang } = await i18n(SITE);
-  // Инструменты ниже пока не переведены: на другом языке у ссылки стоит пометка, чтобы русская страница не была неожиданностью
-  const ru = lang === "ru" ? "" : " · RU";
+  const { t, L } = await i18n(SITE);
   return (
     <footer className="border-t border-line">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-[1.4fr_1fr_1fr] md:px-6">
@@ -64,8 +62,8 @@ export async function SiteFooter() {
         <div className="grid content-start gap-2 text-[15px]">
           <span className="cap">{t("Начать")}</span>
           <Link href={L("/test")} className="hover:text-head">{t("Тест готовности стратегии")}</Link>
-          <Link href="/classify" className="hover:text-head" title={ru ? t("Эта страница пока на русском") : undefined}>{t("Светофор решений")}{ru}</Link>
-          <Link href="/calc" className="hover:text-head" title={ru ? t("Эта страница пока на русском") : undefined}>{t("Калькулятор цели")}{ru}</Link>
+          <Link href={L("/classify")} className="hover:text-head">{t("Светофор решений")}</Link>
+          <Link href={L("/calc")} className="hover:text-head">{t("Калькулятор цели")}</Link>
           <Link href={L("/signup")} className="hover:text-head">{t("Регистрация")}</Link>
           <Link href={L("/login")} className="hover:text-head">{t("Вход")}</Link>
         </div>

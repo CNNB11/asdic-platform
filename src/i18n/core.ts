@@ -75,7 +75,7 @@ export function makeTN(lang: Lang, ...dicts: Dict[]): TN {
  * Страницы, у которых уже есть перевод: только они открываются по адресам /en и /ar.
  * Остальные пока работают на русском, и адрес с языком ведёт на обычный.
  */
-const TRANSLATED = ["/", "/login", "/signup", "/test", "/trust", "/calc"];
+const TRANSLATED = ["/", "/login", "/signup", "/test", "/trust", "/calc", "/classify"];
 export const isTranslated = (path: string) => TRANSLATED.some((p) => (p === "/" ? path === "/" : path === p || path.startsWith(p + "/")));
 
 /**
@@ -83,7 +83,7 @@ export const isTranslated = (path: string) => TRANSLATED.some((p) => (p === "/" 
  * поэтому язык берётся из выбора человека (cookie lang). Остальные страницы кабинета пока русские целиком, вместе с меню.
  * Список повторён в matcher файла proxy.ts: там нужны буквальные строки.
  */
-const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/, /^\/plans\/[^/]+$/, /^\/plans\/[^/]+\/(analysis|strategy|design|interaction)$/, /^\/plans\/[^/]+\/(review|sources|profile|check|documents|control|team)$/, /^\/plans\/[^/]+\/[^/]+\/summary$/, /^\/plans\/[^/]+\/items(\/[^/]+(\/(edit|ai))?)?$/, /^\/plans\/[^/]+\/s\/[^/]+\/(new|ai)$/, /^\/plans\/[^/]+\/ops\/[^/]+$/, /^\/plans\/[^/]+\/decide\/[^/]+\/[^/]+$/, /^\/surveys$/, /^\/surveys\/[^/]+$/, /^\/surveys\/[^/]+\/(send|results|plan)$/, /^\/surveys\/[^/]+\/r\/[^/]+$/, /^\/calc(\/save)?$/, /^\/(visuals|content)$/];
+const CABINET = [/^\/home$/, /^\/plans$/, /^\/clients(\/[^/]+)?$/, /^\/settings$/, /^\/start$/, /^\/plans\/[^/]+$/, /^\/plans\/[^/]+\/(analysis|strategy|design|interaction)$/, /^\/plans\/[^/]+\/(review|sources|profile|check|documents|control|team)$/, /^\/plans\/[^/]+\/[^/]+\/summary$/, /^\/plans\/[^/]+\/items(\/[^/]+(\/(edit|ai))?)?$/, /^\/plans\/[^/]+\/s\/[^/]+\/(new|ai)$/, /^\/plans\/[^/]+\/ops\/[^/]+$/, /^\/plans\/[^/]+\/decide\/[^/]+\/[^/]+$/, /^\/surveys$/, /^\/surveys\/[^/]+$/, /^\/surveys\/[^/]+\/(send|results|plan)$/, /^\/surveys\/[^/]+\/r\/[^/]+$/, /^\/calc(\/save)?$/, /^\/(visuals|content|laws|team|billing)$/];
 export const isCabinetTranslated = (path: string) => CABINET.some((r) => r.test(path));
 
 /**
