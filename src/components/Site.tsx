@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PRIMER } from "@/lib/primer";
 import { currentUser } from "@/lib/auth";
 import { PLATFORM_NAME } from "@/lib/platform";
 import { SITE } from "@/i18n/dict/site";
@@ -51,7 +52,7 @@ export async function SiteHeader({ path = "/" }: { path?: string }) {
 }
 
 export async function SiteFooter() {
-  const { t, L } = await i18n(SITE);
+  const { t, L, lang } = await i18n(SITE);
   return (
     <footer className="border-t border-line">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-[1.4fr_1fr_1fr] md:px-6">
@@ -71,7 +72,7 @@ export async function SiteFooter() {
           <span className="cap">{t("О платформе")}</span>
           <Link href={L("/trust")} className="hover:text-head">{t("Доверие и данные")}</Link>
           <Link href={L("/trust") + "#subprocessors"} className="hover:text-head">{t("Субподрядчики")}</Link>
-          <a href="/primer/zerno-strategiya.pdf" className="hover:text-head">{t("Пример стратегии (PDF)")}</a>
+          <a href={`${PRIMER[lang]}.pdf`} className="hover:text-head">{t("Пример стратегии (PDF)")}</a>
         </div>
       </div>
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pb-8 md:px-6">

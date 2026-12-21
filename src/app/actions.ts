@@ -30,6 +30,9 @@ import { CreditsError, canCreatePlan, ensureFor, isPaidUser } from "@/lib/billin
 import { SIGNUP_CREDITS, draftKind } from "@/lib/billing/tiers";
 import { normalizeNumInput } from "@/lib/num";
 import { deriveValues } from "@/lib/goalMath";
+
+/** Язык плана: на нём платформа пишет расчёты в записи */
+const langOfPlan = (p: { language: string }) => (isLang(p.language) ? p.language : "ru");
 import { PROFILE_FIELDS, profileGaps } from "@/lib/profile";
 import type { PlanProfile } from "@/db/schema";
 import { docLetter, linkState } from "@/lib/doclinks";
@@ -109,6 +112,8 @@ export async function createPlan(fd: FormData) {
     pointA: String(fd.get("pointA") ?? "").trim(),
     pointB: String(fd.get("pointB") ?? "").trim(),
     depth: fd.get("depth") === "deep" ? "deep" : "standard",
+    // Язык плана = язык кабинета при создании: на нём собирается документ и пишутся расчёты
+    language: (await i18n()).lang,
   });
   // Сначала профиль компании: без него ИИ будет додумывать. Потом этап, который рекомендовал тест готовности
   const start = String(fd.get("startStage") ?? "");
@@ -201,7 +206,7 @@ async function enforceUnique(planId: string, section: Section, keepId: string, v
 export async function saveItem(planId: string, sectionKey: string, itemId: string | null, _: FormState, fd: FormData): Promise<FormState> {
   const { user, plan, method } = await requirePlan(planId);
   const { section } = findSection(method, sectionKey);
-  const values = deriveValues(sectionKey, readValues(section, fd), await planItemsFor(planId));
+  const values = deriveValues(sectionKey, readValues(section, fd), await planItemsFor(planId), langOfPlan(plan));
   // Форма отправляется со страницы записи, поэтому язык запроса тот же, что у страницы: ошибки говорят на нём
   const { t, lang } = await i18n(RECORD);
   const tm = makeT(lang, METHOD);
@@ -408,7 +413,7 @@ async function loadOp(planId: string, opId: string) {
 
 /** Сохранение выбранных черновиков ИИ: записи попадают в план как «не проверено человеком» */
 export async function applyDraft(planId: string, opId: string, fd: FormData) {
-  const { user, method } = await requirePlan(planId);
+  const { user, plan, method } = await requirePlan(planId);
   const op = await loadOp(planId, opId);
   const { section, stage } = findSection(method, op.sectionKey);
   const r = op.result as DraftResult;
@@ -423,7 +428,7 @@ export async function applyDraft(planId: string, opId: string, fd: FormData) {
     const draft = r.items[i];
     // Человек мог поправить поля прямо в ответе ИИ: берём то, что пришло из формы
     const edited = fd.has(`d${i}__edit`) ? readValues(section, fd, `d${i}_`) : null;
-    const values = deriveValues(section.key, edited ? { ...draft.values, ...edited } : { ...draft.values }, existingAll);
+    const values = deriveValues(section.key, edited ? { ...draft.values, ...edited } : { ...draft.values }, existingAll, langOfPlan(plan));
     for (const k of uniq) {
       if (values[k] === true) {
         if (taken.has(k)) values[k] = false;
@@ -964,7 +969,7 @@ async function redGuard(planId: string, opId: string, conflictId: string) {
 
 /** Исправить автоматически: человек подтвердил предложенное значение. Зависимые цифры (расчёт цели) пересчитываются. */
 export async function fixConflict(planId: string, opId: string, conflictId: string, fd: FormData) {
-  const { user, method } = await requirePlan(planId);
+  const { user, plan, method } = await requirePlan(planId);
   if (fd.get("signed") !== "1") await redGuard(planId, opId, conflictId);
   const [op] = await db.select().from(schema.aiOps).where(and(eq(schema.aiOps.id, opId), eq(schema.aiOps.planId, planId)));
   const c = (op?.result as import("@/lib/ai/ops").ConsistencyResult | undefined)?.conflicts.find((x) => x.id === conflictId);
@@ -973,7 +978,7 @@ export async function fixConflict(planId: string, opId: string, conflictId: stri
   if (!it) return;
   const proposed = String(fd.get("value") ?? c.fix.proposed).trim() || c.fix.proposed;
   const { section } = findSection(method, it.sectionKey);
-  const values = deriveValues(it.sectionKey, { ...it.values, [c.fix.field]: section.fields.find((f) => f.key === c.fix!.field)?.type === "number" ? (normalizeNumInput(proposed) ?? proposed) : proposed }, await planItemsFor(planId));
+  const values = deriveValues(it.sectionKey, { ...it.values, [c.fix.field]: section.fields.find((f) => f.key === c.fix!.field)?.type === "number" ? (normalizeNumInput(proposed) ?? proposed) : proposed }, await planItemsFor(planId), langOfPlan(plan));
   const now = new Date();
   await db
     .update(schema.items)

@@ -504,3 +504,9 @@ body { background: var(--bg); color: var(--head); font-family: var(--font-sans);
 
 @keyframes sk-move { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* Скриншоты кабинета на главной: в разметке тёмный и светлый кадр, виден кадр текущей темы */
+html[data-theme="light"] .shot-dark,
+html:not([data-theme="light"]) .shot-light {
+  display: none;
+}

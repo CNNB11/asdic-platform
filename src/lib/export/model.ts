@@ -12,6 +12,12 @@ import type { Digest } from "./digest";
 import { ROLES } from "@/method/asdic";
 import { themeOf, type ThemeKey } from "./themes";
 import { PLATFORM_NAME } from "@/lib/platform";
+import { dayOf } from "@/lib/num";
+import { isLang, makeT, type Lang, type T } from "@/i18n/core";
+import { DOC } from "@/i18n/dict/doc";
+import { METHOD } from "@/i18n/dict/method";
+import { RECORD } from "@/i18n/dict/record";
+import { trSection } from "@/i18n/method";
 
 export interface DocItem {
   title: string;
@@ -112,9 +118,13 @@ export interface Conclusion {
   assumptions: string[];
   /** Итог проверки фактов и противоречий */
   check?: string;
+  /** Проверка пройдена: все вопросы решены */
+  checkOk?: boolean;
 }
 
 export interface DocModel {
+  /** Язык документа (= язык плана). В старых версиях поля нет (= ru) */
+  lang?: Lang;
   /** stage — документ этапа, full — вся стратегия. В старых версиях поля нет (= stage) */
   kind?: "stage" | "full";
   planTitle: string;
@@ -168,14 +178,33 @@ export function docMarks(m: DocModel) {
   const tier = m.marks ?? (m.paid ? "paid" : "free");
   const ver = m.methodVersion ?? m.methodLine.match(/версия\s+([\w.]+)/)?.[1] ?? "";
   const conf = tier !== "free" && (m.brand?.confidential ?? true);
-  return { tier, ver, conf, method: tier === "agency" ? "" : `По методу ASDIC™${ver ? ` · версия ${ver}` : ""}`, platform: tier === "free" ? `Сделано в ${PLATFORM_NAME}` : "" };
+  const t = makeT(m.lang ?? "ru", DOC);
+  return { tier, ver, conf, method: tier === "agency" ? "" : `${t("По методу ASDIC™")}${ver ? ` · ${t("версия {v}", { v: ver })}` : ""}`, platform: tier === "free" ? t("Сделано в {name}", { name: PLATFORM_NAME }) : "" };
 }
 
 type Plan = typeof schema.plans.$inferSelect;
 type Item = typeof schema.items.$inferSelect;
 
+/** Язык документа и переводчик: документ собирается на языке плана */
+interface Tr {
+  lang: Lang;
+  t: T;
+}
+const trOf = (plan: Plan): Tr => {
+  const lang = isLang(plan.language) ? plan.language : "ru";
+  return { lang, t: makeT(lang, DOC, METHOD, RECORD) };
+};
+/** Дата цифрами одинаково на всех языках: 25.11.2026 */
+const numDay = (d: Date | string | null) => (d ? new Date(d).toISOString().slice(0, 10).split("-").reverse().join(".") : "");
+/** Метод на языке документа: названия, подписи полей, варианты выбора. Ключи и сохранённые значения не меняются */
+export function methodIn(method: Method, lang: Lang): Method {
+  if (lang === "ru") return method;
+  const tm = makeT(lang, METHOD);
+  return { ...method, stages: method.stages.map((st) => ({ ...st, titleRu: tm(st.titleRu), question: tm(st.question), frame: tm(st.frame), sections: st.sections.map((x) => trSection(x, lang)) })) };
+}
+
 /** Главы документа из записей плана. Нумерация источников общая на весь документ. */
-async function collect(plan: Plan, stages: Stage[], paid: boolean) {
+async function collect(plan: Plan, stages: Stage[], paid: boolean, { lang, t }: Tr) {
   const keys = stages.flatMap((s) => s.sections.map((x) => x.key));
   const items = await db
     .select()
@@ -191,7 +220,7 @@ async function collect(plan: Plan, stages: Stage[], paid: boolean) {
     if (!order.has(sourceId)) {
       const s = srcs.find((x) => x.id === sourceId);
       order.set(sourceId, sources.length + 1);
-      sources.push({ n: sources.length + 1, title: s?.title ?? "Источник", url: s?.url ?? undefined, citedBy: [] });
+      sources.push({ n: sources.length + 1, title: s?.title ?? t("Источник"), url: s?.url ?? undefined, citedBy: [] });
     }
     return order.get(sourceId)!;
   };
@@ -205,7 +234,7 @@ async function collect(plan: Plan, stages: Stage[], paid: boolean) {
     question: stage.question,
     sections: stage.sections.map((section) => {
       const st = sectionStatus(section, items);
-      st.reqs.filter((r) => !r.ok).forEach((r) => outstanding.push(`${section.title}: ${r.label.toLowerCase()} (есть ${r.have} из ${r.min})`));
+      st.reqs.filter((r) => !r.ok).forEach((r) => outstanding.push(`${section.title}: ${lang === "ar" ? r.label : r.label.toLowerCase()} ${t("(есть {have} из {min})", { have: r.have, min: r.min })}`));
       const docItems: DocItem[] = st.items.map((it) => {
         const title = itemTitle(section, it.values);
         const fields = section.fields
@@ -213,7 +242,7 @@ async function collect(plan: Plan, stages: Stage[], paid: boolean) {
           // «Основной сегмент» стоит знаком у заголовка записи; «нет» у остальных записей ничего не сообщает
           .filter((f) => !f.uniqueTrue)
           .map((f) => {
-            const value = displayValue(section, f.key, it.values[f.key]);
+            const value = displayValue(section, f.key, it.values[f.key], lang);
             const refs = [...new Set(cites.filter((c) => c.itemId === it.id && c.fieldKey === f.key).map((c) => refOf(c.sourceId)))];
             refs.forEach((n) => {
               const s = sources[n - 1];
@@ -225,27 +254,27 @@ async function collect(plan: Plan, stages: Stage[], paid: boolean) {
           })
           .filter((f) => f.value);
         const by = it.reviewedBy ?? "";
-        const when = it.reviewedAt ? new Date(it.reviewedAt).toLocaleDateString("ru-RU") : "";
+        const when = numDay(it.reviewedAt);
         const ai = it.origin !== "manual";
         let status: DocItem["status"];
-        if (section.mode === "red") status = it.reviewStatus === "signed" ? { kind: "signed", text: `Решение подписал(а) ${by}, ${when}` } : { kind: "unsigned", text: "Решение не подписано человеком" };
-        else if (it.reviewStatus === "unreviewed") status = { kind: "unreviewed", text: paid ? "Черновик: ещё не проверено ответственным" : "Требует проверки: сделано ИИ, человек ещё не проверил" };
+        if (section.mode === "red") status = it.reviewStatus === "signed" ? { kind: "signed", text: t("Решение подписал(а) {by}, {when}", { by, when }) } : { kind: "unsigned", text: t("Решение не подписано человеком") };
+        else if (it.reviewStatus === "unreviewed") status = { kind: "unreviewed", text: paid ? t("Черновик: ещё не проверено ответственным") : t("Требует проверки: сделано ИИ, человек ещё не проверил") };
         // В платной выгрузке не пишем «сделано ИИ»: запись проверил и отвечает за неё человек
-        else status = { kind: "approved", text: paid ? `Проверил(а) ${by}` : ai ? `Сделано ИИ, проверил(а) ${by}` : `Внёс(ла) ${by}` };
-        if (section.mode === "yellow" && it.reviewStatus === "unreviewed") outstanding.push(`${section.title}: «${title}» не проверено человеком`);
-        if (section.mode === "red" && it.reviewStatus !== "signed") outstanding.push(`${section.title}: «${title}» не подписано`);
+        else status = { kind: "approved", text: paid ? t("Проверил(а) {by}", { by }) : ai ? t("Сделано ИИ, проверил(а) {by}", { by }) : t("Внёс(ла) {by}", { by }) };
+        if (section.mode === "yellow" && it.reviewStatus === "unreviewed") outstanding.push(`${section.title}: ${t("«{title}» не проверено человеком", { title })}`);
+        if (section.mode === "red" && it.reviewStatus !== "signed") outstanding.push(`${section.title}: ${t("«{title}» не подписано", { title })}`);
         const badge = section.fields.find((f) => f.uniqueTrue && it.values[f.key] === true)?.label;
         const options = it.decision?.options.map((o, i) => ({ title: o.title, chosen: it.decision?.chosenIndex === i }));
         return { title, badge, fields, status, options };
       });
-      return { title: section.title, mode: section.mode, modeLabel: MODE_LABEL[section.mode], description: section.description, items: docItems };
+      return { title: section.title, mode: section.mode, modeLabel: t(MODE_LABEL[section.mode]), description: section.description, items: docItems };
     }),
   }));
   return { parts, sources, outstanding, items, cites };
 }
 
 /** Вывод этапа без ИИ: только то, что подписал и проверил человек, плюс честный счёт доказательств */
-async function buildConclusion(plan: Plan, method: Method, stage: Stage, items: Item[], cites: (typeof schema.citations.$inferSelect)[]): Promise<Conclusion> {
+async function buildConclusion(plan: Plan, method: Method, stage: Stage, items: Item[], cites: (typeof schema.citations.$inferSelect)[], { t }: Tr): Promise<Conclusion> {
   const { itemChecks } = await import("@/lib/checks");
   const { stageCheck, STAGE_CHECK_TEXT } = await import("@/lib/stagecheck");
   const keys = new Set(stage.sections.map((x) => x.key));
@@ -253,7 +282,7 @@ async function buildConclusion(plan: Plan, method: Method, stage: Stage, items: 
   const red = stage.sections.filter((x) => x.mode === "red");
   const signed = red.flatMap((sec) => mine.filter((i) => i.sectionKey === sec.key && i.reviewStatus === "signed").map((i) => ({ sec, i })));
   const main = signed[0];
-  const day = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("ru-RU") : "");
+  const day = numDay;
   const withSrc = mine.filter((i) => cites.some((c) => c.itemId === i.id));
   const checkable = cites.filter((c) => mine.some((i) => i.id === c.itemId) && c.pageStatus);
   const checks = await itemChecks(method, items);
@@ -261,28 +290,31 @@ async function buildConclusion(plan: Plan, method: Method, stage: Stage, items: 
   for (const it of mine) {
     const sec = stage.sections.find((x) => x.key === it.sectionKey)!;
     for (const ch of checks.get(it.id) ?? []) {
-      if (ch.dismissed && (ch.key === "assumption" || ch.key.startsWith("quote:"))) assumptions.push(`«${itemTitle(sec, it.values)}»: ${ch.key === "assumption" ? "без источника" : "цитаты нет на странице"}. ${ch.dismissed.reason} (${ch.dismissed.by})`);
+      if (ch.dismissed && (ch.key === "assumption" || ch.key.startsWith("quote:"))) assumptions.push(`«${itemTitle(sec, it.values)}»: ${ch.key === "assumption" ? t("без источника") : t("цитаты нет на странице")}. ${ch.dismissed.reason} (${ch.dismissed.by})`);
     }
   }
   const decisions = signed.map(({ sec, i }) => ({ title: `${sec.title}: ${itemTitle(sec, i.values)}`, text: s(i.values.rationale) || s(i.values.statement), by: `${i.reviewedBy ?? ""}, ${day(i.reviewedAt)}` }));
   let check: string | undefined;
+  let checkOk = false;
   if (stage.factCheck) {
     const chk = await stageCheck(plan.id, stage, items);
     const r = chk.result;
-    check = chk.op ? `${STAGE_CHECK_TEXT[chk.state]} Проверка ${day(chk.op.createdAt)}${r ? `: найдено вопросов ${r.conflicts.length}, решено ${r.conflicts.filter((c) => c.status !== "open").length}` : ""}.` : STAGE_CHECK_TEXT.none;
-    for (const c of r?.conflicts ?? []) if (c.signed) decisions.push({ title: `Красный вопрос: ${c.title}`, text: `${c.signed.decision}. ${c.signed.reason}`, by: `${c.signed.by}, ${day(c.signed.at)}` });
+    check = chk.op ? `${t(STAGE_CHECK_TEXT[chk.state])} ${t("Проверка {date}", { date: day(chk.op.createdAt) })}${r ? t(": найдено вопросов {n}, решено {k}", { n: r.conflicts.length, k: r.conflicts.filter((c) => c.status !== "open").length }) : ""}.` : t(STAGE_CHECK_TEXT.none);
+    checkOk = chk.op != null && chk.state === "ok";
+    for (const c of r?.conflicts ?? []) if (c.signed) decisions.push({ title: t("Красный вопрос: {t}", { t: c.title }), text: `${c.signed.decision}. ${c.signed.reason}`, by: `${c.signed.by}, ${day(c.signed.at)}` });
   }
   const stats = [
-    { value: String(mine.length), label: "записей этапа" },
-    { value: `${withSrc.length} из ${mine.length}`, label: "с источниками" },
-    { value: checkable.length ? `${checkable.filter((c) => c.pageStatus === "found").length} из ${checkable.length}` : "—", label: "цитат найдено на страницах" },
-    { value: String(mine.filter((i) => i.reviewStatus === "unreviewed").length), label: "не проверено человеком" },
+    { value: String(mine.length), label: t("записей этапа") },
+    { value: t("{a} из {b}", { a: withSrc.length, b: mine.length }), label: t("с источниками") },
+    { value: checkable.length ? t("{a} из {b}", { a: checkable.filter((c) => c.pageStatus === "found").length, b: checkable.length }) : "—", label: t("цитат найдено на страницах") },
+    { value: String(mine.filter((i) => i.reviewStatus === "unreviewed").length), label: t("не проверено человеком") },
   ];
   if (!main)
     return {
       kicker: red[0]?.title ?? stage.titleRu,
-      headline: "Вывод этапа ещё не подписан",
-      statement: red.length ? `Главное решение этапа («${red[0].title}») принимает и подписывает человек. Пока его нет, документ показывает собранные факты без вывода.` : "",
+      headline: t("Вывод этапа ещё не подписан"),
+      statement: red.length ? t("Главное решение этапа («{t}») принимает и подписывает человек. Пока его нет, документ показывает собранные факты без вывода.", { t: red[0].title }) : "",
+      checkOk,
       draft: true,
       stats,
       decisions,
@@ -293,7 +325,8 @@ async function buildConclusion(plan: Plan, method: Method, stage: Stage, items: 
     kicker: main.sec.title,
     headline: itemTitle(main.sec, main.i.values),
     statement: s(main.i.values.statement) || s(main.i.values.rationale),
-    signed: `Подписал(а) ${main.i.reviewedBy ?? ""}, ${day(main.i.reviewedAt)}${main.i.decision?.confirmedBy ? `. Подтвердил(а) ${main.i.decision.confirmedBy}` : ""}`,
+    signed: `${t("Подписал(а) {by}, {when}", { by: main.i.reviewedBy ?? "", when: day(main.i.reviewedAt) })}${main.i.decision?.confirmedBy ? `. ${t("Подтвердил(а) {by}", { by: main.i.decision.confirmedBy })}` : ""}`,
+    checkOk,
     draft: false,
     stats,
     decisions,
@@ -342,13 +375,14 @@ export async function resolveStyle(plan: Plan): Promise<DocStyle> {
   return style;
 }
 
-function base(plan: Plan, method: Method, userName: string, paid: boolean) {
+function base(plan: Plan, method: Method, userName: string, paid: boolean, { lang, t }: Tr) {
   return {
+    lang,
     planTitle: plan.title,
     company: plan.company,
-    preparedAt: new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
+    preparedAt: dayOf(new Date(), lang),
     preparedBy: userName,
-    methodLine: paid ? `Подготовлено по методике ${method.name} версия ${method.version}` : `${method.name} версия ${method.version} · ${method.author}`,
+    methodLine: paid ? t("Подготовлено по методике {name} версия {v}", { name: method.name, v: method.version }) : `${method.name} ${t("версия {v}", { v: method.version })} · ${method.author}`,
     pointA: plan.pointA,
     pointB: plan.pointB,
     paid,
@@ -359,24 +393,27 @@ function base(plan: Plan, method: Method, userName: string, paid: boolean) {
 }
 
 /** Подписанные выводы этапов и строки «не закрыто» для тех, что не подписаны (только у этапов, где есть записи) */
-async function stageSummaries(plan: Plan, stages: Stage[], parts: DocPart[]) {
+async function stageSummaries(plan: Plan, stages: Stage[], parts: DocPart[], { t }: Tr) {
   const rows = await db.select().from(schema.stageSummaries).where(eq(schema.stageSummaries.planId, plan.id));
   const signed = new Map<string, DocSummary>();
   const open: string[] = [];
   stages.forEach((stage, i) => {
     const r = rows.find((x) => x.stageKey === stage.key);
-    if (r?.status === "signed") signed.set(stage.key, { ...r.data, signedBy: r.signedBy ?? "", signedAt: r.signedAt ? new Date(r.signedAt).toLocaleDateString("ru-RU") : "" });
-    else if (parts[i]?.sections.some((x) => x.items.length)) open.push(`Вывод этапа «${stage.titleRu ?? stage.title}»: ${r ? "черновик не подписан" : "не написан"}`);
+    if (r?.status === "signed") signed.set(stage.key, { ...r.data, signedBy: r.signedBy ?? "", signedAt: numDay(r.signedAt) });
+    else if (parts[i]?.sections.some((x) => x.items.length)) open.push(t("Вывод этапа «{s}»: {state}", { s: stage.titleRu ?? stage.title, state: r ? t("черновик не подписан") : t("не написан") }));
   });
   return { signed, open };
 }
 
-export async function buildStageModel(plan: Plan, method: Method, stageKey: string, userName: string, paid = false): Promise<DocModel> {
+export async function buildStageModel(plan: Plan, methodRu: Method, stageKey: string, userName: string, paid = false): Promise<DocModel> {
+  const tr = trOf(plan);
+  const { t } = tr;
+  const method = methodIn(methodRu, tr.lang);
   const stage = findStage(method, stageKey);
-  const { parts, sources, outstanding, cites } = await collect(plan, [stage], paid);
+  const { parts, sources, outstanding, cites } = await collect(plan, [stage], paid, tr);
   const all = await db.select().from(schema.items).where(eq(schema.items.planId, plan.id));
-  const conclusion = await buildConclusion(plan, method, stage, all, cites);
-  const sums = await stageSummaries(plan, [stage], parts);
+  const conclusion = await buildConclusion(plan, method, stage, all, cites, tr);
+  const sums = await stageSummaries(plan, [stage], parts, tr);
   outstanding.unshift(...sums.open);
   {
     const { itemChecks, blocking } = await import("@/lib/checks");
@@ -384,15 +421,15 @@ export async function buildStageModel(plan: Plan, method: Method, stageKey: stri
     for (const it of all) {
       const sec = stage.sections.find((x) => x.key === it.sectionKey);
       if (!sec) continue;
-      for (const ch of blocking(checks.get(it.id))) outstanding.push(`${sec.title}: «${itemTitle(sec, it.values)}» — ${ch.title.toLowerCase()}`);
+      for (const ch of blocking(checks.get(it.id))) outstanding.push(`${sec.title}: «${itemTitle(sec, it.values)}» — ${tr.lang === "ar" ? t(ch.title) : t(ch.title).toLowerCase()}`);
     }
-    if (stage.factCheck && conclusion.check && !conclusion.check.startsWith("Проверка пройдена")) outstanding.push(`Проверка фактов и противоречий: ${conclusion.check}`);
+    if (stage.factCheck && conclusion.check && !conclusion.checkOk) outstanding.push(`${t("Проверка фактов и противоречий")}: ${conclusion.check}`);
   }
   return {
     kind: "stage",
     conclusion,
     summary: sums.signed.get(stage.key),
-    ...base(plan, method, userName, paid),
+    ...base(plan, method, userName, paid, tr),
     style: await resolveStyle(plan),
     stageNum: stage.num,
     stageTitle: stage.title,
@@ -405,24 +442,27 @@ export async function buildStageModel(plan: Plan, method: Method, stageKey: stri
 }
 
 /** Полная стратегия: все этапы, сводка с цифрами, графики и SWOT */
-export async function buildFullModel(plan: Plan, method: Method, userName: string, paid = false): Promise<DocModel> {
-  const { parts, sources, outstanding, items } = await collect(plan, method.stages, paid);
-  const sums = await stageSummaries(plan, method.stages, parts);
+export async function buildFullModel(plan: Plan, methodRu: Method, userName: string, paid = false): Promise<DocModel> {
+  const tr = trOf(plan);
+  const { t } = tr;
+  const method = methodIn(methodRu, tr.lang);
+  const { parts, sources, outstanding, items } = await collect(plan, method.stages, paid, tr);
+  const sums = await stageSummaries(plan, method.stages, parts, tr);
   parts.forEach((p, i) => (p.summary = sums.signed.get(method.stages[i].key)));
   outstanding.unshift(...sums.open);
   return {
     kind: "full",
-    ...base(plan, method, userName, paid),
+    ...base(plan, method, userName, paid, tr),
     style: await resolveStyle(plan),
     stageNum: "",
-    stageTitle: "Стратегия",
-    stageTitleRu: "Полный план A → B",
-    question: "Где бизнес сейчас, куда идёт и как туда попасть",
+    stageTitle: t("Стратегия"),
+    stageTitleRu: t("Полный план A → B"),
+    question: t("Где бизнес сейчас, куда идёт и как туда попасть"),
     outstanding,
     sections: [],
     parts,
     sources,
-    dashboard: await buildDashboard(plan, items),
+    dashboard: await buildDashboard(plan, items, tr),
   };
 }
 
@@ -430,7 +470,7 @@ export async function buildFullModel(plan: Plan, method: Method, userName: strin
 const settled = (it: Item) => it.reviewStatus !== "unreviewed";
 const s = (v: unknown) => String(v ?? "").trim();
 
-async function buildDashboard(plan: Plan, all: Item[]): Promise<Dashboard> {
+async function buildDashboard(plan: Plan, all: Item[], { lang, t }: Tr): Promise<Dashboard> {
   const ok = all.filter(settled);
   const of = (key: string) => ok.filter((i) => i.sectionKey === key);
   const first = (key: string) => of(key)[0]?.values;
@@ -467,7 +507,7 @@ async function buildDashboard(plan: Plan, all: Item[]): Promise<Dashboard> {
     const d = parseDate(date);
     if (d && label) timeline.push({ label, date: isoDay(d), kind, owner: owner || undefined });
   };
-  of("action_plan").forEach((i) => push(s(i.values.what), i.values.deadline, "action", s(i.values.owner_name) || ROLES.find((r) => r.value === i.values.owner)?.label || s(i.values.owner)));
+  of("action_plan").forEach((i) => push(s(i.values.what), i.values.deadline, "action", s(i.values.owner_name) || t(ROLES.find((r) => r.value === i.values.owner)?.label ?? "") || s(i.values.owner)));
   of("launch").forEach((i) => push(s(i.values.what), i.values.date, "launch"));
   of("checkpoints").forEach((i) => push(s(i.values.what).split("\n")[0].slice(0, 80), i.values.date, "checkpoint"));
   of("goals").forEach((i) => push(s(i.values.goal), i.values.deadline, "goal"));
@@ -489,31 +529,31 @@ async function buildDashboard(plan: Plan, all: Item[]): Promise<Dashboard> {
   const calc = gm ? calcGoal(gm) : null;
   if (gm && calc) {
     const steps = [
-      ...(calc.trafficMonth ? [{ label: "Обращения или визиты", month: calc.trafficMonth, day: calc.trafficDay! }] : []),
-      { label: "Заявки", month: calc.leadsMonth, day: calc.leadsDay },
-      { label: "Продажи", month: calc.salesMonth, day: calc.salesDay },
+      ...(calc.trafficMonth ? [{ label: t("Обращения или визиты"), month: calc.trafficMonth, day: calc.trafficDay! }] : []),
+      { label: t("Заявки"), month: calc.leadsMonth, day: calc.leadsDay },
+      { label: t("Продажи"), month: calc.salesMonth, day: calc.salesDay },
     ];
     const VERD: Record<string, string> = { realistic: "Реально", stretch: "Напряжённо", unrealistic: "Нереально без изменений", unknown: "Не с чем сравнить" };
-    funnel = { revenue: parseNum(gm.revenue_target) ?? 0, currency: s(gm.currency), months: calc.months, verdict: calc.verdict, verdictText: VERD[calc.verdict], steps };
+    funnel = { revenue: parseNum(gm.revenue_target) ?? 0, currency: s(gm.currency), months: calc.months, verdict: calc.verdict, verdictText: t(VERD[calc.verdict]), steps };
   }
 
   const deep: DeepBlocks = {};
-  const r1 = (n: number) => fmtNum(n >= 100 ? Math.round(n) : Math.round(n * 10) / 10);
+  const r1 = (n: number) => fmtNum(n >= 100 ? Math.round(n) : Math.round(n * 10) / 10, lang);
   const ue = of("unit_economics")[0];
   const u = ue ? calcUnit(ue.values) : null;
   if (ue && u) {
     const cur = s(ue.values.currency);
-    const money = (n: number) => `${n >= 1e6 ? fmtNum(Math.round(n / 1e5) / 10) + " млн" : n >= 1e4 ? fmtNum(Math.round(n / 100) / 10) + " тыс." : r1(n)}${cur ? " " + cur : ""}`;
+    const money = (n: number) => `${n >= 1e6 ? t("{n} млн", { n: fmtNum(Math.round(n / 1e5) / 10, lang) }) : n >= 1e4 ? t("{n} тыс.", { n: fmtNum(Math.round(n / 100) / 10, lang) }) : r1(n)}${cur ? " " + cur : ""}`;
     const VERD: Record<string, string> = { healthy: "Здоровая экономика", thin: "На грани", loss: "Убыточно" };
     deep.unit = {
       name: s(ue.values.name),
       verdict: u.verdict,
-      verdictText: VERD[u.verdict],
+      verdictText: t(VERD[u.verdict]),
       cards: [
-        { value: money(u.ltv), label: "LTV, ценность клиента" },
+        { value: money(u.ltv), label: t("LTV, ценность клиента") },
         { value: Number.isFinite(u.ratio) ? `${r1(u.ratio)}×` : "∞", label: "LTV / CAC" },
-        { value: Number.isFinite(u.paybackMonths) ? `${r1(u.paybackMonths)} мес.` : "нет", label: "Окупаемость привлечения" },
-        ...(u.breakeven != null ? [{ value: r1(u.breakeven), label: "Продаж в месяц до безубыточности" }] : []),
+        { value: Number.isFinite(u.paybackMonths) ? t("{n} мес.", { n: r1(u.paybackMonths) }) : t("нет"), label: t("Окупаемость привлечения") },
+        ...(u.breakeven != null ? [{ value: r1(u.breakeven), label: t("Продаж в месяц до безубыточности") }] : []),
       ],
     };
   }
@@ -532,7 +572,7 @@ async function buildDashboard(plan: Plan, all: Item[]): Promise<Dashboard> {
   if (sc.length) deep.scenarios = { base: sc[0].c.baseLeadsDay, rows: sc.map(({ i, c }) => ({ name: s(i.values.name), leadsDay: c.leadsDay, comment: s(i.values.comment) })) };
   const FORMAT: Record<string, string> = { post: "Пост", article: "Статья", video: "Видео", short: "Короткое видео", case: "Кейс", email: "Письмо", webinar: "Вебинар" };
   const cp = of("content_plan").sort((a, b) => (parseNum(a.values.week) ?? 0) - (parseNum(b.values.week) ?? 0));
-  if (cp.length) deep.content = cp.map((i) => ({ week: s(i.values.week), topic: s(i.values.topic), channel: s(i.values.channel), format: FORMAT[s(i.values.format)] ?? s(i.values.format), cta: s(i.values.cta) }));
+  if (cp.length) deep.content = cp.map((i) => ({ week: s(i.values.week), topic: s(i.values.topic), channel: s(i.values.channel), format: FORMAT[s(i.values.format)] ? t(FORMAT[s(i.values.format)]) : s(i.values.format), cta: s(i.values.cta) }));
   const bm = of("benchmarks");
   if (bm.length) deep.benchmarks = bm.map((i) => ({ metric: s(i.values.metric), niche: s(i.values.niche_value), ours: s(i.values.our_value) }));
 

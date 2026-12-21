@@ -5,16 +5,34 @@ import { docMarks, docParts, type Dashboard, type DeepBlocks, type DocItem, type
 import { guardAccent, luminance, themeOf, THEME_ACCENTS, type Theme } from "./themes";
 import { embeddedFontCss } from "@/lib/images/fonts";
 import { readStored } from "@/lib/sources";
-import { fmtNum, ruDay } from "@/lib/num";
+import { dayOf, fmtNum as fmtNumLang } from "@/lib/num";
+import { dirOf, makeT, makeTN, type Lang } from "@/i18n/core";
+import { DOC } from "@/i18n/dict/doc";
+import { METHOD } from "@/i18n/dict/method";
 import { ASDIC_ORBIT, ASDIC_STEPS } from "@/lib/asdicMark";
 
 const e = (s: string) => (s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** Строка для CSS content: колонтитулы ставит сам браузер на каждой странице */
 const cs = (s: string) => `"${(s ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\s+/g, " ").trim()}"`;
 const TM = `ASDIC<sup class="tm">™</sup>`;
+/**
+ * Язык документа = язык плана. renderHtml ставит переводчик после всех await, дальше вёрстка синхронная,
+ * поэтому две сборки одновременно язык друг другу не подменят.
+ */
+let L: Lang = "ru";
+/** Арабский документ: справа налево, без разрядки (она рвёт связное письмо), графики и шкала времени остаются слева направо */
+const RTL_CSS = `[dir=rtl] *{letter-spacing:0!important}
+.hbr .tr,.gantt .lane,.ln,.tk,.sch .tr{direction:ltr}`;
+let tx = makeT("ru");
+let txn = makeTN("ru");
+const fmtNum = (n: number) => fmtNumLang(n, L);
+const ruDay = (d: Date | string) => dayOf(d, L);
+/** Сумма с валютой: «$9,000,000» на английском, «90 000 000 ₽» и «36 000 000 ر.س» как есть */
+const money = (n: number, cur?: string | null) => (!cur ? fmtNum(n) : cur === "$" && L === "en" ? `$${fmtNum(n)}` : `${fmtNum(n)} ${e(cur)}`);
 const STAGES5: [string, string][] = [["A", "Анализ"], ["S", "Стратегия"], ["D", "Дизайн"], ["I", "Взаимодействие"], ["C", "Контроль"]];
 const NEXT_Q = ["Где мы сейчас?", "Куда хотим и как туда попасть?", "Как стратегия становится формой?", "Как продукт доходит до клиента и как мы слышим ответ рынка?", "Как данные помогают решать лучше?"];
 const letterOf = (num: string) => STAGES5[Number(num) - 1]?.[0] ?? num;
+const stageName = (i: number) => tx(STAGES5[i]?.[1] ?? "");
 
 export const DEFAULT_NDA =
   "Документ содержит конфиденциальную информацию и предназначен только для указанных получателей. Копирование, пересылка и раскрытие третьим лицам без письменного согласия владельца запрещены.";
@@ -90,7 +108,15 @@ export function coreFonts() {
   return baseFonts;
 }
 
-const fam = (f: string, fallback: string) => (f === "SG" ? `SG,${fallback}` : `"${f.replace(/"/g, "")}",SG,${fallback}`);
+let arFont: Promise<string> | null = null;
+/** IBM Plex Sans Arabic: встаёт за шрифтами темы, у которых нет арабских букв. Грузится только для арабского документа */
+function arabicFont() {
+  arFont ??= readFile(path.join(process.cwd(), "src/fonts", "IBMPlexSansArabic-Regular.woff2")).then(
+    (b) => `@font-face{font-family:PlexAr;src:url(data:font/woff2;base64,${b.toString("base64")}) format("woff2");font-weight:400;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}`,
+  );
+  return arFont;
+}
+const fam = (f: string, fallback: string) => (f === "SG" ? `SG,PlexAr,${fallback}` : `"${f.replace(/"/g, "")}",SG,PlexAr,${fallback}`);
 
 /** Знак ASDIC™ из гайда. От 48 px развёрнутый, с пятью шагами. На тёмном серебряный, на светлом чернильный. */
 function asdicMark(size: number, dark: boolean) {
@@ -113,25 +139,28 @@ interface Ctx {
 /** web.pdfHref — адрес PDF для читателя по ссылке: в верхней строке появляется «Скачать PDF» */
 export async function renderHtml(m: DocModel, themeOverride?: string, web?: { pdfHref?: string }): Promise<string> {
   const sty = styleOf(m, themeOverride);
-  const [core, extraFonts, logo] = await Promise.all([coreFonts(), themeFonts([sty.head, sty.body]), logoUri(m)]);
+  const [core, extraFonts, logo, arCss] = await Promise.all([coreFonts(), themeFonts([sty.head, sty.body]), logoUri(m), m.lang === "ar" ? arabicFont() : Promise.resolve("")]);
   const serifHead = /serif|playfair|lora|literata|cormorant|garamond/i.test(sty.head) && !/sans/i.test(sty.head);
   const parts = docParts(m);
   const full = m.kind === "full";
   const marks = docMarks(m);
   const d = m.dashboard;
   const company = m.brand?.companyName || m.company.split(/[.\n]/)[0].slice(0, 80);
+  L = m.lang ?? "ru";
+  tx = makeT(L, DOC, METHOD);
+  txn = makeTN(L, DOC);
   const c: Ctx = { m, sty, logo, marks, parts, full, company };
   const t = sty.theme;
-  const docTitle = full ? "Стратегия" : `${letterOf(m.stageNum)} · ${m.stageTitleRu}`;
+  const docTitle = full ? tx("Стратегия") : `${letterOf(m.stageNum)} · ${m.stageTitleRu}`;
 
   const nav: { id: string; title: string }[] = [];
-  if (full) nav.push({ id: "summary", title: "Коротко" });
-  else if (m.conclusion) nav.push({ id: "conclusion", title: "Вывод" });
-  if (full && d) nav.push({ id: "charts", title: "Цифры" });
-  if (full && d?.deep) nav.push({ id: "economics", title: "Экономика" });
-  parts.forEach((p, i) => nav.push({ id: `part-${i}`, title: full ? `${letterOf(p.num)} · ${p.titleRu}` : "Пояснение" }));
-  nav.push({ id: "next", title: "Что дальше" });
-  if (m.sources.length) nav.push({ id: "sources", title: "Источники" });
+  if (full) nav.push({ id: "summary", title: tx("Коротко") });
+  else if (m.conclusion) nav.push({ id: "conclusion", title: tx("Вывод") });
+  if (full && d) nav.push({ id: "charts", title: tx("Цифры") });
+  if (full && d?.deep) nav.push({ id: "economics", title: tx("Экономика") });
+  parts.forEach((p, i) => nav.push({ id: `part-${i}`, title: full ? `${letterOf(p.num)} · ${p.titleRu}` : tx("Пояснение") }));
+  nav.push({ id: "next", title: tx("Что дальше") });
+  if (m.sources.length) nav.push({ id: "sources", title: tx("Источники") });
 
   const body = [
     cover(c),
@@ -140,7 +169,7 @@ export async function renderHtml(m: DocModel, themeOverride?: string, web?: { pd
     full && d?.deep ? deepSection(d.deep) : "",
     parts.map((p, i) => part(c, p, i)).join(""),
     finalPage(c),
-    m.outstanding.length ? `<section id="open" class="pg xp"><div class="bd"><div class="mg"><div class="cap">Приложение</div><div class="mn"><span>Пункты метода, которые на момент сборки не выполнены.</span></div></div><div class="cap">Не закрыто</div><h2>Что стоит закрыть перед отправкой</h2>${openHtml(m.outstanding)}</div></section>` : "",
+    m.outstanding.length ? `<section id="open" class="pg xp"><div class="bd"><div class="mg"><div class="cap">${tx("Приложение")}</div><div class="mn"><span>${tx("Пункты метода, которые на момент сборки не выполнены.")}</span></div></div><div class="cap">${tx("Не закрыто")}</div><h2>${tx("Что стоит закрыть перед отправкой")}</h2>${openHtml(m.outstanding)}</div></section>` : "",
     m.sources.length ? sourcesBlock(m) : "",
   ].join("");
 
@@ -148,11 +177,12 @@ export async function renderHtml(m: DocModel, themeOverride?: string, web?: { pd
   const mb = `font:7pt/1.3 JBM,monospace;letter-spacing:.08em;text-transform:uppercase;color:${t.dim}`;
   const top = `vertical-align:top;padding-top:11mm;white-space:nowrap;${mb}`;
   const bot = `vertical-align:bottom;padding:2.4mm 0 8.5mm;border-top:.25mm solid ${t.line2};margin-top:6mm;${mb}`;
-  const ndaLine = marks.conf ? `Конфиденциально${m.brand?.preparedFor ? ` · получатель: ${clip(m.brand.preparedFor, 24)}` : ""}` : "";
+  const ndaLine = marks.conf ? `${tx("Конфиденциально")}${m.brand?.preparedFor ? ` · ${tx("получатель: {name}", { name: clip(m.brand.preparedFor, 24) })}` : ""}` : "";
   const named = full ? parts.map((p, i) => `@page p${i}{@top-right{content:${cs(`${letterOf(p.num)} · ${p.titleRu}`)}}}.p${i}{page:p${i}}`).join("\n") : "";
 
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(m.planTitle)} · ${e(full ? "Стратегия" : m.stageTitle)}</title><style>
+  return `<!doctype html><html lang="${L}" dir="${dirOf(L)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(m.planTitle)} · ${e(full ? tx("Стратегия") : m.stageTitle)}</title><style>
 ${core}
+${arCss}
 ${extraFonts}
 @page{size:A4;margin:28mm 18mm 21mm 20mm;background:${t.paper};
 @top-left{content:${cs(clip(`${company || m.planTitle} · ${m.planTitle}`.replace(/^(.+) · \1$/, "$1"), 70))};${top}}
@@ -161,7 +191,7 @@ ${extraFonts}
 @bottom-right{content:counter(page) " / " counter(pages);${bot};color:${t.ink};white-space:nowrap}}
 @page :first{margin:0;@top-left{content:none}@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}
 ${named}
-:root{--hf:${fam(sty.head, serifHead ? "Georgia,serif" : "sans-serif")};--bf:${fam(sty.body, "sans-serif")};--mono:JBM,ui-monospace,monospace;--a:${sty.accent};--paper:${t.paper};--ink:${t.ink};--mut:${t.mut};--dim:${t.dim};--line:${t.line};--line2:${t.line2};--soft:color-mix(in srgb,var(--a) 9%,transparent);--red:#D3232F;--redt:#C01F2A;--amb:#C77E00;--ambt:#8A5600;--done:#A8A6A0;--cv:${sty.cover};--cvi:${sty.coverInk};--cvm:${sty.coverMut};--cvl:${sty.coverLine};--cvt:${sty.coverTitle};--hw:400;--hls:-.03em}
+:root{--hf:${fam(sty.head, serifHead ? "Georgia,serif" : "sans-serif")};--bf:${fam(sty.body, "sans-serif")};--mono:JBM,PlexAr,ui-monospace,monospace;--a:${sty.accent};--paper:${t.paper};--ink:${t.ink};--mut:${t.mut};--dim:${t.dim};--line:${t.line};--line2:${t.line2};--soft:color-mix(in srgb,var(--a) 9%,transparent);--red:#D3232F;--redt:#C01F2A;--amb:#C77E00;--ambt:#8A5600;--done:#A8A6A0;--cv:${sty.cover};--cvi:${sty.coverInk};--cvm:${sty.coverMut};--cvl:${sty.coverLine};--cvt:${sty.coverTitle};--hw:400;--hls:-.03em}
 *{box-sizing:border-box}
 html{background:var(--paper)}
 body{font-family:var(--bf);color:var(--ink);font-size:10.5pt;line-height:1.5;margin:0;font-variant-numeric:lining-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -367,11 +397,12 @@ body{font-size:15px}
 }
 }
 @media print{.ftw{display:none}}
+${L === "ar" ? RTL_CSS : ""}
 ${themeCss(sty)}
 </style></head><body class="t-${t.key}">
 ${marks.platform ? `<div class="wm"><span>${e(marks.platform)}</span></div>` : ""}
-<input type="checkbox" id="brief" class="sw" aria-label="Показать только выводы">
-<nav class="webnav"><span class="brand">${logo ? `<img class="lgo${logoFx(c, false)}" src="${logo}" alt="">` : ""}<span>${e(company || m.planTitle)}</span>${marks.conf ? `<span class="gr">Конфиденциально</span>` : ""}</span><span class="links">${nav.map((n) => `<a href="#${n.id}">${e(n.title)}</a>`).join("")}</span>${web?.pdfHref ? `<a class="pdf" href="${e(web.pdfHref)}">Скачать PDF</a>` : ""}<label for="brief"><span>Подробно</span><span>Коротко</span></label></nav>
+<input type="checkbox" id="brief" class="sw" aria-label="${tx("Показать только выводы")}">
+<nav class="webnav"><span class="brand">${logo ? `<img class="lgo${logoFx(c, false)}" src="${logo}" alt="">` : ""}<span>${e(company || m.planTitle)}</span>${marks.conf ? `<span class="gr">${tx("Конфиденциально")}</span>` : ""}</span><span class="links">${nav.map((n) => `<a href="#${n.id}">${e(n.title)}</a>`).join("")}</span>${web?.pdfHref ? `<a class="pdf" href="${e(web.pdfHref)}">${tx("Скачать PDF")}</a>` : ""}<label for="brief"><span>${tx("Подробно")}</span><span>${tx("Коротко")}</span></label></nav>
 <main class="doc">${body}</main>
 <div class="ftw"><span>${[marks.platform, marks.method].filter(Boolean).map(e).join(" · ")}</span><span>${e(ndaLine)}</span></div>
 </body></html>`;
@@ -410,21 +441,21 @@ function cover(c: Ctx) {
   const k = d?.kpis.find((x) => (x.current != null || x.currentText) && (x.target != null || x.targetText));
   const len = m.planTitle.length;
   const ts = len <= 14 ? 72 : len <= 24 ? 58 : len <= 40 ? 44 : len <= 70 ? 34 : 26;
-  const sub = full ? (m.digest?.headline ?? "Путь из точки A в точку B: анализ, стратегия, продукт, взаимодействие с клиентами и контроль.") : m.conclusion && !m.conclusion.draft ? m.conclusion.headline : `${m.stageTitleRu}. ${m.question}`;
-  const stages = full && c.parts.length === 5 ? c.parts.map((p) => [letterOf(p.num), p.titleRu]) : STAGES5;
+  const sub = full ? (m.digest?.headline ?? tx("Путь из точки A в точку B: анализ, стратегия, продукт, взаимодействие с клиентами и контроль.")) : m.conclusion && !m.conclusion.draft ? m.conclusion.headline : `${m.stageTitleRu}. ${m.question}`;
+  const stages = full && c.parts.length === 5 ? c.parts.map((p) => [letterOf(p.num), p.titleRu]) : STAGES5.map(([l], i) => [l, stageName(i)]);
   const cur = full ? -1 : Number(m.stageNum) - 1;
   const ends = k
-    ? `<div><div class="cap">Точка A · сейчас</div><b>${e(kpiNum(k.current, k.currentText))}${k.unit ? ` ${e(k.unit)}` : ""}</b><p>${e(clip(k.metric || k.goal, 90))}</p></div><div><div class="cap">Точка B${k.deadline ? ` · к ${e(ruDay(k.deadline))}` : " · цель"}</div><b>${e(kpiNum(k.target, k.targetText))}${k.unit ? ` ${e(k.unit)}` : ""}</b></div>`
+    ? `<div><div class="cap">${tx("Точка A · сейчас")}</div><b>${e(kpiNum(k.current, k.currentText))}${k.unit ? ` ${e(k.unit)}` : ""}</b><p>${e(clip(k.metric || k.goal, 90))}</p></div><div><div class="cap">${k.deadline ? tx("Точка B · к {date}", { date: e(ruDay(k.deadline)) }) : tx("Точка B · цель")}</div><b>${e(kpiNum(k.target, k.targetText))}${k.unit ? ` ${e(k.unit)}` : ""}</b></div>`
     : m.pointA || m.pointB
-      ? `<div><div class="cap">Точка A · сейчас</div><p>${e(clip(m.pointA, 220)) || "—"}</p></div><div><div class="cap">Точка B · цель</div><p>${e(clip(m.pointB, 220)) || "—"}</p></div>`
+      ? `<div><div class="cap">${tx("Точка A · сейчас")}</div><p>${e(clip(m.pointA, 220)) || "—"}</p></div><div><div class="cap">${tx("Точка B · цель")}</div><p>${e(clip(m.pointB, 220)) || "—"}</p></div>`
       : "";
-  const by = marks.tier === "agency" ? "" : `<div class="by"><div><span class="cap">Сделано по методу</span><br><b>${TM}</b>${marks.ver ? ` · версия ${e(marks.ver)}` : ""}${marks.platform ? `<br>${e(marks.platform)}` : ""}</div>${asdicMark(marks.tier === "free" ? 56 : 30, sty.coverDark)}</div>`;
+  const by = marks.tier === "agency" ? "" : `<div class="by"><div><span class="cap">${tx("Сделано по методу")}</span><br><b>${TM}</b>${marks.ver ? ` · ${tx("версия {v}", { v: e(marks.ver) })}` : ""}${marks.platform ? `<br>${e(marks.platform)}` : ""}</div>${asdicMark(marks.tier === "free" ? 56 : 30, sty.coverDark)}</div>`;
   return `<div class="cover" style="--ts:${ts}pt">
 <div class="hd">${logo ? `<img class="lgo${logoFx(c, true)}" src="${logo}" alt="">` : company ? `<b>${e(company)}</b>` : ""}<span class="sp"></span><span>${e(m.preparedAt)}</span></div>
-<div class="ct"><div class="cap">${full ? "Стратегия развития" : `Этап ${e(letterOf(m.stageNum))} · ${e(m.stageTitleRu)} · ${e(m.stageTitle)}`}</div><h1>${e(m.planTitle)}</h1><p>${e(clip(sub, 220))}</p></div>
+<div class="ct"><div class="cap">${full ? tx("Стратегия развития") : `${tx("Этап {l}", { l: e(letterOf(m.stageNum)) })} · ${e(m.stageTitleRu)} · ${e(m.stageTitle)}`}</div><h1>${e(m.planTitle)}</h1><p>${e(clip(sub, 220))}</p></div>
 <div class="abx">${ends ? `<div class="ends">${ends}</div>` : ""}
 <div class="ln"><i></i><div class="tk">${stages.map(([l, n], i) => `<span${i === cur ? ` style="color:var(--cvi)"` : ""}>${e(l)}<em> · ${e(n)}</em></span>`).join("")}</div></div></div>
-<div class="cf"><div>Подготовил(а) <b>${e(m.preparedBy)}</b>${m.brand?.preparedFor || company ? `<br>Получатель: <b>${e(m.brand?.preparedFor || company)}</b>` : ""}${marks.conf ? `<br><span class="gr">Конфиденциально</span>` : ""}</div><span class="sp"></span>${by}</div>
+<div class="cf"><div>${tx("Подготовил(а)")} <b>${e(m.preparedBy)}</b>${m.brand?.preparedFor || company ? `<br>${tx("Получатель:")} <b>${e(m.brand?.preparedFor || company)}</b>` : ""}${marks.conf ? `<br><span class="gr">${tx("Конфиденциально")}</span>` : ""}</div><span class="sp"></span>${by}</div>
 </div>`;
 }
 
@@ -445,7 +476,7 @@ const kpiRow = (k: Kpi) => ({
   value: kpiNum(k.target, k.targetText),
   unit: k.unit,
   label: clip(k.metric || k.goal, 70),
-  note: [k.current != null || k.currentText ? `сейчас ${kpiNum(k.current, k.currentText)}` : "", k.deadline ? `к ${ruDay(k.deadline)}` : ""].filter(Boolean).join(" · "),
+  note: [k.current != null || k.currentText ? tx("сейчас {v}", { v: kpiNum(k.current, k.currentText) }) : "", k.deadline ? tx("к {date}", { date: ruDay(k.deadline) }) : ""].filter(Boolean).join(" · "),
 });
 
 const count = (p: DocPart) => {
@@ -456,11 +487,7 @@ const count = (p: DocPart) => {
 
 const waiting = (c: Ctx) => c.parts.flatMap((p) => p.sections.flatMap((s) => s.items.filter((it) => it.status.kind === "unsigned").map((it) => ({ title: it.title, where: `${c.full ? `${letterOf(p.num)} · ${p.titleRu}, ` : ""}${s.title}` }))));
 
-function plural(n: number, one: string, few: string, many: string) {
-  const a = n % 10;
-  const b = n % 100;
-  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
-}
+
 
 /** Вторая страница полной стратегии: главный вывод, три цифры и по одной строке на каждый этап */
 function onePage(c: Ctx) {
@@ -468,31 +495,31 @@ function onePage(c: Ctx) {
   const d = m.dashboard;
   const g = m.digest;
   const facts = [
-    d?.segment ? `<div class="mn"><span class="cap">Главный сегмент</span><span>${e(clip(d.segment, 160))}</span></div>` : "",
-    d?.horizon ? `<div class="mn"><span class="cap">Горизонт</span><span>${e(d.horizon)}</span></div>` : "",
-    d?.budget ? `<div class="mn"><span class="cap">Бюджет</span><span><b>${e(d.budget.total)}</b><br>${e(clip(d.budget.split, 140))}</span></div>` : "",
+    d?.segment ? `<div class="mn"><span class="cap">${tx("Главный сегмент")}</span><span>${e(clip(d.segment, 160))}</span></div>` : "",
+    d?.horizon ? `<div class="mn"><span class="cap">${tx("Горизонт")}</span><span>${e(d.horizon)}</span></div>` : "",
+    d?.budget ? `<div class="mn"><span class="cap">${tx("Бюджет")}</span><span><b>${e(d.budget.total)}</b><br>${e(clip(d.budget.split, 140))}</span></div>` : "",
   ].join("");
   const rows = parts
     .map((p, i) => {
       const s = g?.stages.find((x) => x.key === p.key);
       const n = count(p);
-      const v = s?.numbers[0] ? `<b>${e(s.numbers[0].value)}</b>${e(clip(s.numbers[0].label, 46))}` : `<b>${n.all}</b>${plural(n.all, "запись", "записи", "записей")}${n.waits ? `, ждёт подписи ${n.waits}` : ""}`;
+      const v = s?.numbers[0] ? `<b>${e(s.numbers[0].value)}</b>${e(clip(s.numbers[0].label, 46))}` : `<b>${n.all}</b>${txn(n.all, "запись|записи|записей").replace(/^\d+\s*/, "")}${n.waits ? tx(", ждёт подписи {n}", { n: n.waits }) : ""}`;
       return `<a href="#part-${i}"><span class="l">${e(letterOf(p.num))}</span><span class="n">${e(p.titleRu)}</span><span class="t">${e(s?.actionTitle ?? p.question)}</span><span class="v">${v}</span></a>`;
     })
     .join("");
   const calls = g
-    ? `<section class="pg" id="decisions"><div class="bd"><div class="mg"><div class="cap">Решения и риски</div><div class="mn"><span>Решения приняли и подписали ответственные люди. У каждого риска записан ответ.</span></div></div>
-<div class="cap">Ключевые решения</div><h2>На чём стоит стратегия</h2><ol class="tsk">${g.decisions.map((x) => `<li><div>${e(x.title)}<p>${e(x.why)}</p></div></li>`).join("")}</ol>
-${g.risks.length ? `<div class="cap" style="margin-top:9mm">Риски и ответ на них</div>${g.risks.map((x) => `<div class="rsk"><p>${e(x.risk)}</p><p>${e(x.answer)}</p></div>`).join("")}` : ""}</div></section>`
+    ? `<section class="pg" id="decisions"><div class="bd"><div class="mg"><div class="cap">${tx("Решения и риски")}</div><div class="mn"><span>${tx("Решения приняли и подписали ответственные люди. У каждого риска записан ответ.")}</span></div></div>
+<div class="cap">${tx("Ключевые решения")}</div><h2>${tx("На чём стоит стратегия")}</h2><ol class="tsk">${g.decisions.map((x) => `<li><div>${e(x.title)}<p>${e(x.why)}</p></div></li>`).join("")}</ol>
+${g.risks.length ? `<div class="cap" style="margin-top:9mm">${tx("Риски и ответ на них")}</div>${g.risks.map((x) => `<div class="rsk"><p>${e(x.risk)}</p><p>${e(x.answer)}</p></div>`).join("")}` : ""}</div></section>`
     : "";
   return `<section id="summary" class="pg"><div class="bd">
-<div class="mg"><div class="cap">Коротко</div>${c.company ? `<div class="mn"><b>${e(c.company)}</b></div>` : ""}${facts}</div>
-<div class="cap">Вся стратегия на одной странице</div>
+<div class="mg"><div class="cap">${tx("Коротко")}</div>${c.company ? `<div class="mn"><b>${e(c.company)}</b></div>` : ""}${facts}</div>
+<div class="cap">${tx("Вся стратегия на одной странице")}</div>
 <h1 class="ths${(g?.headline ?? m.planTitle).length > 90 ? " s" : ""}">${e(g?.headline ?? m.planTitle)}</h1>
 ${g?.subline ? `<p class="lead">${e(g.subline)}</p>` : ""}
-${d?.kpis.length ? nums(d.kpis.slice(0, 3).map(kpiRow)) : `<p class="lead">Цели с цифрами ещё не подписаны.</p>`}
-${d?.positioning ? `<div class="qt"><div class="cap">Позиционирование</div><p>${e(clip(d.positioning, 260))}</p></div>` : ""}
-${!g && (m.pointA || m.pointB) ? `<div class="wz"><div><span class="cap">Точка A · сейчас</span>${e(clip(m.pointA, 320)) || "Не описана"}</div><s></s><div><span class="cap">Точка B · цель</span>${e(clip(m.pointB, 320)) || "Не описана"}</div></div>` : ""}
+${d?.kpis.length ? nums(d.kpis.slice(0, 3).map(kpiRow)) : `<p class="lead">${tx("Цели с цифрами ещё не подписаны.")}</p>`}
+${d?.positioning ? `<div class="qt"><div class="cap">${tx("Позиционирование")}</div><p>${e(clip(d.positioning, 260))}</p></div>` : ""}
+${!g && (m.pointA || m.pointB) ? `<div class="wz"><div><span class="cap">${tx("Точка A · сейчас")}</span>${e(clip(m.pointA, 320)) || tx("Не описана")}</div><s></s><div><span class="cap">${tx("Точка B · цель")}</span>${e(clip(m.pointB, 320)) || tx("Не описана")}</div></div>` : ""}
 <div class="st5">${rows}</div>
 </div></section>${calls}`;
 }
@@ -502,10 +529,10 @@ ${!g && (m.pointA || m.pointB) ? `<div class="wz"><div><span class="cap">Точ�
 function summaryExtras(x: DocSummary) {
   const max = x.chart ? Math.max(...x.chart.rows.map((r) => r.value)) : 0;
   const chart = x.chart
-    ? `<div class="sch"><div class="cap">${e(x.chart.title || "График")}${x.chart.unit ? ` · ${e(x.chart.unit)}` : ""}</div><div class="hbr">${x.chart.rows.map((r) => `<div><span>${e(r.label)}</span><span class="tr"><i style="width:${pct(r.value, max)}"></i></span><span class="vl"><b>${fmtNum(r.value)}</b></span></div>`).join("")}</div></div>`
+    ? `<div class="sch"><div class="cap">${e(x.chart.title || tx("График"))}${x.chart.unit ? ` · ${e(x.chart.unit)}` : ""}</div><div class="hbr">${x.chart.rows.map((r) => `<div><span>${e(r.label)}</span><span class="tr"><i style="width:${pct(r.value, max)}"></i></span><span class="vl"><b>${fmtNum(r.value)}</b></span></div>`).join("")}</div></div>`
     : "";
   const tasks = x.tasks.length
-    ? `<div class="sch"><div class="cap">${x.tasks.length === 1 ? "Главная задача" : "Главные задачи"}</div><ol class="tsk" style="margin-top:2mm">${x.tasks.map((t) => `<li><div>${e(t.title)}</div><span>${e([t.owner, t.due ? `до ${ruDay(t.due).replace(/\s*г\.$/, "")}` : ""].filter(Boolean).join(" · "))}</span></li>`).join("")}</ol></div>`
+    ? `<div class="sch"><div class="cap">${x.tasks.length === 1 ? tx("Главная задача") : tx("Главные задачи")}</div><ol class="tsk" style="margin-top:2mm">${x.tasks.map((t) => `<li><div>${e(t.title)}</div><span>${e([t.owner, t.due ? tx("до {date}", { date: ruDay(t.due).replace(/\s*г\.$/, "") }) : ""].filter(Boolean).join(" · "))}</span></li>`).join("")}</ol></div>`
     : "";
   return chart + tasks;
 }
@@ -518,17 +545,17 @@ function conclusionPage(c: Ctx) {
   const headline = sm?.thesis || x.headline;
   const i = Number(m.stageNum) - 1;
   return `<section id="conclusion" class="pg"><div class="bd">
-<div class="rn">${STAGES5.map(([l, n], j) => `<span${j === i ? ` class="on"` : ""}>${l}<em> · ${n}</em></span>`).join("")}</div>
-<div class="mg"><div class="big">${e(letterOf(m.stageNum))}</div><div class="mn"><span class="cap">Этап ${e(m.stageNum)} из 5</span><span>${e(m.stageTitle)}</span></div><div class="mn"><span class="cap">Вопрос этапа</span><span>${e(m.question)}</span></div>
-<div class="stp${sm ? "" : x.draft ? " w" : ""}"><i></i><b>${sm || !x.draft ? "Вывод подписан" : "Вывод не подписан"}</b><span>${e(sm ? signedLine(sm) : (x.signed ?? "Пока это материалы к выводу, а не вывод."))}</span></div></div>
-<div class="cap">Вывод этапа · ${e(sm ? m.stageTitleRu : x.kicker)}</div>
+<div class="rn">${STAGES5.map(([l], j) => `<span${j === i ? ` class="on"` : ""}>${l}<em> · ${stageName(j)}</em></span>`).join("")}</div>
+<div class="mg"><div class="big">${e(letterOf(m.stageNum))}</div><div class="mn"><span class="cap">${tx("Этап {n} из 5", { n: e(m.stageNum) })}</span><span>${e(m.stageTitle)}</span></div><div class="mn"><span class="cap">${tx("Вопрос этапа")}</span><span>${e(m.question)}</span></div>
+<div class="stp${sm ? "" : x.draft ? " w" : ""}"><i></i><b>${sm || !x.draft ? tx("Вывод подписан") : tx("Вывод не подписан")}</b><span>${e(sm ? signedLine(sm) : (x.signed ?? tx("Пока это материалы к выводу, а не вывод.")))}</span></div></div>
+<div class="cap">${tx("Вывод этапа")} · ${e(sm ? m.stageTitleRu : x.kicker)}</div>
 <h1 class="ths${headline.length > 90 ? " s" : ""}">${e(headline)}</h1>
 ${sm ? (sm.takeaway ? `<p class="lead">${e(sm.takeaway)}</p>` : "") : x.statement ? `<p class="lead">${e(clip(x.statement, 700))}</p>` : ""}
 ${nums((sm?.numbers.length ? sm.numbers : x.stats).map((s) => ({ value: s.value, label: s.label })))}
 ${sm ? summaryExtras(sm) : ""}
-${x.check ? `<div class="fl"><span class="cap">Проверка фактов и противоречий</span><p>${e(x.check)}</p></div>` : ""}
-${x.decisions.length ? `<div class="cap" style="margin-top:8mm">Решения, которые подписал человек</div><ol class="tsk" style="margin-top:2mm">${x.decisions.map((q) => `<li><div>${e(q.title)}<p>${e(clip(q.text, 300))}</p></div><span>${e(q.by)}</span></li>`).join("")}</ol>` : ""}
-${x.assumptions.map((a) => `<div class="hyp"><span class="cap">Принято без доказательств, причина записана</span><p>${e(clip(a, 300))}</p></div>`).join("")}
+${x.check ? `<div class="fl"><span class="cap">${tx("Проверка фактов и противоречий")}</span><p>${e(x.check)}</p></div>` : ""}
+${x.decisions.length ? `<div class="cap" style="margin-top:8mm">${tx("Решения, которые подписал человек")}</div><ol class="tsk" style="margin-top:2mm">${x.decisions.map((q) => `<li><div>${e(q.title)}<p>${e(clip(q.text, 300))}</p></div><span>${e(q.by)}</span></li>`).join("")}</ol>` : ""}
+${x.assumptions.map((a) => `<div class="hyp"><span class="cap">${tx("Принято без доказательств, причина записана")}</span><p>${e(clip(a, 300))}</p></div>`).join("")}
 </div></section>`;
 }
 
@@ -553,28 +580,28 @@ function figures(d: Dashboard) {
   const f = d.funnel;
   const numsK = d.kpis.filter((k) => k.target != null);
   const funnel = f
-    ? `<div class="fig"><h2>Что нужно, чтобы прийти к ${fmtNum(f.revenue)}${f.currency ? " " + e(f.currency) : ""}</h2><p class="note">Расчёт цели на ${fmtNum(f.months)} мес.: от дохода к продажам, заявкам и обращениям. Длина полосы показывает объём в месяц.</p>
-<div class="hbr">${f.steps.map((x) => `<div><span>${e(x.label)}</span><span class="tr"><i style="width:${pct(x.month, Math.max(...f.steps.map((s) => s.month)))}"></i></span><span class="vl"><b>${r1(x.month)}</b> в месяц<span>${r1(x.day)} в день</span></span></div>`).join("")}</div>
+    ? `<div class="fig"><h2>${tx("Что нужно, чтобы прийти к {sum}", { sum: money(f.revenue, f.currency) })}</h2><p class="note">${tx("Расчёт цели на {n} мес.: от дохода к продажам, заявкам и обращениям. Длина полосы показывает объём в месяц.", { n: fmtNum(f.months) })}</p>
+<div class="hbr">${f.steps.map((x) => `<div><span>${e(x.label)}</span><span class="tr"><i style="width:${pct(x.month, Math.max(...f.steps.map((s) => s.month)))}"></i></span><span class="vl"><b>${r1(x.month)}</b> ${tx("в месяц")}<span>${tx("{n} в день", { n: r1(x.day) })}</span></span></div>`).join("")}</div>
 <p class="vd"><i></i>${e(f.verdictText)}</p></div>`
     : "";
   const goals = numsK.length
-    ? `<div class="fig"><h2>Цели: где мы и куда идём</h2><p class="note">Сплошная полоса: точка A. Пунктир: цель. Чёрная отметка: факт последней сверки.</p><div class="hbr">${numsK
+    ? `<div class="fig"><h2>${tx("Цели: где мы и куда идём")}</h2><p class="note">${tx("Сплошная полоса: точка A. Пунктир: цель. Чёрная отметка: факт последней сверки.")}</p><div class="hbr">${numsK
         .map((k) => {
           const fact = k.facts?.[k.facts.length - 1];
           const max = Math.max(k.target!, k.current ?? 0, fact?.value ?? 0) * 1.04;
-          return `<div><span>${e(clip(k.metric || k.goal, 60))}</span><span class="tr"><i class="g" style="width:${pct(k.target!, max)}"></i>${k.current != null ? `<i style="width:${pct(k.current, max)}"></i>` : ""}${fact ? `<u style="left:${pct(fact.value, max, 0)}"></u>` : ""}</span><span class="vl"><b>${k.current != null ? fmtNum(k.current) : "—"} → ${fmtNum(k.target!)}</b> ${e(k.unit)}<span>${fact ? `факт ${fmtNum(fact.value)} на ${e(ruDay(fact.date))}` : k.deadline ? `к ${e(ruDay(k.deadline))}` : ""}</span></span></div>`;
+          return `<div><span>${e(clip(k.metric || k.goal, 60))}</span><span class="tr"><i class="g" style="width:${pct(k.target!, max)}"></i>${k.current != null ? `<i style="width:${pct(k.current, max)}"></i>` : ""}${fact ? `<u style="left:${pct(fact.value, max, 0)}"></u>` : ""}</span><span class="vl"><b>${k.current != null ? fmtNum(k.current) : "—"} → ${fmtNum(k.target!)}</b> ${e(k.unit)}<span>${fact ? tx("факт {v} на {date}", { v: fmtNum(fact.value), date: e(ruDay(fact.date)) }) : k.deadline ? tx("к {date}", { date: e(ruDay(k.deadline)) }) : ""}</span></span></div>`;
         })
         .join("")}</div></div>`
     : "";
   const sw = d.swot;
   const hasSwot = sw.strengths.length + sw.weaknesses.length + sw.opportunities.length + sw.threats.length > 0;
-  return `<section id="charts" class="pg xp"><div class="cap">Цифры</div>${funnel}${goals}${gantt(d)}
-${hasSwot ? `<div class="fig"><h2>SWOT</h2><p class="note">Сильные и слабые стороны из анализа компании, возможности и угрозы из анализа рынка. Только проверенные записи.</p><div class="swot">${quad("Сильные стороны", "S", sw.strengths)}${quad("Слабые стороны", "W", sw.weaknesses)}${quad("Возможности", "O", sw.opportunities)}${quad("Угрозы", "T", sw.threats)}</div></div>` : ""}
+  return `<section id="charts" class="pg xp"><div class="cap">${tx("Цифры")}</div>${funnel}${goals}${gantt(d)}
+${hasSwot ? `<div class="fig"><h2>SWOT</h2><p class="note">${tx("Сильные и слабые стороны из анализа компании, возможности и угрозы из анализа рынка. Только проверенные записи.")}</p><div class="swot">${quad(tx("Сильные стороны"), "S", sw.strengths)}${quad(tx("Слабые стороны"), "W", sw.weaknesses)}${quad(tx("Возможности"), "O", sw.opportunities)}${quad(tx("Угрозы"), "T", sw.threats)}</div></div>` : ""}
 </section>`;
 }
 
 function quad(t: string, l: string, xs: string[]) {
-  return `<div><div class="t">${t}<span>${l}</span></div>${xs.length ? `<ul>${xs.slice(0, 8).map((x) => `<li>${e(x)}</li>`).join("")}</ul>` : `<p class="sd">Нет проверенных записей</p>`}</div>`;
+  return `<div><div class="t">${t}<span>${l}</span></div>${xs.length ? `<ul>${xs.slice(0, 8).map((x) => `<li>${e(x)}</li>`).join("")}</ul>` : `<p class="sd">${tx("Нет проверенных записей")}</p>`}</div>`;
 }
 
 function gantt(d: Dashboard) {
@@ -586,19 +613,19 @@ function gantt(d: Dashboard) {
   const span = endD.getTime() - start || 1;
   const months: Date[] = [];
   for (let t = new Date(start); t < endD; t = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1))) months.push(t);
-  const step = Math.ceil(months.length / 12);
+  const step = Math.ceil(months.length / (L === "ar" ? 6 : 12));
   const pos = (iso: string) => Math.max(0, Math.min(100, ((new Date(iso).getTime() - start) / span) * 100));
   const grid = months.map((mm) => `<i class="g" style="left:${pos(mm.toISOString()).toFixed(2)}%"></i>`).join("");
   const rows = d.timeline.slice(0, 28);
   const head = months
-    .map((mm, i) => (i % step === 0 ? `<span style="left:${pos(mm.toISOString()).toFixed(2)}%">${mm.toLocaleDateString("ru-RU", { month: "short", timeZone: "UTC" }).replace(".", "")}${mm.getUTCMonth() === 0 || i === 0 ? " " + String(mm.getUTCFullYear()).slice(2) : ""}</span>` : ""))
+    .map((mm, i) => (i % step === 0 ? `<span style="left:${pos(mm.toISOString()).toFixed(2)}%">${mm.toLocaleDateString(L === "ru" ? "ru-RU" : L === "ar" ? "ar-u-nu-latn" : "en-GB", { month: "short", timeZone: "UTC" }).replace(".", "")}${mm.getUTCMonth() === 0 || i === 0 ? " " + String(mm.getUTCFullYear()).slice(2) : ""}</span>` : ""))
     .join("");
-  return `<div class="fig" style="break-inside:auto"><h2>Дорожная карта</h2>
-<div class="keys"><span><i class="m action"></i>Действие</span><span><i class="m launch"></i>Запуск, решает человек</span><span><i class="m checkpoint"></i>Контрольная точка</span><span><i class="m goal"></i>Срок цели</span></div>
+  return `<div class="fig" style="break-inside:auto"><h2>${tx("Дорожная карта")}</h2>
+<div class="keys"><span><i class="m action"></i>${tx("Действие")}</span><span><i class="m launch"></i>${tx("Запуск, решает человек")}</span><span><i class="m checkpoint"></i>${tx("Контрольная точка")}</span><span><i class="m goal"></i>${tx("Срок цели")}</span></div>
 <div class="gwrap"><table class="gantt"><colgroup><col style="width:36%"><col style="width:14%"><col></colgroup>
-<tr><th>Что</th><th>Кто</th><th><div class="lane" style="height:3mm">${head}</div></th></tr>
+<tr><th>${tx("Что")}</th><th>${tx("Кто")}</th><th><div class="lane" style="height:3mm">${head}</div></th></tr>
 ${rows.map((r) => `<tr><td>${e(clip(r.label, 70))}</td><td style="color:var(--mut)">${e(r.owner ?? "")}</td><td><div class="lane">${grid}<i class="m ${r.kind}" title="${e(r.label)} · ${e(ruDay(r.date))}" style="left:${pos(r.date).toFixed(2)}%"></i></div></td></tr>`).join("")}
-</table></div>${d.timeline.length > rows.length ? `<p class="sd">Показаны первые ${rows.length} из ${d.timeline.length}. Полный список в главах ниже.</p>` : ""}</div>`;
+</table></div>${d.timeline.length > rows.length ? `<p class="sd">${tx("Показаны первые {n} из {all}. Полный список в главах ниже.", { n: rows.length, all: d.timeline.length })}</p>` : ""}</div>`;
 }
 
 /** Глава: страница вывода этапа, ниже пояснения по уровням */
@@ -607,36 +634,37 @@ function part(c: Ctx, p: DocPart, i: number) {
   const n = count(p);
   const cur = Number(p.num) - 1;
   const computed = [
-    { value: String(n.all), label: `${plural(n.all, "запись", "записи", "записей")} на этапе` },
-    { value: String(n.signed), label: `${plural(n.signed, "решение подписал", "решения подписал", "решений подписал")} человек` },
-    { value: String(n.waits + n.drafts), label: n.waits + n.drafts ? "ждут проверки или подписи" : "черновиков и неподписанных решений нет" },
+    { value: String(n.all), label: txn(n.all, "запись на этапе|записи на этапе|записей на этапе").replace(/^\d+\s*/, "") },
+    { value: String(n.signed), label: txn(n.signed, "решение подписал человек|решения подписал человек|решений подписал человек").replace(/^\d+\s*/, "") },
+    { value: String(n.waits + n.drafts), label: n.waits + n.drafts ? tx("ждут проверки или подписи") : tx("черновиков и неподписанных решений нет") },
   ];
   const waits = p.sections.flatMap((s) => s.items.filter((it) => it.status.kind === "unsigned").map((it) => it.title));
   const sm = p.summary;
   const title = sm?.thesis || (g?.actionTitle ?? p.titleRu);
   const numbers = sm?.numbers.length ? sm.numbers : g?.numbers.length ? g.numbers : null;
   const head = c.full
-    ? `<div class="rn">${STAGES5.map(([l, nm], j) => `<span${j === cur ? ` class="on"` : ""}>${l}<em> · ${nm}</em></span>`).join("")}</div>
-<div class="mg"><div class="big">${e(letterOf(p.num))}</div><div class="mn"><span class="cap">Этап ${e(p.num)} из 5</span><span>${e(p.title)}</span></div><div class="mn"><span class="cap">Вопрос этапа</span><span>${e(p.question)}</span></div>${g || sm ? `<div class="mn"><span class="cap">Записей</span><span>${n.all}, подписано решений ${n.signed}</span></div>` : ""}${sm ? `<div class="stp"><i></i><b>Вывод подписан</b><span>${e(signedLine(sm))}</span></div>` : ""}</div>
-<div class="cap">Вывод этапа · ${e(p.titleRu)}</div>
+    ? `<div class="rn">${STAGES5.map(([l], j) => `<span${j === cur ? ` class="on"` : ""}>${l}<em> · ${stageName(j)}</em></span>`).join("")}</div>
+<div class="mg"><div class="big">${e(letterOf(p.num))}</div><div class="mn"><span class="cap">${tx("Этап {n} из 5", { n: e(p.num) })}</span><span>${e(p.title)}</span></div><div class="mn"><span class="cap">${tx("Вопрос этапа")}</span><span>${e(p.question)}</span></div>${g || sm ? `<div class="mn"><span class="cap">${tx("Записей")}</span><span>${tx("{n}, подписано решений {s}", { n: n.all, s: n.signed })}</span></div>` : ""}${sm ? `<div class="stp"><i></i><b>${tx("Вывод подписан")}</b><span>${e(signedLine(sm))}</span></div>` : ""}</div>
+<div class="cap">${tx("Вывод этапа")} · ${e(p.titleRu)}</div>
 <h1 class="ths${title.length > 90 ? " s" : ""}">${e(title)}</h1>
 ${nums(numbers ? numbers.map((x) => ({ value: x.value, label: x.label })) : computed)}
 <p class="lead">${e(sm?.takeaway || (g?.takeaway ?? p.question))}</p>
 ${sm ? summaryExtras(sm) : ""}
-${waits.length ? `<div class="wt">${waits.slice(0, 3).map((w) => `<div class="stp w"><i></i><b>Ждёт подписи: ${e(w)}</b></div>`).join("")}${waits.length > 3 ? `<span class="sd">И ещё ${waits.length - 3}.</span>` : ""}</div>` : ""}
-<div class="cap xh xp">Пояснение</div>`
-    : `<div class="cap">Пояснение · ${e(p.titleRu)}</div><h2>${e(p.question)}</h2>`;
+${waits.length ? `<div class="wt">${waits.slice(0, 3).map((w) => `<div class="stp w"><i></i><b>${tx("Ждёт подписи: {t}", { t: e(w) })}</b></div>`).join("")}${waits.length > 3 ? `<span class="sd">${tx("И ещё {n}.", { n: waits.length - 3 })}</span>` : ""}</div>` : ""}
+<div class="cap xh xp">${tx("Пояснение")}</div>`
+    : `<div class="cap">${tx("Пояснение")} · ${e(p.titleRu)}</div><h2>${e(p.question)}</h2>`;
   return `<section class="pg p${i}" id="part-${i}"><div class="bd">${head}<div class="xp">${p.sections.map(sectionHtml).join("")}</div></div></section>`;
 }
 
 function sectionHtml(s: DocSection) {
   const sign = `<div class="mg"><span><i class="sg ${e(s.mode)}"></i>${e(s.modeLabel)}</span></div>`;
   // Пустой уровень занимает одну строку: что не заполнено, перечислено в приложении
-  if (!s.items.length) return `<div class="sec emp">${sign}<h4>${e(s.title)}</h4><p class="sd">Записей пока нет.</p></div>`;
+  if (!s.items.length) return `<div class="sec emp">${sign}<h4>${e(s.title)}</h4><p class="sd">${tx("Записей пока нет.")}</p></div>`;
   return `<div class="sec">${sign}<h3>${e(s.title)}</h3><p class="sd">${e(s.description)}</p>${s.items.map(itemHtml).join("")}</div>`;
 }
 
 const ST: Record<DocItem["status"]["kind"], [string, string]> = { signed: ["", "Подписано"], approved: [" a", "Проверено"], unreviewed: [" d", "Черновик"], unsigned: [" w", "Ждёт подписи"] };
+
 
 function itemHtml(it: DocItem) {
   const [cls, label] = ST[it.status.kind] ?? ST.approved;
@@ -644,11 +672,11 @@ function itemHtml(it: DocItem) {
   // Короткие поля идут одной строкой под заголовком, длинные читаются абзацами: запись не растягивается в анкету
   const short = it.fields.filter((f) => f.short);
   const long = it.fields.filter((f) => !f.short);
-  return `<article><div class="mg"><div class="stp${cls}"><i></i><b>${label}</b><span>${e(it.status.text)}</span></div>${refs.length ? `<div class="mn"><span class="cap">Источники</span><span>${refs.map((n) => `[${n}]`).join(" ")}</span></div>` : ""}</div>
+  return `<article><div class="mg"><div class="stp${cls}"><i></i><b>${tx(label)}</b><span>${e(it.status.text)}</span></div>${refs.length ? `<div class="mn"><span class="cap">${tx("Источники")}</span><span>${refs.map((n) => `[${n}]`).join(" ")}</span></div>` : ""}</div>
 <h4>${e(it.title)}${it.badge ? `<span class="bdg">${e(it.badge)}</span>` : ""}</h4>
 ${short.length ? `<p class="mt">${short.map((f) => `<span><i>${e(f.label)}</i> ${e(f.value)}</span>`).join("")}</p>` : ""}
 ${long.map((f) => `<div class="fl"><span class="cap">${e(f.label)}</span><p>${e(f.value)}${f.refs.map((n) => `<sup class="ref">[${n}]</sup>`).join("")}</p></div>`).join("")}
-${it.options?.length ? `<div class="fl"><span class="cap">Рассмотренные варианты</span><p>${it.options.map((o) => (o.chosen ? `<span class="chs">${e(o.title)} (выбран)</span>` : `<span class="opt">${e(o.title)}</span>`)).join("; ")}</p></div>` : ""}</article>`;
+${it.options?.length ? `<div class="fl"><span class="cap">${tx("Рассмотренные варианты")}</span><p>${it.options.map((o) => (o.chosen ? `<span class="chs">${e(o.title)} ${tx("(выбран)")}</span>` : `<span class="opt">${e(o.title)}</span>`)).join("; ")}</p></div>` : ""}</article>`;
 }
 
 /** Последняя страница: ближайшие шаги, что ждёт подписи, следующий этап и подписи сторон */
@@ -658,29 +686,29 @@ function finalPage(c: Ctx) {
   const today = new Date().toISOString().slice(0, 10);
   const tl = [...(m.dashboard?.timeline ?? [])].sort((x, y) => x.date.localeCompare(y.date));
   const ahead = tl.filter((r) => r.date >= today);
-  const steps = (ahead.length ? ahead : tl.slice(-3)).slice(0, 3).map((r) => ({ label: r.label, meta: [r.owner, `до ${ruDay(r.date)}`].filter(Boolean).join(" · ") }));
+  const steps = (ahead.length ? ahead : tl.slice(-3)).slice(0, 3).map((r) => ({ label: r.label, meta: [r.owner, tx("до {date}", { date: ruDay(r.date) })].filter(Boolean).join(" · ") }));
   if (!steps.length) m.outstanding.slice(0, 3).forEach((o) => steps.push({ label: o, meta: "" }));
   const waits = waiting(c);
   const i = Number(m.stageNum);
-  const nextStage = !full && i >= 1 && i < 5 ? { l: STAGES5[i][0], n: STAGES5[i][1], q: NEXT_Q[i] } : null;
-  const head = steps.length === 3 ? "Три ближайших шага" : steps.length === 2 ? "Два ближайших шага" : steps.length === 1 ? "Ближайший шаг" : "Что дальше";
+  const nextStage = !full && i >= 1 && i < 5 ? { l: STAGES5[i][0], n: stageName(i), q: tx(NEXT_Q[i]) } : null;
+  const head = tx(steps.length === 3 ? "Три ближайших шага" : steps.length === 2 ? "Два ближайших шага" : steps.length === 1 ? "Ближайший шаг" : "Что дальше");
   const nxt = nextStage
-    ? `<div class="nxt"><div class="cap">Следующий этап</div><h3>${nextStage.l} · ${e(nextStage.n)}: ${e(nextStage.q.replace(/\?$/, "").toLowerCase())}</h3><p>Результат следующего этапа добавится в этот же документ, выводы снова будут стоять сверху.</p></div>`
+    ? `<div class="nxt"><div class="cap">${tx("Следующий этап")}</div><h3>${nextStage.l} · ${e(nextStage.n)}: ${e(nextStage.q.replace(/[?؟]$/, "").toLowerCase())}</h3><p>${tx("Результат следующего этапа добавится в этот же документ, выводы снова будут стоять сверху.")}</p></div>`
     : full
-      ? `<div class="nxt"><div class="cap">После запуска</div><h3>C · Контроль: сверяем план и факт</h3><p>Раз в выбранный срок факт по каждой цели вносится в систему. Если цель отстаёт, решение возвращается на подпись ответственному.</p></div>`
+      ? `<div class="nxt"><div class="cap">${tx("После запуска")}</div><h3>C · ${tx("Контроль: сверяем план и факт")}</h3><p>${tx("Раз в выбранный срок факт по каждой цели вносится в систему. Если цель отстаёт, решение возвращается на подпись ответственному.")}</p></div>`
       : "";
   return `<section id="next" class="pg"><div class="bd">
-<div class="mg"><div class="cap">Финал</div><div class="mn">${company ? `<b>${e(company)}</b>` : ""}<span>${e(m.preparedBy)}${b?.contact ? `<br>${e(b.contact).replace(/\n/g, "<br>")}` : ""}</span></div>
-<div class="mn"><span class="cap">Версия</span><span>${e(m.preparedAt)}${marks.method ? `<br>${e(marks.method).replace("ASDIC™", TM)}` : ""}</span></div>
-<div class="mn"><span class="cap">Проверка</span><span>${m.conclusion?.check ? e(clip(m.conclusion.check, 160)) : m.outstanding.length ? `Не закрыто пунктов метода: ${m.outstanding.length}. Список в приложении.` : "Все пункты метода закрыты."}</span></div></div>
-<div class="cap">Что дальше</div>
+<div class="mg"><div class="cap">${tx("Финал")}</div><div class="mn">${company ? `<b>${e(company)}</b>` : ""}<span>${e(m.preparedBy)}${b?.contact ? `<br>${e(b.contact).replace(/\n/g, "<br>")}` : ""}</span></div>
+<div class="mn"><span class="cap">${tx("Версия")}</span><span>${e(m.preparedAt)}${marks.method ? `<br>${e(marks.method).replace("ASDIC™", TM)}` : ""}</span></div>
+<div class="mn"><span class="cap">${tx("Проверка")}</span><span>${m.conclusion?.check ? e(clip(m.conclusion.check, 160)) : m.outstanding.length ? tx("Не закрыто пунктов метода: {n}. Список в приложении.", { n: m.outstanding.length }) : tx("Все пункты метода закрыты.")}</span></div></div>
+<div class="cap">${tx("Что дальше")}</div>
 <h1 class="ths">${head}</h1>
-${steps.length ? `<ol class="tsk">${steps.map((s) => `<li><div>${e(clip(s.label, 160))}</div>${s.meta ? `<span>${e(s.meta)}</span>` : ""}</li>`).join("")}</ol>` : `<p class="lead">Действия с датами ещё не заданы. Добавьте их на этапе «Взаимодействие», и они появятся здесь.</p>`}
-${waits.length ? `<div class="wt">${waits.slice(0, 3).map((w) => `<div class="stp w"><i></i><b>Ждёт подписи: ${e(w.title)}</b><span>${e(w.where)}</span></div>`).join("")}${waits.length > 3 ? `<span class="sd">И ещё ${waits.length - 3} ${plural(waits.length - 3, "решение", "решения", "решений")}.</span>` : ""}</div>` : ""}
+${steps.length ? `<ol class="tsk">${steps.map((s) => `<li><div>${e(clip(s.label, 160))}</div>${s.meta ? `<span>${e(s.meta)}</span>` : ""}</li>`).join("")}</ol>` : `<p class="lead">${tx("Действия с датами ещё не заданы. Добавьте их на этапе «Взаимодействие», и они появятся здесь.")}</p>`}
+${waits.length ? `<div class="wt">${waits.slice(0, 3).map((w) => `<div class="stp w"><i></i><b>${tx("Ждёт подписи: {t}", { t: e(w.title) })}</b><span>${e(w.where)}</span></div>`).join("")}${waits.length > 3 ? `<span class="sd">${txn(waits.length - 3, "И ещё {n} решение.|И ещё {n} решения.|И ещё {n} решений.")}</span>` : ""}</div>` : ""}
 ${nxt}
-<div class="sgn"><div><i></i><span>${e(m.preparedBy)}${b?.companyName ? `, ${e(b.companyName)}` : ""}</span><span class="cap">Дата и подпись</span></div><div><i></i><span>${e(b?.preparedFor || "Заказчик")}</span><span class="cap">Дата и подпись</span></div></div>
-${marks.conf ? `<div class="nda"><span class="cap">Конфиденциально</span>${e(b?.ndaText || DEFAULT_NDA)}</div>` : ""}
-<p class="nda" style="border:0;padding-top:0">Решения на ключевых уровнях приняли и подписали ответственные люди. Цифры целей плановые, факт сверяется на этапе «Контроль». Документ не является гарантией результата.</p>
+<div class="sgn"><div><i></i><span>${e(m.preparedBy)}${b?.companyName ? `, ${e(b.companyName)}` : ""}</span><span class="cap">${tx("Дата и подпись")}</span></div><div><i></i><span>${e(b?.preparedFor || tx("Заказчик"))}</span><span class="cap">${tx("Дата и подпись")}</span></div></div>
+${marks.conf ? `<div class="nda"><span class="cap">${tx("Конфиденциально")}</span>${e(b?.ndaText || tx(DEFAULT_NDA))}</div>` : ""}
+<p class="nda" style="border:0;padding-top:0">${tx("Решения на ключевых уровнях приняли и подписали ответственные люди. Цифры целей плановые, факт сверяется на этапе «Контроль». Документ не является гарантией результата.")}</p>
 </div></section>`;
 }
 
@@ -689,20 +717,22 @@ function openHtml(list: string[]): string {
   const groups = new Map<string, { sign: string[]; check: string[]; rest: string[] }>();
   for (const line of list) {
     const cut = line.indexOf(": ");
-    const head = cut > 0 ? line.slice(0, cut) : "Общее";
+    const head = cut > 0 ? line.slice(0, cut) : tx("Общее");
     const body = cut > 0 ? line.slice(cut + 2) : line;
     const g = groups.get(head) ?? { sign: [], check: [], rest: [] };
-    if (body.endsWith(" не подписано")) g.sign.push(body.slice(0, -" не подписано".length));
-    else if (body.endsWith(" не проверено человеком")) g.check.push(body.slice(0, -" не проверено человеком".length));
+    const ns = tx(" не подписано");
+    const nc = tx(" не проверено человеком");
+    if (body.endsWith(ns)) g.sign.push(body.slice(0, -ns.length));
+    else if (body.endsWith(nc)) g.check.push(body.slice(0, -nc.length));
     else g.rest.push(body);
     groups.set(head, g);
   }
   const row = (label: string, xs: string[]) => (xs.length ? `<p><i>${label} · ${xs.length}</i>${xs.map(e).join("; ")}</p>` : "");
-  return `<table class="opn">${[...groups].map(([head, g]) => `<tr><th>${e(head)}</th><td>${row("Ждёт подписи", g.sign)}${row("Не проверено", g.check)}${g.rest.map((x) => `<p>${e(x.charAt(0).toUpperCase() + x.slice(1))}</p>`).join("")}</td></tr>`).join("")}</table>`;
+  return `<table class="opn">${[...groups].map(([head, g]) => `<tr><th>${e(head)}</th><td>${row(tx("Ждёт подписи"), g.sign)}${row(tx("Не проверено"), g.check)}${g.rest.map((x) => `<p>${e(x.charAt(0).toUpperCase() + x.slice(1))}</p>`).join("")}</td></tr>`).join("")}</table>`;
 }
 
 function sourcesBlock(m: DocModel) {
-  return `<section id="sources" class="pg xp"><div class="cap">Приложение</div><h2>Источники</h2><p class="sd" style="margin-bottom:4mm">Каждая цитата в документе сверена с текстом источника.</p><table><tr><th>Источник</th><th>Где использован</th></tr>${m.sources
+  return `<section id="sources" class="pg xp"><div class="cap">${tx("Приложение")}</div><h2>${tx("Источники")}</h2><p class="sd" style="margin-bottom:4mm">${tx("Каждая цитата в документе сверена с текстом источника.")}</p><table><tr><th>${tx("Источник")}</th><th>${tx("Где использован")}</th></tr>${m.sources
     .map((s) => `<tr><td>[${s.n}] ${s.url ? `<a href="${e(s.url)}">${e(s.title)}</a>` : e(s.title)}</td><td>${s.citedBy.map(e).join("<br>")}</td></tr>`)
     .join("")}</table></section>`;
 }
@@ -711,28 +741,28 @@ function sourcesBlock(m: DocModel) {
 function deepSection(x: DeepBlocks) {
   const blocks: string[] = [];
   if (x.unit)
-    blocks.push(`<div class="fig"><h2>Юнит-экономика${x.unit.name ? `: ${e(x.unit.name)}` : ""}</h2><p class="note">Сколько приносит один клиент и сколько стоит его привлечь.</p>
+    blocks.push(`<div class="fig"><h2>${tx("Юнит-экономика")}${x.unit.name ? `: ${e(x.unit.name)}` : ""}</h2><p class="note">${tx("Сколько приносит один клиент и сколько стоит его привлечь.")}</p>
 ${nums(x.unit.cards.map((q) => ({ value: q.value, label: q.label })))}<p class="vd" style="margin-top:3mm"><i></i>${e(x.unit.verdictText)}</p></div>`);
   if (x.channels) {
     const max = Math.max(...x.channels.rows.map((q) => q.leads));
-    const cur = x.channels.currency ? " " + e(x.channels.currency) : "";
+    const cc = x.channels.currency;
     const total = x.channels.rows.reduce((a, q) => a + q.budget, 0);
     const leads = x.channels.rows.reduce((a, q) => a + q.leads, 0);
-    blocks.push(`<div class="fig"><h2>Бюджет по каналам и прогноз заявок</h2><p class="note">Всего ${fmtNum(Math.round(total))}${cur} в месяц, около ${r1(leads)} заявок. Длина полосы показывает заявки в месяц.</p>
-<div class="hbr">${x.channels.rows.map((q) => `<div><span>${e(q.channel)}</span><span class="tr"><i style="width:${pct(q.leads, max)}"></i></span><span class="vl"><b>${r1(q.leads)}</b> заявок${q.sales != null ? `, ${r1(q.sales)} продаж` : ""}<span>${fmtNum(Math.round(q.budget))}${cur} в мес.</span></span></div>`).join("")}</div></div>`);
+    blocks.push(`<div class="fig"><h2>${tx("Бюджет по каналам и прогноз заявок")}</h2><p class="note">${tx("Всего {sum} в месяц, около {n} заявок. Длина полосы показывает заявки в месяц.", { sum: money(Math.round(total), cc), n: r1(leads) })}</p>
+<div class="hbr">${x.channels.rows.map((q) => `<div><span>${e(q.channel)}</span><span class="tr"><i style="width:${pct(q.leads, max)}"></i></span><span class="vl"><b>${r1(q.leads)}</b> ${tx("заявок")}${q.sales != null ? `, ${tx("{n} продаж", { n: r1(q.sales) })}` : ""}<span>${tx("{sum} в мес.", { sum: money(Math.round(q.budget), cc) })}</span></span></div>`).join("")}</div></div>`);
   }
   if (x.scenarios) {
     const sc = x.scenarios;
     const max = Math.max(sc.base, ...sc.rows.map((s) => s.leadsDay)) * 1.04;
-    const row = (name: string, v: number, note = "") => `<div><span>${e(name)}</span><span class="tr"><i style="width:${pct(v, max)}"></i><u style="left:${pct(sc.base, max, 0)}"></u></span><span class="vl"><b>${r1(v)}</b> заявок в день${note ? `<span>${e(clip(note, 90))}</span>` : ""}</span></div>`;
-    blocks.push(`<div class="fig"><h2>Сценарии «что если»</h2><p class="note">Сколько заявок в день нужно для той же цели при другой цене или конверсии. Чёрная отметка: базовый расчёт.</p>
-<div class="hbr">${row("Базовый расчёт", sc.base)}${sc.rows.map((s) => row(s.name, s.leadsDay, s.comment)).join("")}</div></div>`);
+    const row = (name: string, v: number, note = "") => `<div><span>${e(name)}</span><span class="tr"><i style="width:${pct(v, max)}"></i><u style="left:${pct(sc.base, max, 0)}"></u></span><span class="vl"><b>${r1(v)}</b> ${tx("заявок в день")}${note ? `<span>${e(clip(note, 90))}</span>` : ""}</span></div>`;
+    blocks.push(`<div class="fig"><h2>${tx("Сценарии «что если»")}</h2><p class="note">${tx("Сколько заявок в день нужно для той же цели при другой цене или конверсии. Чёрная отметка: базовый расчёт.")}</p>
+<div class="hbr">${row(tx("Базовый расчёт"), sc.base)}${sc.rows.map((s) => row(s.name, s.leadsDay, s.comment)).join("")}</div></div>`);
   }
   if (x.benchmarks?.length)
-    blocks.push(`<div class="fig"><h2>Бенчмарки ниши</h2><table style="margin-top:3mm"><tr><th>Показатель</th><th>В нише</th><th>У нас</th></tr>${x.benchmarks.map((q) => `<tr><td>${e(q.metric)}</td><td>${e(q.niche)}</td><td>${e(q.ours || "—")}</td></tr>`).join("")}</table></div>`);
+    blocks.push(`<div class="fig"><h2>${tx("Бенчмарки ниши")}</h2><table style="margin-top:3mm"><tr><th>${tx("Показатель")}</th><th>${tx("В нише")}</th><th>${tx("У нас")}</th></tr>${x.benchmarks.map((q) => `<tr><td>${e(q.metric)}</td><td>${e(q.niche)}</td><td>${e(q.ours || "—")}</td></tr>`).join("")}</table></div>`);
   if (x.content?.length)
-    blocks.push(`<div class="fig" style="break-inside:auto"><h2>Контент-план на 90 дней</h2><div class="gwrap"><table class="cp" style="margin-top:3mm"><tr><th>Неделя</th><th>Тема</th><th>Канал</th><th>Формат</th><th>Призыв</th></tr>${x.content
+    blocks.push(`<div class="fig" style="break-inside:auto"><h2>${tx("Контент-план на 90 дней")}</h2><div class="gwrap"><table class="cp" style="margin-top:3mm"><tr><th>${tx("Неделя")}</th><th>${tx("Тема")}</th><th>${tx("Канал")}</th><th>${tx("Формат")}</th><th>${tx("Призыв")}</th></tr>${x.content
       .map((q) => `<tr><td style="white-space:nowrap">${e(q.week)}</td><td>${e(q.topic)}</td><td>${e(q.channel)}</td><td>${e(q.format)}</td><td>${e(q.cta)}</td></tr>`)
       .join("")}</table></div></div>`);
-  return `<section id="economics" class="pg xp"><div class="cap">Глубокая стратегия</div>${blocks.join("")}</section>`;
+  return `<section id="economics" class="pg xp"><div class="cap">${tx("Глубокая стратегия")}</div>${blocks.join("")}</section>`;
 }
