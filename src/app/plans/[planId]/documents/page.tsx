@@ -15,12 +15,18 @@ import { itemTitle } from "@/method";
 import { THEME_KEYS, THEMES } from "@/lib/export/themes";
 import { DocLinks } from "@/components/DocLinks";
 import { appUrl, mailProvider } from "@/lib/surveys/mail";
+import { i18n } from "@/i18n/server";
+import { makeT, type Lang, type T } from "@/i18n/core";
+import { PLAN } from "@/i18n/dict/plan";
+import { RECORD } from "@/i18n/dict/record";
+import { DOCS } from "@/i18n/dict/docs";
+import { METHOD } from "@/i18n/dict/method";
 
 const FORMATS = [
-  { f: "pdf", t: "PDF" },
-  { f: "docx", t: "Word" },
-  { f: "md", t: "Markdown" },
-  { f: "web", t: "HTML-файл" },
+  { f: "pdf", name: "PDF" },
+  { f: "docx", name: "Word" },
+  { f: "md", name: "Markdown" },
+  { f: "web", name: "HTML-файл" },
 ];
 
 type Doc = typeof schema.documents.$inferSelect;
@@ -31,13 +37,13 @@ function marksIn(m: DocModel) {
   return { unsigned: items.filter((i) => i.status.kind === "unsigned").length, drafts: items.filter((i) => i.status.kind === "unreviewed").length };
 }
 
-const plural = (n: number, one: string, few: string, many: string) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
-
 /** Документ собирается из записей плана: что в плане, то и в документе. Справа оформление, слева результат. */
 export default async function DocumentsPage({ params, searchParams }: PageProps<"/plans/[planId]/documents">) {
   const { planId } = await params;
   const sp = await searchParams;
   const { user, plan, method } = await requirePlan(planId);
+  const { t, tn, lang } = await i18n(DOCS, RECORD, PLAN);
+  const tm = makeT(lang, METHOD);
   const paid = isPaidUser(user);
   const prog = planProgress(method, await planItems(planId), await planClosures(planId));
   const visuals = await db
@@ -57,7 +63,7 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
   const model = shown?.model as DocModel | undefined;
   const open = model ? marksIn(model) : null;
   const shownStage = method.stages.find((s) => s.key === shown?.stageKey);
-  const shownTitle = shownStage ? `${shownStage.title[0]} · ${shownStage.titleRu}` : "Полная стратегия";
+  const shownTitle = shownStage ? `${shownStage.title[0]} · ${tm(shownStage.titleRu)}` : t("Полная стратегия");
   const link = (q: Record<string, string | undefined>) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries({ doc: shown?.id, theme, ...q })) if (v) u.set(k, v);
@@ -65,63 +71,68 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
   };
   return (
     <div>
-      <h1>Документы</h1>
-      <p className="prose-w mt-2">Документ собирается из записей плана. Каждый этап открывается выводом с цифрами, пояснения идут ниже. Неподписанное и черновики попадают в документ с пометкой.</p>
+      <h1>{t("Документы")}</h1>
+      <p className="prose-w mt-2">{t("Документ собирается из записей плана. Каждый этап открывается выводом с цифрами, пояснения идут ниже. Неподписанное и черновики попадают в документ с пометкой.")}</p>
+      {lang !== "ru" && <p className="cap mt-2">{t("Сам документ пока собирается на русском языке.")}</p>}
       <div className="dcg">
         <div className="grid grid-cols-1 gap-5">
           <section className="card card-p">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2>Полная стратегия</h2>
-                <p className="mut mt-1 max-w-xl">Обложка, вся стратегия на одной странице, цифры и дорожная карта, пять этапов с выводами, что дальше и подписи.</p>
+                <h2>{t("Полная стратегия")}</h2>
+                <p className="mut mt-1 max-w-xl">{t("Обложка, вся стратегия на одной странице, цифры и дорожная карта, пять этапов с выводами, что дальше и подписи.")}</p>
               </div>
               <form action={generateDocument.bind(null, planId, "full")}>
-                <Submit pending="Собираю…">{full.length ? "Собрать новую версию" : "Собрать документ"}</Submit>
+                <Submit pending={t("Собираю…")}>{full.length ? t("Собрать новую версию") : t("Собрать документ")}</Submit>
               </form>
             </div>
-            {full.length > 0 ? <Versions planId={planId} list={full} shownId={shown?.id} ready={ready} /> : <p className="empty mt-4">Документа пока нет. Нажмите «Собрать документ»: это бесплатно и занимает меньше минуты.</p>}
+            {full.length > 0 ? <Versions planId={planId} list={full} shownId={shown?.id} ready={ready} t={t} lang={lang} /> : <p className="empty mt-4">{t("Документа пока нет. Нажмите «Собрать документ»: это бесплатно и занимает меньше минуты.")}</p>}
           </section>
 
           {shown && (
             <section id="preview" className="grid grid-cols-1 gap-3 scroll-mt-24">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="cap">Так документ увидит клиент</span>
+                  <span className="cap">{t("Так документ увидит клиент")}</span>
                   <h3 className="mt-0.5">
-                    {shownTitle} · версия {shown.version}
+                    {shownTitle} · {t("версия {n}", { n: shown.version })}
                   </h3>
                 </div>
                 <a href={`/api/plans/${planId}/documents/${shown.id}/html${theme ? `?theme=${theme}` : ""}`} target="_blank" rel="noreferrer" className="btn btn-sm">
-                  Открыть на весь экран
+                  {t("Открыть на весь экран")}
                 </a>
               </div>
-              <div className="seg self-start" role="tablist" aria-label="Стиль документа">
-                {THEMES.map((t) => (
-                  <Link key={t.key} href={link({ theme: t.key })} scroll={false} role="tab" aria-selected={(theme ?? (model?.style?.theme || saved)) === t.key}>
-                    {t.label}
+              <div className="seg self-start" role="tablist" aria-label={t("Стиль документа")}>
+                {THEMES.map((th) => (
+                  <Link key={th.key} href={link({ theme: th.key })} scroll={false} role="tab" aria-selected={(theme ?? (model?.style?.theme || saved)) === th.key}>
+                    {t(th.label)}
                   </Link>
                 ))}
               </div>
-              <iframe key={`${shown.id}${theme ?? ""}`} title="Документ" src={`/api/plans/${planId}/documents/${shown.id}/html${theme ? `?theme=${theme}` : ""}`} className="h-[720px] w-full rounded-xl border border-line-2 bg-panel" />
-              {theme && theme !== (model?.style?.theme || saved) && <p className="cap">Это примерка стиля на готовой версии. Чтобы стиль стал основным, выберите его в оформлении справа и сохраните.</p>}
+              <iframe key={`${shown.id}${theme ?? ""}`} title={t("Документ")} src={`/api/plans/${planId}/documents/${shown.id}/html${theme ? `?theme=${theme}` : ""}`} className="h-[720px] w-full rounded-xl border border-line-2 bg-panel" />
+              {theme && theme !== (model?.style?.theme || saved) && <p className="cap">{t("Это примерка стиля на готовой версии. Чтобы стиль стал основным, выберите его в блоке «Оформление» и сохраните.")}</p>}
               {open && open.unsigned + open.drafts > 0 && (
                 <div className="banner flex-wrap">
                   <i className={`dot ${open.unsigned ? "dot-red" : "dot-yellow"}`} />
                   <span className="min-w-0 flex-1">
-                    В этой версии{" "}
-                    {[open.unsigned ? `${open.unsigned} ${plural(open.unsigned, "неподписанное решение", "неподписанных решения", "неподписанных решений")}` : "", open.drafts ? `${open.drafts} ${plural(open.drafts, "черновик", "черновика", "черновиков")}` : ""].filter(Boolean).join(" и ")}. Клиент увидит эти пометки.
+                    {t("В этой версии {list}. Клиент увидит эти пометки.", {
+                      list: [open.unsigned ? tn(open.unsigned, t("{n} неподписанное решение|{n} неподписанных решения|{n} неподписанных решений")) : "", open.drafts ? tn(open.drafts, t("{n} черновик|{n} черновика|{n} черновиков")) : ""].filter(Boolean).join(t(" и ")),
+                    })}
                   </span>
                   <Link href={`/plans/${planId}/review`} className="btn btn-sm">
-                    Открыть проверку
+                    {t("Открыть проверку")}
                   </Link>
                 </div>
               )}
               {model && model.outstanding.length > 0 && (
                 <details className="card card-p">
-                  <summary className="cursor-pointer text-head">Не закрыто пунктов метода: {model.outstanding.length}</summary>
+                  <summary className="cursor-pointer text-head">{t("Не закрыто пунктов метода: {n}", { n: model.outstanding.length })}</summary>
+                  {lang !== "ru" && <p className="cap mt-2">{t("Список взят из собранного документа, поэтому он на русском.")}</p>}
                   <ul className="lvs !mb-0">
                     {model.outstanding.map((o) => (
-                      <li key={o}>{o}</li>
+                      <li key={o}>
+                        <bdi>{o}</bdi>
+                      </li>
                     ))}
                   </ul>
                 </details>
@@ -146,15 +157,15 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
           )}
 
           <section className="card card-p">
-            <h3>Документы этапов</h3>
-            <p className="mut mt-1">Отдельный документ по одному этапу: вывод этапа на первой странице, пояснения ниже.</p>
+            <h3>{t("Документы этапов")}</h3>
+            <p className="mut mt-1">{t("Отдельный документ по одному этапу: вывод этапа на первой странице, пояснения ниже.")}</p>
             <div className="tb-wrap mt-3">
               <table className="tb tb-stack">
                 <thead>
                   <tr>
-                    <th>Этап</th>
-                    <th>Состояние</th>
-                    <th>Версии</th>
+                    <th>{t("Этап")}</th>
+                    <th>{t("Состояние")}</th>
+                    <th>{t("Версии")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -164,34 +175,34 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
                     return (
                       <tr key={st.stage.key} className={st.unlocked ? "" : "opacity-60"}>
                         <td className="text-head">
-                          {st.stage.title[0]} · {st.stage.titleRu}
+                          <bdi>{st.stage.title[0]}</bdi> · {tm(st.stage.titleRu)}
                         </td>
-                        <td>{st.closure ? `Закрыт: ${st.closure.closedBy}` : st.complete ? "Готов к закрытию" : `Не закрыто уровней: ${st.remaining}`}</td>
+                        <td>{st.closure ? t("Закрыт: {name}", { name: st.closure.closedBy }) : st.complete ? t("Готов к закрытию") : t("Не закрыто уровней: {n}", { n: st.remaining })}</td>
                         <td>
                           {list.length ? (
                             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                               <Link href={link({ doc: list[0].id })} scroll={false} className="link">
-                                версия {list[0].version}
+                                {t("версия {n}", { n: list[0].version })}
                               </Link>
-                              {FORMATS.slice(0, 2).map(({ f, t }) => (
+                              {FORMATS.slice(0, 2).map(({ f, name }) => (
                                 <a key={f} href={`/api/plans/${planId}/documents/${list[0].id}/${f}`} className="link">
-                                  {t}
+                                  {t(name)}
                                 </a>
                               ))}
                             </span>
                           ) : (
-                            <span className="mut">нет</span>
+                            <span className="mut">{t("нет")}</span>
                           )}
                         </td>
                         <td className="n end">
                           {st.unlocked ? (
                             <form action={generateDocument.bind(null, planId, st.stage.key)}>
-                              <Submit className="btn btn-sm" pending="Собираю…">
-                                {list.length ? "Собрать заново" : "Собрать"}
+                              <Submit className="btn btn-sm" pending={t("Собираю…")}>
+                                {list.length ? t("Собрать заново") : t("Собрать")}
                               </Submit>
                             </form>
                           ) : (
-                            <span className="mut">Этап не открыт</span>
+                            <span className="mut">{t("Этап не открыт")}</span>
                           )}
                         </td>
                       </tr>
@@ -204,12 +215,12 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
 
           <section className="card card-p">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h3>Фирменный стиль и визуалы</h3>
-              <span className="cap">{visuals.length ? `Файлов: ${visuals.length}` : "Пока нет"}</span>
+              <h3>{t("Фирменный стиль и визуалы")}</h3>
+              <span className="cap">{visuals.length ? t("Файлов: {n}", { n: visuals.length }) : t("Пока нет")}</span>
             </div>
-            <p className="mut mt-1">Бренд-борды и макеты из уровня «Визуальные концепции». Отклонённые варианты сюда не попадают.</p>
+            <p className="mut mt-1">{t("Бренд-борды и макеты из уровня «Визуальные концепции». Отклонённые варианты сюда не попадают.")}</p>
             {visuals.length === 0 ? (
-              <p className="cap mt-3">Откройте уровень «Визуальные концепции», создайте концепцию и нажмите «Сверстать бренд-борд».</p>
+              <p className="cap mt-3">{t("Откройте уровень «Визуальные концепции», создайте концепцию и нажмите «Сверстать бренд-борд».")}</p>
             ) : (
               <ul className="lvs !mb-0">
                 {visuals.map(({ v, item }) => {
@@ -218,15 +229,15 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
                   return (
                     <li key={v.id} className="flex-wrap">
                       <Link href={`/plans/${planId}/items/${item.id}#visuals`} className="link min-w-48 flex-1">
-                        {visSection ? itemTitle(visSection, item.values) : "Концепция"}
+                        <bdi>{visSection ? itemTitle(visSection, item.values) : t("Концепция")}</bdi>
                         <span className="mut">
                           {" · "}
-                          {v.mime === "text/html" ? "бренд-борд" : "макет"}
-                          {v.verdict === "accepted" ? " · принят" : v.verdict === "base" ? " · основа" : ""}
-                          {v.parentId ? " · после правки" : ""}
+                          {v.mime === "text/html" ? t("бренд-борд") : t("макет")}
+                          {v.verdict === "accepted" ? ` · ${t("принят")}` : v.verdict === "base" ? ` · ${t("основа")}` : ""}
+                          {v.parentId ? ` · ${t("после правки")}` : ""}
                         </span>
                       </Link>
-                      <span className="mut">{fmtDate(v.createdAt)}</span>
+                      <span className="mut">{fmtDate(v.createdAt, lang)}</span>
                       <span className="flex flex-wrap gap-3">
                         {code && (
                           <a href={`${url}?format=png`} className="link">
@@ -234,10 +245,10 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
                           </a>
                         )}
                         <a href={`${url}?download=1`} className="link">
-                          {v.mime === "text/html" ? "HTML" : v.mime === "image/svg+xml" ? "SVG" : "Скачать"}
+                          {v.mime === "text/html" ? "HTML" : v.mime === "image/svg+xml" ? "SVG" : t("Скачать")}
                         </a>
                         <a href={url} className="link" target="_blank" rel="noreferrer">
-                          Открыть
+                          {t("Открыть")}
                         </a>
                       </span>
                     </li>
@@ -250,8 +261,8 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
 
         <aside className="dcg-side !static">
           <div>
-            <h3>Оформление</h3>
-            <p className="mut mt-1">Применяется ко всем документам плана при следующей сборке.</p>
+            <h3>{t("Оформление")}</h3>
+            <p className="mut mt-1">{t("Применяется ко всем документам плана при следующей сборке.")}</p>
           </div>
           <BrandForm action={saveBrand.bind(null, planId)} brand={plan.brand ?? {}} paid={paid} hasBoard={visuals.some(({ v }) => (v.verdict === "accepted" || v.verdict === "base") && !!(v.meta?.palettes?.length || v.meta?.fonts?.length))} logoUrl={plan.brand?.logoKey ? `/api/plans/${planId}/logo?v=${plan.brand.logoKey}` : null} ndaDefault={DEFAULT_NDA} />
         </aside>
@@ -261,15 +272,15 @@ export default async function DocumentsPage({ params, searchParams }: PageProps<
 }
 
 /** Версии документа: какую смотреть, в каком формате скачать */
-function Versions({ planId, list, shownId, ready }: { planId: string; list: Doc[]; shownId?: string; ready?: string }) {
+function Versions({ planId, list, shownId, ready, t, lang }: { planId: string; list: Doc[]; shownId?: string; ready?: string; t: T; lang: Lang }) {
   return (
     <div className="tb-wrap mt-4">
       <table className="tb tb-stack">
         <thead>
           <tr>
-            <th>Версия</th>
-            <th>Собрана</th>
-            <th>Скачать</th>
+            <th>{t("Версия")}</th>
+            <th>{t("Собрана")}</th>
+            <th>{t("Скачать")}</th>
             <th />
           </tr>
         </thead>
@@ -278,16 +289,16 @@ function Versions({ planId, list, shownId, ready }: { planId: string; list: Doc[
             <tr key={d.id}>
               <td className="text-head whitespace-nowrap">
                 <Link href={`/plans/${planId}/documents?doc=${d.id}#preview`} scroll={false} className="link">
-                  Версия {d.version}
+                  {t("Версия {n}", { n: d.version })}
                 </Link>
-                {d.id === ready ? <span className="chip chip-ok ml-2">новая</span> : d.id === shownId ? <span className="mut ml-2">показана ниже</span> : null}
+                {d.id === ready ? <span className="chip chip-ok ms-2">{t("новая")}</span> : d.id === shownId ? <span className="mut ms-2">{t("показана ниже")}</span> : null}
               </td>
-              <td className="whitespace-nowrap">{fmtDate(d.createdAt)}</td>
+              <td className="whitespace-nowrap">{fmtDate(d.createdAt, lang)}</td>
               <td>
                 <span className="flex flex-wrap gap-x-3 gap-y-1">
-                  {FORMATS.map(({ f, t }) => (
+                  {FORMATS.map(({ f, name }) => (
                     <a key={f} href={`/api/plans/${planId}/documents/${d.id}/${f}`} className="link">
-                      {t}
+                      {t(name)}
                     </a>
                   ))}
                 </span>
@@ -295,7 +306,7 @@ function Versions({ planId, list, shownId, ready }: { planId: string; list: Doc[
               <td className="n end">
                 <form action={deleteDocuments.bind(null, planId, [d.id])}>
                   <Submit className="link mut" pending="…">
-                    Удалить
+                    {t("Удалить")}
                   </Submit>
                 </form>
               </td>

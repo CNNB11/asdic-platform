@@ -1,4 +1,7 @@
 import type { StageSummaryData } from "@/db/schema";
+import { makeT, type T } from "@/i18n/core";
+
+const asRu: T = makeT("ru");
 
 /** Пределы длины: вывод читают за минуту, поэтому всё короткое */
 export const SUMMARY_LIMITS = { thesis: 110, takeaway: 320, numValue: 14, numLabel: 44, chartTitle: 70, chartUnit: 16, rowLabel: 40, taskTitle: 90, owner: 40, numbers: 3, rows: 6, tasks: 3 };
@@ -41,18 +44,18 @@ export function summaryFromForm(fd: FormData): StageSummaryData {
 }
 
 /** Чего не хватает, чтобы подписать: тезис и пояснение обязательны, остальное по желанию */
-export function summaryGaps(d: StageSummaryData): string[] {
+export function summaryGaps(d: StageSummaryData, t: T = asRu): string[] {
   const g: string[] = [];
-  if (d.thesis.length < 12) g.push("главный вывод одной фразой");
-  if (d.takeaway.length < 20) g.push("пояснение в одно-два предложения");
+  if (d.thesis.length < 12) g.push(t("главный вывод одной фразой"));
+  if (d.takeaway.length < 20) g.push(t("пояснение в одно-два предложения"));
   return g;
 }
 
 /** Чего нет в выводе из обещанного на странице: «три цифры, график, три задачи» */
-export function summaryMissing(d: StageSummaryData): string[] {
+export function summaryMissing(d: StageSummaryData, t: T = asRu): string[] {
   const m: string[] = [];
-  if (d.numbers.length < 3) m.push(d.numbers.length ? `цифр ${d.numbers.length} из 3` : "нет цифр");
-  if (!d.chart) m.push("нет графика");
-  if (d.tasks.length < 3) m.push(d.tasks.length ? `задач ${d.tasks.length} из 3` : "нет задач");
+  if (d.numbers.length < 3) m.push(d.numbers.length ? t("цифр {n} из 3", { n: d.numbers.length }) : t("нет цифр"));
+  if (!d.chart) m.push(t("нет графика"));
+  if (d.tasks.length < 3) m.push(d.tasks.length ? t("задач {n} из 3", { n: d.tasks.length }) : t("нет задач"));
   return m;
 }

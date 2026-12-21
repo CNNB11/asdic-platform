@@ -10,14 +10,20 @@ import { fmtDate } from "@/components/ui";
 import { canCreateSurvey } from "@/lib/surveys/data";
 import { estimate, fmtCredits, tierOf } from "@/lib/billing/tiers";
 import { PLATFORM_NAME } from "@/lib/platform";
+import { i18n } from "@/i18n/server";
+import { SURVEYS } from "@/i18n/dict/surveys";
 
-export const metadata: Metadata = { title: `Анкеты · ${PLATFORM_NAME}` };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await i18n(SURVEYS);
+  return { title: `${t("Анкеты")} · ${PLATFORM_NAME}` };
+}
 
 const STATUS: Record<string, string> = { draft: "черновик", live: "идёт сбор", closed: "закрыта" };
 
 /** Анкеты: отдельный инструмент, план ASDIC не нужен */
 export default async function SurveysPage() {
   const user = await requireUser();
+  const { t, lang } = await i18n(SURVEYS);
   const list = await db
     .select({
       id: schema.surveys.id,
@@ -38,7 +44,7 @@ export default async function SurveysPage() {
     <>
       <TopBar userName={user.name}>
         <div className="crumbs">
-          <b>Анкеты</b>
+          <b>{t("Анкеты")}</b>
           <span className="mut num">{list.length}</span>
         </div>
       </TopBar>
@@ -46,24 +52,24 @@ export default async function SurveysPage() {
         <section className="grid grid-cols-1 gap-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1>Анкеты</h1>
-              <p className="prose-w mt-2">Вопросы собираются по методу ASDIC™, участники отвечают по ссылке без регистрации. Здесь сводка, графики и тёплые контакты; ответы можно перенести в план.</p>
+              <h1>{t("Анкеты")}</h1>
+              <p className="prose-w mt-2">{t("Вопросы собираются по методу ASDIC™, участники отвечают по ссылке без регистрации. Здесь сводка, графики и тёплые контакты; ответы можно перенести в план.")}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <a href="#templates" className="btn btn-sm">
-                Из шаблона
+                {t("Из шаблона")}
               </a>
               <a href="#new" className="btn btn-primary btn-sm">
-                Новая анкета
+                {t("Новая анкета")}
               </a>
             </div>
           </div>
           {list.length === 0 ? (
             <div className="empty">
-              <b className="text-head">Анкет пока нет</b>
-              <span>Соберите первую по трём вводным или возьмите шаблон ниже.</span>
+              <b className="text-head">{t("Анкет пока нет")}</b>
+              <span>{t("Соберите первую по трём вводным или возьмите шаблон ниже.")}</span>
               <Link href="/demo/anketa" className="link">
-                Посмотреть пример с готовыми результатами
+                {t("Посмотреть пример с готовыми результатами")}
               </Link>
             </div>
           ) : (
@@ -71,26 +77,26 @@ export default async function SurveysPage() {
               <table className="tb tb-stack">
                 <thead>
                   <tr>
-                    <th>Анкета</th>
-                    <th>Состояние</th>
-                    <th className="n">Ответы</th>
-                    <th className="n">Изменена</th>
+                    <th>{t("Анкета")}</th>
+                    <th>{t("Состояние")}</th>
+                    <th className="n">{t("Ответы")}</th>
+                    <th className="n">{t("Изменена")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.map((s) => (
                     <tr key={s.id}>
                       <td>
-                        <Link href={s.status === "draft" ? `/surveys/${s.id}` : `/surveys/${s.id}/results`} className="text-head hover:underline">
+                        <Link href={s.status === "draft" ? `/surveys/${s.id}` : `/surveys/${s.id}/results`} className="text-head hover:underline" dir="auto">
                           {s.title}
                         </Link>
-                        <div className="mut text-[13.5px]">{[s.kind === "brief" ? "Бриф заказчика" : "Опрос покупателей", s.client.slice(0, 60)].filter(Boolean).join(" · ")}</div>
+                        <div className="mut text-[13.5px]" dir="auto">{[s.kind === "brief" ? t("Бриф заказчика") : t("Опрос покупателей"), s.client.slice(0, 60)].filter(Boolean).join(" · ")}</div>
                       </td>
                       <td>
-                        <span className={`chip ${s.status === "live" ? "chip-ok" : ""}`}>{STATUS[s.status]}</span>
+                        <span className={`chip ${s.status === "live" ? "chip-ok" : ""}`}>{t(STATUS[s.status])}</span>
                       </td>
-                      <td className={`n ${s.done ? "" : "mut"}`} data-l="Ответы">{s.status === "draft" ? "не отправлена" : s.invited ? `${s.done} из ${s.invited}` : s.done}</td>
-                      <td className="n mut">{fmtDate(s.updatedAt)}</td>
+                      <td className={`n ${s.done ? "" : "mut"}`} data-l={t("Ответы")}>{s.status === "draft" ? t("не отправлена") : s.invited ? t("{a} из {b}", { a: s.done, b: s.invited }) : s.done}</td>
+                      <td className="n mut">{fmtDate(s.updatedAt, lang)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -99,16 +105,16 @@ export default async function SurveysPage() {
           )}
         </section>
         <section className="grid grid-cols-1 gap-4" id="new">
-          <h2>Новая анкета</h2>
+          <h2>{t("Новая анкета")}</h2>
           {can ? (
-            <NewSurveyForm action={createSurvey} cost={fmtCredits(estimate("survey_build"))} />
+            <NewSurveyForm action={createSurvey} cost={lang === "ru" ? fmtCredits(estimate("survey_build")) : t("{n} кр.", { n: estimate("survey_build") })} />
           ) : (
             <p className="banner">
               <span>
-                На тарифе «{tierOf(user.tier).name}» анкет может быть не больше {tierOf(user.tier).maxSurveys}. Удалите старую или смените тариф.
+                {t("На тарифе «{tier}» анкет может быть не больше {n}. Удалите старую или смените тариф.", { tier: t(tierOf(user.tier).name), n: tierOf(user.tier).maxSurveys ?? 0 })}
               </span>
               <Link href="/billing" className="btn btn-sm">
-                Тарифы
+                {t("Тарифы")}
               </Link>
             </p>
           )}

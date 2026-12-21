@@ -18,12 +18,19 @@ import { Submit } from "@/components/Submit";
 import { capabilities } from "@/lib/ai/provider";
 import { wallet } from "@/lib/billing/credits";
 import { draftKind, estimate } from "@/lib/billing/tiers";
+import { i18n } from "@/i18n/server";
+import { inPhrase, makeT } from "@/i18n/core";
+import { CABINET } from "@/i18n/dict/cabinet";
+import { PLAN } from "@/i18n/dict/plan";
+import { METHOD } from "@/i18n/dict/method";
 
 
 export default async function StagePage({ params, searchParams }: PageProps<"/plans/[planId]/[stageKey]">) {
   const { planId, stageKey } = await params;
   const sp = await searchParams;
   const { user, plan, method } = await requirePlan(planId);
+  const { t, lang } = await i18n(CABINET, PLAN);
+  const tm = makeT(lang, METHOD);
   const raw = await planItems(planId);
   const { items } = await withChecks(method, raw);
   const prog = planProgress(method, items, await planClosures(planId));
@@ -52,55 +59,55 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
   const firstKey = firstRun ? st.sections.find((s) => s.section.mode !== "red")?.section.key : undefined;
   const sum = (await planSummaries(planId)).find((x) => x.stageKey === stageKey);
   const sumSigned = sum?.status === "signed";
-  const price = (red: boolean, web: boolean) => `${estimate(draftKind(red, web))} кр.`;
+  const price = (red: boolean, web: boolean) => t("{n} кр.", { n: estimate(draftKind(red, web)) });
 
   return (
     <div className="grid gap-8">
-      {sp.added && <p className="note-ok">Добавлено записей: {String(sp.added)}. Они сделаны ИИ, поэтому проверьте их, прежде чем идти дальше.</p>}
+      {sp.added && <p className="note-ok">{t("Добавлено записей: {n}. Они сделаны ИИ, поэтому проверьте их, прежде чем идти дальше.", { n: String(sp.added) })}</p>}
       <div className="stg">
         <section className="min-w-0">
           <div className="lbl">
-            Этап {LETTER} · {idx + 1} из {method.stages.length} · {stage.frame}
+            {t("Этап {l} · {i} из {n}", { l: LETTER, i: idx + 1, n: method.stages.length })} · {tm(stage.frame)}
           </div>
-          <h1 className="mt-2">{stage.titleRu ?? stage.title}</h1>
-          <p className="mt-2 max-w-[60ch] text-[19px] leading-[1.4]">{stage.question}</p>
+          <h1 className="mt-2">{tm(stage.titleRu ?? stage.title)}</h1>
+          <p className="mt-2 max-w-[60ch] text-[19px] leading-[1.4]">{tm(stage.question)}</p>
           <details className="mt-3">
-            <summary className="link cursor-pointer text-[14.5px]">Что делает ИИ и что решает человек</summary>
-            <p className="prose-w mut mt-3">{stage.description}</p>
+            <summary className="link cursor-pointer text-[14.5px]">{t("Что делает ИИ и что решает человек")}</summary>
+            <p className="prose-w mut mt-3">{tm(stage.description)}</p>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               <div className="card p-4">
-                <div className="lbl">ИИ</div>
-                <p className="mt-1.5">{stage.aiRole}</p>
+                <div className="lbl">{t("ИИ")}</div>
+                <p className="mt-1.5">{tm(stage.aiRole)}</p>
               </div>
               <div className="card p-4">
                 <div className="lbl flex items-center gap-2">
-                  <ModeDot mode="red" /> Человек
+                  <ModeDot mode="red" t={t} /> {t("Человек")}
                 </div>
-                <p className="mt-1.5">{stage.humanRole}</p>
+                <p className="mt-1.5">{tm(stage.humanRole)}</p>
               </div>
             </div>
-            {stage.errorCost && <p className="cap mt-3">Цена ошибки: {stage.errorCost}</p>}
+            {stage.errorCost && <p className="cap mt-3">{t("Цена ошибки: {text}", { text: tm(stage.errorCost) })}</p>}
           </details>
           {gaps.length > 0 && st.unlocked && (
             <Link href={`${base}/profile`} className="note-warn mt-4 hover:border-head">
-              Сначала профиль компании: {gaps.map((g) => g.label.toLowerCase()).join(", ")}. Без него ИИ не делает черновики, чтобы не додумывать.
+              {t("Сначала профиль компании: {list}. Без него ИИ не делает черновики, чтобы не додумывать.", { list: gaps.map((g) => inPhrase(lang, t(g.label))).join(", ") })}
             </Link>
           )}
           {firstRun && (
             <div className="banner mt-4 flex-wrap">
               <span className="min-w-0 flex-[1_1_240px]">
                 {sourcesCount === 0
-                  ? "Материалов в плане пока нет. С ними ИИ приводит цитату к каждому выводу, без них пишет только предположения."
-                  : `Материалы есть: ${sourcesCount}. Начните с первого уровня: ИИ подготовит черновик, вы его проверите и примете.`}
+                  ? t("Материалов в плане пока нет. С ними ИИ приводит цитату к каждому выводу, без них пишет только предположения.")
+                  : t("Материалы есть: {n}. Начните с первого уровня: ИИ подготовит черновик, вы его проверите и примете.", { n: sourcesCount })}
               </span>
               {sourcesCount === 0 && (
                 <Link href={`${base}/sources`} className="btn btn-sm">
-                  Добавить материалы
+                  {t("Добавить материалы")}
                 </Link>
               )}
             </div>
           )}
-          {!st.unlocked && <p className="note-warn mt-4">Этап откроется, когда будет закрыт предыдущий. Пока его можно только посмотреть.</p>}
+          {!st.unlocked && <p className="note-warn mt-4">{t("Этап откроется, когда будет закрыт предыдущий. Пока его можно только посмотреть.")}</p>}
 
           <div className="mt-6">
             {st.sections.map((s) => {
@@ -111,40 +118,40 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
               const waits = st.unlocked && !st.closure && !s.complete;
               const state = s.complete
                 ? optional
-                  ? { cls: "", text: "Необязательно" }
-                  : { cls: "chip-ok", text: red ? "Подписано" : sec.mode === "green" ? "ИИ сделал сам" : "Принято" }
+                  ? { cls: "", text: t("Необязательно") }
+                  : { cls: "chip-ok", text: red ? t("Подписано") : sec.mode === "green" ? t("ИИ сделал сам") : t("Принято") }
                 : !st.unlocked
-                  ? { cls: "", text: "Впереди" }
+                  ? { cls: "", text: t("Впереди") }
                   : pending.length > 0
-                    ? { cls: "chip-draft", text: red ? "Варианты ИИ готовы" : "Черновик ИИ" }
+                    ? { cls: "chip-draft", text: red ? t("Варианты ИИ готовы") : t("Черновик ИИ") }
                     : s.unreviewed > 0
-                      ? { cls: "chip-draft", text: `Ждут проверки: ${s.unreviewed}` }
+                      ? { cls: "chip-draft", text: t("Ждут проверки: {n}", { n: s.unreviewed }) }
                       : s.blocked > 0
-                        ? { cls: "chip-draft", text: `Открытые проверки: ${s.blocked}` }
+                        ? { cls: "chip-draft", text: t("Открытые проверки: {n}", { n: s.blocked }) }
                         : red
-                          ? { cls: "chip-wait", text: s.items.length ? "Ждёт вашей подписи" : "Ждёт вашего решения" }
+                          ? { cls: "chip-wait", text: s.items.length ? t("Ждёт вашей подписи") : t("Ждёт вашего решения") }
                           : s.items.length === 0
-                            ? { cls: "", text: "Пусто" }
-                            : { cls: "", text: `Нужно ещё: ${s.needed}` };
+                            ? { cls: "", text: t("Пусто") }
+                            : { cls: "", text: t("Нужно ещё: {n}", { n: s.needed }) };
               const openNow = waits && (red || pending.length > 0 || s.unreviewed > 0 || s.blocked > 0 || sp.open === sec.key || firstKey === sec.key);
               return (
                 <details key={sec.key} id={sec.key} className={`lv ${red && waits ? "lv-red" : ""} ${st.unlocked ? "" : "lv-ahead"}`} open={openNow || undefined}>
                   <summary>
-                    <span className={`dot dot-${sec.mode} ${s.complete ? "is-done" : ""}`} title={MODE_LABEL[sec.mode]} />
+                    <span className={`dot dot-${sec.mode} ${s.complete ? "is-done" : ""}`} title={t(MODE_LABEL[sec.mode])} />
                     <span className="min-w-0">
-                      {sec.title}
-                      {waits && red && pending.length > 0 && <small>ИИ подготовил варианты и не выбирает</small>}
+                      {tm(sec.title)}
+                      {waits && red && pending.length > 0 && <small>{t("ИИ подготовил варианты и не выбирает")}</small>}
                     </span>
                     <span className={`chip ${state.cls}`}>{state.text}</span>
                   </summary>
                   <div className="lv-body">
-                    <p className="prose-w">{sec.description}</p>
+                    <p className="prose-w">{tm(sec.description)}</p>
                     {s.reqs.length > 0 && (
                       <ul className="grid gap-1 text-[14px]">
                         {s.reqs.map((r) => (
                           <li key={r.label} className="flex items-center gap-2">
                             <span className={`dot ${r.ok ? "dot-done" : ""}`} style={r.ok ? undefined : { border: "1.5px solid var(--line-2)", borderRadius: 3 }} />
-                            {r.label}
+                            {tm(r.label)}
                             <span className="num dim">
                               {r.have}/{r.min}
                             </span>
@@ -156,15 +163,15 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
                       <ul className="lv-items">
                         {s.items.map((it) => (
                           <li key={it.id}>
-                            <Link href={`${base}/items/${it.id}`} className="link min-w-0 truncate">
+                            <Link href={`${base}/items/${it.id}`} className="link min-w-0 truncate" dir="auto">
                               {itemTitle(sec, it.values)}
                             </Link>
                             <span className="flex shrink-0 items-center gap-2">
                               {sec.fields.some((f) => f.key === "need") && it.values.need ? (
-                                <span className={`chip ${it.values.need === "skip" ? "line-through" : it.values.need === "need" ? "text-head" : ""}`}>{displayValue(sec, "need", it.values.need)}</span>
+                                <span className={`chip ${it.values.need === "skip" ? "line-through" : it.values.need === "need" ? "text-head" : ""}`}>{tm(displayValue(sec, "need", it.values.need))}</span>
                               ) : null}
-                              {it.openChecks > 0 && <span className="chip chip-draft">проверок: {it.openChecks}</span>}
-                              <ItemBadge red={red} status={it.reviewStatus} />
+                              {it.openChecks > 0 && <span className="chip chip-draft">{t("проверок: {n}", { n: it.openChecks })}</span>}
+                              <ItemBadge red={red} status={it.reviewStatus} t={t} />
                             </span>
                           </li>
                         ))}
@@ -174,7 +181,7 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
                       <div className="flex flex-wrap gap-2">
                         {pending.map((o) => (
                           <Link key={o.id} href={`${base}/ops/${o.id}`} className={`btn btn-sm ${red ? "btn-red" : "btn-primary btn-plain"}`}>
-                            {OP_LABEL[o.kind]}: {red ? "открыть решение" : "проверить черновик"}
+                            {t(OP_LABEL[o.kind])}: {red ? t("открыть решение") : t("проверить черновик")}
                           </Link>
                         ))}
                       </div>
@@ -184,37 +191,37 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
                         {red ? (
                           <>
                             <Link href={`${base}/s/${sec.key}/new`} className="btn btn-red">
-                              Записать решение
+                              {t("Записать решение")}
                             </Link>
                             <Link href={`${base}/s/${sec.key}/ai`} className="btn">
-                              Варианты от ИИ <small>{price(true, false)}</small>
+                              {t("Варианты от ИИ")} <small>{price(true, false)}</small>
                             </Link>
                             {webSearch && (
                               <Link href={`${base}/s/${sec.key}/ai?web=1`} className="btn">
-                                С поиском в сети <small>{price(true, true)}</small>
+                                {t("С поиском в сети")} <small>{price(true, true)}</small>
                               </Link>
                             )}
                           </>
                         ) : (
                           <>
                             <Link href={`${base}/s/${sec.key}/ai`} className="btn">
-                              {sec.ai?.cta ?? "Собрать с ИИ"} <small>{price(false, false)}</small>
+                              {sec.ai?.cta ? tm(sec.ai.cta) : t("Собрать с ИИ")} <small>{price(false, false)}</small>
                             </Link>
                             {webSearch && !sec.ai?.approvedOnly && (
                               <Link href={`${base}/s/${sec.key}/ai?web=1`} className="btn">
-                                С поиском в сети <small>{price(false, true)}</small>
+                                {t("С поиском в сети")} <small>{price(false, true)}</small>
                               </Link>
                             )}
                             {(sec.manualVariants ?? [{ label: "Сделаю сам", preset: {} }]).map((v) => (
                               <Link key={v.label} href={`${base}/s/${sec.key}/new?${new URLSearchParams(v.preset)}`} className="btn">
-                                {v.label} <small>0</small>
+                                {tm(v.label)} <small>0</small>
                               </Link>
                             ))}
                           </>
                         )}
                       </div>
                     )}
-                    {red && st.unlocked && <p className="text-[14px]">ИИ может предложить варианты, но не выбирает. Решение подписываете вы.</p>}
+                    {red && st.unlocked && <p className="text-[14px]">{t("ИИ может предложить варианты, но не выбирает. Решение подписываете вы.")}</p>}
                   </div>
                 </details>
               );
@@ -224,9 +231,9 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
 
         <aside className="grid content-start gap-3.5">
           <div className="card card-p">
-            <div className="lbl">Этап</div>
+            <div className="lbl">{t("Этап")}</div>
             <h2 className="mt-2">
-              Принято {stTally.done} из {stTally.total}
+              {t("Принято {done} из {total}", { done: stTally.done, total: stTally.total })}
             </h2>
             <div className="ln" style={{ ["--v" as string]: `${Math.round(stTally.share * 100)}%` }}>
               <i />
@@ -239,44 +246,46 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
             <div className="kv mt-3.5">
               <div>
                 <span>
-                  <ModeDot mode="red" />
-                  Решаете вы
+                  <ModeDot mode="red" t={t} />
+                  {t("Решаете вы")}
                 </span>
                 <b>{st.color.red}</b>
               </div>
               <div>
                 <span>
-                  <ModeDot mode="yellow" />
-                  Проверяете
+                  <ModeDot mode="yellow" t={t} />
+                  {t("Проверяете")}
                 </span>
                 <b>{st.color.yellow}</b>
               </div>
               <div>
                 <span>
-                  <ModeDot mode="green" />
-                  ИИ сам
+                  <ModeDot mode="green" t={t} />
+                  {t("ИИ сам")}
                 </span>
                 <b>{st.color.green}</b>
               </div>
             </div>
           </div>
           <div className="card card-p">
-            <div className="lbl">Кредиты</div>
-            <h2 className="num mt-2">{w.unlimited ? "без лимита" : Math.max(0, w.total)}</h2>
-            <p className="mut mt-1 text-[14.5px]">Цена написана на каждой кнопке ИИ. Кредиты списываются только при успехе.</p>
+            <div className="lbl">{t("Кредиты")}</div>
+            <h2 className="num mt-2">{w.unlimited ? t("без лимита") : Math.max(0, w.total)}</h2>
+            <p className="mut mt-1 text-[14.5px]">{t("Цена написана на каждой кнопке ИИ. Кредиты списываются только при успехе.")}</p>
           </div>
           <div className="card card-p">
-            <div className="lbl">На чём основано</div>
+            <div className="lbl">{t("На чём основано")}</div>
             <div className="kv mt-3">
               <div>
-                Источники плана<b>{sourcesCount}</b>
+                {t("Источники плана")}
+                <b>{sourcesCount}</b>
               </div>
               <div>
-                Профиль компании<b>{gaps.length ? "не заполнен" : "заполнен"}</b>
+                {t("Профиль компании")}
+                <b>{gaps.length ? t("не заполнен") : t("заполнен")}</b>
               </div>
             </div>
             <Link href={`${base}/sources`} className="link mt-3 inline-block text-[14.5px]">
-              Открыть источники
+              {t("Открыть источники")}
             </Link>
           </div>
         </aside>
@@ -286,24 +295,24 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <i className={`dot dot-red ${sumSigned ? "is-done" : ""}`} aria-hidden="true" />
-              <span className={sum && !sumSigned ? "draft-lb" : "lbl"}>Вывод этапа · {sumSigned ? "подписан" : sum ? (sum.origin === "ai" ? "черновик ИИ, ждёт подписи" : "черновик, ждёт подписи") : "пока нет"}</span>
+              <span className={sum && !sumSigned ? "draft-lb" : "lbl"}>{t("Вывод этапа")} · {sumSigned ? t("подписан") : sum ? (sum.origin === "ai" ? t("черновик ИИ, ждёт подписи") : t("черновик, ждёт подписи")) : t("пока нет")}</span>
             </div>
             <Link href={`${base}/${stageKey}/summary`} className={sumSigned ? "btn btn-ghost btn-sm" : sum ? "btn btn-red btn-sm" : "btn btn-sm"}>
-              {sumSigned ? "Открыть" : sum ? "Проверить и подписать" : "Написать вывод"}
+              {sumSigned ? t("Открыть") : sum ? t("Проверить и подписать") : t("Написать вывод")}
             </Link>
           </div>
           {sum ? (
             <div className="mt-5">
-              <SummaryView d={sum.data} compact />
+              <SummaryView d={sum.data} compact t={t} lang={lang} />
             </div>
           ) : (
             <p className="prose-w mt-3">
-              Первая страница этапа в документе: один вывод, три цифры, один график и три задачи. Напишите её сами или возьмите черновик ИИ по проверенным записям за {estimate("stage_summary")} кр. В документ попадает только подписанный вывод.
+              {t("Первая страница этапа в документе: один вывод, три цифры, один график и три задачи. Напишите её сами или возьмите черновик ИИ по проверенным записям за {n} кр. В документ попадает только подписанный вывод.", { n: estimate("stage_summary") })}
             </p>
           )}
           {sumSigned && sum && (
             <p className="cap mt-4">
-              Подписал(а) {sum.signedBy}, {fmtDate(sum.signedAt)}.
+              {t("Подписал(а) {name}, {date}.", { name: sum.signedBy ?? "", date: fmtDate(sum.signedAt, lang) })}
             </p>
           )}
         </section>
@@ -311,37 +320,37 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
       {chk && st.unlocked && (
         <section id="check" className={`card grid max-w-4xl gap-3 p-6 ${chk.redOpen ? "border-red/60" : ""}`}>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h3>Проверка фактов и противоречий</h3>
-            {chk.op && <span className="cap">последняя: {fmtDate(chk.op.createdAt)}</span>}
+            <h3>{t("Проверка фактов и противоречий")}</h3>
+            {chk.op && <span className="cap">{t("последняя: {date}", { date: fmtDate(chk.op.createdAt, lang) })}</span>}
           </div>
           <p className="prose-w">
-            Перед итогом этапа ИИ сверяет записи между собой и с профилем компании, проверяет, что каждое утверждение следует из своей цитаты, а цитата есть на странице источника. Серьёзные вопросы решает и подписывает человек.
+            {t("Перед итогом этапа ИИ сверяет записи между собой и с профилем компании, проверяет, что каждое утверждение следует из своей цитаты, а цитата есть на странице источника. Серьёзные вопросы решает и подписывает человек.")}
           </p>
           <p className="text-head">
-            {STAGE_CHECK_TEXT[chk.state]}
-            {chk.state === "open" && ` Открыто: ${chk.open}${chk.redOpen ? `, из них красных: ${chk.redOpen}` : ""}.`}
-            {chk.state === "stale" && ` Изменено записей: ${chk.changed}.`}
+            {t(STAGE_CHECK_TEXT[chk.state])}
+            {chk.state === "open" && " " + (chk.redOpen ? t("Открыто: {n}, из них красных: {r}.", { n: chk.open, r: chk.redOpen }) : t("Открыто: {n}.", { n: chk.open }))}
+            {chk.state === "stale" && " " + t("Изменено записей: {n}.", { n: chk.changed })}
           </p>
           {pages && (
             <p className="cap">
-              Цитаты на страницах: найдено {pages[0]}, не найдено {pages[1]}, страница не открылась {pages[2]}.
+              {t("Цитаты на страницах: найдено {a}, не найдено {b}, страница не открылась {c}.", { a: pages[0], b: pages[1], c: pages[2] })}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
             {chk.op && chk.state !== "none" && (
               <Link href={`${base}/check?op=${chk.op.id}`} className={chk.redOpen ? "btn btn-red" : "btn"}>
-                {chk.redOpen ? "Решить красные вопросы" : "Открыть результат"}
+                {chk.redOpen ? t("Решить красные вопросы") : t("Открыть результат")}
               </Link>
             )}
             <form action={startStageCheck.bind(null, planId, stageKey)}>
-              <Submit className={chk.state === "ok" || chk.state === "open" ? "btn btn-ghost" : "btn btn-primary"} pending="Проверяю…">
-                {chk.state === "none" ? "Проверить этап" : "Проверить заново"}
+              <Submit className={chk.state === "ok" || chk.state === "open" ? "btn btn-ghost" : "btn btn-primary"} pending={t("Проверяю…")}>
+                {chk.state === "none" ? t("Проверить этап") : t("Проверить заново")}
               </Submit>
-              <PendingNote text="Сначала сверяю цитаты со страницами, потом ИИ читает этап. Около минуты." />
+              <PendingNote text={t("Сначала сверяю цитаты со страницами, потом ИИ читает этап. Около минуты.")} />
             </form>
             <form action={recheckPages.bind(null, planId, stageKey)}>
-              <Submit className="btn btn-ghost" pending="Открываю страницы…">
-                Перепроверить ссылки
+              <Submit className="btn btn-ghost" pending={t("Открываю страницы…")}>
+                {t("Перепроверить ссылки")}
               </Submit>
             </form>
           </div>
@@ -353,26 +362,26 @@ export default async function StagePage({ params, searchParams }: PageProps<"/pl
           {st.closure ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p>
-                Этап закрыл(а) <span className="text-head">{st.closure.closedBy}</span>, {fmtDate(st.closure.createdAt)}.
+                {t("Этап закрыл(а) {name}, {date}.", { name: st.closure.closedBy, date: fmtDate(st.closure.createdAt, lang) })}
               </p>
               <form action={reopenStage.bind(null, planId, stageKey)}>
-                <button className="btn btn-ghost">Открыть этап снова</button>
+                <button className="btn btn-ghost">{t("Открыть этап снова")}</button>
               </form>
             </div>
           ) : canClose ? (
             <form action={closeStage.bind(null, planId, stageKey)} className="grid gap-3">
-              <h3>Закрыть этап «{stage.titleRu ?? stage.title}»</h3>
-              <p className="prose-w">Все уровни выполнены. Переход к следующему этапу делает человек: закрывая этап, вы подтверждаете, что выводы проверены и на них можно опираться.</p>
-              <textarea name="note" className="field" rows={2} placeholder="Комментарий к закрытию (необязательно)" />
+              <h3>{t("Закрыть этап «{title}»", { title: tm(stage.titleRu ?? stage.title) })}</h3>
+              <p className="prose-w">{t("Все уровни выполнены. Переход к следующему этапу делает человек: закрывая этап, вы подтверждаете, что выводы проверены и на них можно опираться.")}</p>
+              <textarea name="note" className="field" rows={2} placeholder={t("Комментарий к закрытию (необязательно)")} />
               <div>
-                <Submit className="btn btn-red">Закрыть этап и перейти дальше</Submit>
+                <Submit className="btn btn-red">{t("Закрыть этап и перейти дальше")}</Submit>
               </div>
             </form>
           ) : (
             <p className="cap">
               {st.complete && chk
-                ? "Уровни выполнены. Осталось пройти проверку фактов и противоречий: запустите её выше и решите все вопросы."
-                : "Этап можно будет закрыть, когда все уровни будут выполнены: требования закрыты, записи ИИ утверждены, обязательные проверки решены, красные решения подписаны."}
+                ? t("Уровни выполнены. Осталось пройти проверку фактов и противоречий: запустите её выше и решите все вопросы.")
+                : t("Этап можно будет закрыть, когда все уровни будут выполнены: требования закрыты, записи ИИ утверждены, обязательные проверки решены, красные решения подписаны.")}
             </p>
           )}
         </section>

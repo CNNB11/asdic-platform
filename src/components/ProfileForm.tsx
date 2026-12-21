@@ -2,6 +2,8 @@
 import { useActionState } from "react";
 import type { FormState } from "@/app/actions";
 import { Submit } from "./Submit";
+import { useI18n } from "@/i18n/client";
+import { INPUTS } from "@/i18n/dict/inputs";
 
 export interface ProfileFieldView {
   key: string;
@@ -33,6 +35,7 @@ export function ProfileForm({
   back?: string;
 }) {
   const [state, act] = useActionState(action, undefined);
+  const { t } = useI18n(INPUTS);
   const req = fields.filter((f) => f.required);
   const gaps = req.filter((f) => f.value.trim().length < 3);
   const filled = req.length - gaps.length;
@@ -43,25 +46,25 @@ export function ProfileForm({
       {back && <input type="hidden" name="back" value={back} />}
       <div className="grid grid-cols-1 content-start gap-4">
         <section className="card card-p grid grid-cols-1 gap-4">
-          <h3>План</h3>
+          <h3>{t("План")}</h3>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="grid gap-1.5">
-              <span className="text-head">Название плана</span>
-              <input name="title" defaultValue={title} className="field" required />
+              <span className="text-head">{t("Название плана")}</span>
+              <input name="title" defaultValue={title} className="field" dir="auto" required />
             </label>
             <label className="grid gap-1.5">
               <span className="text-head">
-                Клиент <span className="cap">· по желанию</span>
+                {t("Клиент")} <span className="cap">· {t("по желанию")}</span>
               </span>
-              <input name="client" defaultValue={client} className="field" maxLength={120} placeholder="Для кого этот план" />
+              <input name="client" defaultValue={client} className="field" maxLength={120} placeholder={t("Для кого этот план")} dir="auto" />
             </label>
           </div>
         </section>
         {groups.map((g) => (
           <section key={g.title} className="card card-p grid grid-cols-1 gap-4">
             <div>
-              <h3>{g.title}</h3>
-              {g.note && <p className="cap mt-1">{g.note}</p>}
+              <h3>{t(g.title)}</h3>
+              {g.note && <p className="cap mt-1">{t(g.note)}</p>}
             </div>
             {g.list.map((f) => {
               const empty = f.required && f.value.trim().length < 3;
@@ -69,10 +72,10 @@ export function ProfileForm({
                 <label key={f.key} className="grid gap-1.5">
                   <span className="flex flex-wrap items-center gap-x-2 text-head">
                     {f.label}
-                    {f.required ? empty ? <span className="chip chip-draft">нужно заполнить</span> : <span className="cap">· обязательно</span> : null}
+                    {f.required ? empty ? <span className="chip chip-draft">{t("нужно заполнить")}</span> : <span className="cap">· {t("обязательно")}</span> : null}
                   </span>
                   <span className="cap">{f.help}</span>
-                  {(f.rows ?? 2) > 1 ? <textarea name={f.key} defaultValue={f.value} rows={f.rows ?? 2} className="field" /> : <input name={f.key} defaultValue={f.value} className="field" />}
+                  {(f.rows ?? 2) > 1 ? <textarea name={f.key} defaultValue={f.value} rows={f.rows ?? 2} className="field" dir="auto" /> : <input name={f.key} defaultValue={f.value} className="field" dir="auto" />}
                 </label>
               );
             })}
@@ -81,9 +84,9 @@ export function ProfileForm({
       </div>
       <aside className="dcg-side grid grid-cols-1 content-start gap-4">
         <div className="card card-p">
-          <span className="lbl">Обязательные поля</span>
+          <span className="lbl">{t("Обязательные поля")}</span>
           <b className="kpi mt-2 text-head">
-            {filled} из {req.length}
+            {t("{n} из {total}", { n: filled, total: req.length })}
           </b>
           <div className="ln" style={{ "--v": `${req.length ? Math.round((filled / req.length) * 100) : 0}%` } as React.CSSProperties}>
             <i />
@@ -98,14 +101,14 @@ export function ProfileForm({
               ))}
             </ul>
           ) : (
-            <p className="cap">ИИ может работать без догадок.</p>
+            <p className="cap">{t("ИИ может работать без догадок.")}</p>
           )}
         </div>
         <div className="card card-p grid grid-cols-1 gap-3">
           {state?.error && <p className={`${state.ok ? "note-warn" : "note-err"}`}>{state.error}</p>}
-          {state?.ok && !state.error && <p className="note-ok">Сохранено. ИИ будет опираться на этот профиль.</p>}
-          <Submit className="btn btn-primary btn-plain w-full">Сохранить профиль</Submit>
-          <p className="cap">Сохранение бесплатно. Кредиты списываются только за шаги ИИ.</p>
+          {state?.ok && !state.error && <p className="note-ok">{t("Сохранено. ИИ будет опираться на этот профиль.")}</p>}
+          <Submit className="btn btn-primary btn-plain w-full">{t("Сохранить профиль")}</Submit>
+          <p className="cap">{t("Сохранение бесплатно. Кредиты списываются только за шаги ИИ.")}</p>
         </div>
       </aside>
     </form>

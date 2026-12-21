@@ -1,9 +1,11 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/app/actions";
 import type { PlanBrand } from "@/db/schema";
 import { ErrorNote } from "./ui";
-import { Submit } from "./Submit";
+import { keepForm } from "./keepForm";
+import { useI18n } from "@/i18n/client";
+import { BRAND } from "@/i18n/dict/brand";
 import { ACCENT_RAMP, guardAccent, luminance, themeOf, THEMES } from "@/lib/export/themes";
 
 type Tone = "dark" | "light" | "color";
@@ -58,7 +60,18 @@ async function cleanLogo(file: File): Promise<{ file: File; tone: Tone; url: str
 
 /** Оформление документа: стиль, акцент, логотип, данные обложки, гриф и знак метода */
 export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }: { action: (s: FormState, fd: FormData) => Promise<FormState>; brand: PlanBrand; paid: boolean; logoUrl: string | null; ndaDefault: string; hasBoard: boolean }) {
-  const [state, act] = useActionState(action, undefined);
+  const { t } = useI18n(BRAND);
+  const [state, act, pending] = useActionState(action, undefined);
+  const form = useRef<HTMLFormElement>(null);
+  // Форма уходит через keepForm: React её не очищает, поэтому выбранный стиль и набранный текст остаются и после ошибки, и после сохранения.
+  // Файл логотипа и галочку «Убрать логотип» после удачного сохранения снимаем сами, чтобы следующее сохранение их не повторило.
+  useEffect(() => {
+    if (!state?.ok || !form.current) return;
+    const file = form.current.elements.namedItem("logo");
+    if (file instanceof HTMLInputElement) file.value = "";
+    const remove = form.current.elements.namedItem("removeLogo");
+    if (remove instanceof HTMLInputElement) remove.checked = false;
+  }, [state]);
   const [theme, setTheme] = useState(brand.theme ?? "minimal");
   const [own, setOwn] = useState(!!brand.accent);
   const [accent, setAccent] = useState(brand.accent ?? ACCENT_RAMP[6].hex);
@@ -69,10 +82,10 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
   const [nda, setNda] = useState(brand.confidential ?? true);
   const [company, setCompany] = useState(brand.companyName ?? "");
 
-  const t = themeOf(theme);
-  const safe = guardAccent(accent, t.paper);
-  const ink = own ? safe : guardAccent(t.accent, t.paper);
-  const cover = own ? { bg: safe, fg: "#FFFFFF", title: "#FFFFFF" } : { bg: t.cover, fg: t.coverInk, title: t.coverTitle };
+  const th = themeOf(theme);
+  const safe = guardAccent(accent, th.paper);
+  const ink = own ? safe : guardAccent(th.accent, th.paper);
+  const cover = own ? { bg: safe, fg: "#FFFFFF", title: "#FFFFFF" } : { bg: th.cover, fg: th.coverInk, title: th.coverTitle };
   const coverDark = luminance(cover.bg) < 0.35;
   const fx = (onCover: boolean) => (logo?.tone === "dark" && onCover && coverDark ? "brightness(0) invert(1)" : logo?.tone === "light" && !(onCover && coverDark) ? "brightness(0)" : undefined);
   const pick = (v: string) => {
@@ -81,23 +94,23 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
   };
 
   return (
-    <form action={act} className="grid grid-cols-1 gap-3.5">
+    <form ref={form} action={act} onSubmit={keepForm(act)} className="grid grid-cols-1 gap-3.5">
       <div className="card card-p grid grid-cols-1 gap-3">
-        <span className="cap">Стиль</span>
+        <span className="cap">{t("Стиль")}</span>
         <div className="flex gap-3">
           <div aria-hidden className="grid aspect-[210/297] w-24 flex-none content-between rounded-[3px] p-2" style={{ background: cover.bg, color: cover.fg }}>
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logo.url} alt="" className="h-3.5 max-w-14 object-contain object-left" style={{ filter: fx(true) }} />
+              <img src={logo.url} alt="" className="h-3.5 max-w-14 object-contain object-left rtl:object-right" style={{ filter: fx(true) }} />
             ) : (
-              <span className="truncate text-[6px] uppercase tracking-widest opacity-80">{company || "Компания"}</span>
+              <span className="truncate text-[6px] uppercase tracking-widest opacity-80">{company || t("Компания")}</span>
             )}
-            <span className="text-[13px] leading-none" style={{ color: cover.title, fontFamily: t.head === "SG" ? undefined : /serif|playfair|lora/i.test(t.head) ? "Georgia, serif" : undefined, fontWeight: t.key === "startup" ? 700 : 400 }}>
-              Стратегия роста
+            <span className="text-[13px] leading-none" style={{ color: cover.title, fontFamily: th.head === "SG" ? undefined : /serif|playfair|lora/i.test(th.head) ? "Georgia, serif" : undefined, fontWeight: th.key === "startup" ? 700 : 400 }}>
+              {t("Стратегия роста")}
             </span>
             <span className="block h-px" style={{ background: cover.fg, opacity: 0.7 }} />
           </div>
-          <div aria-hidden className="grid aspect-[210/297] w-24 flex-none content-start gap-1.5 rounded-[3px] p-2" style={{ background: t.paper, color: t.ink, boxShadow: "inset 0 0 0 1px rgba(128,128,128,.3)" }}>
+          <div aria-hidden className="grid aspect-[210/297] w-24 flex-none content-start gap-1.5 rounded-[3px] p-2" style={{ background: th.paper, color: th.ink, boxShadow: "inset 0 0 0 1px rgba(128,128,128,.3)" }}>
             <span className="text-[20px] leading-none" style={{ color: ink }}>
               A
             </span>
@@ -105,8 +118,8 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
             {[78, 52, 30].map((v) => (
               <span key={v} className="block h-1 rounded-r-sm" style={{ width: `${v}%`, background: ink }} />
             ))}
-            <span className="mt-1 block h-px w-full" style={{ background: t.line2 }} />
-            <span className="block h-px w-4/5" style={{ background: t.line2 }} />
+            <span className="mt-1 block h-px w-full" style={{ background: th.line2 }} />
+            <span className="block h-px w-4/5" style={{ background: th.line2 }} />
           </div>
         </div>
         <div className="grid grid-cols-1 gap-2">
@@ -115,24 +128,24 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
               <input type="radio" name="theme" value={x.key} checked={theme === x.key} onChange={() => setTheme(x.key)} className="sr-only" />
               <span className="flex items-center gap-2 text-head">
                 <i className="inline-block size-3 flex-none rounded-full" style={{ background: x.cover, boxShadow: "0 0 0 1px var(--line-2)" }} />
-                {x.label}
+                {t(x.label)}
               </span>
-              <span className="cap mt-0.5 block">{x.hint}</span>
+              <span className="cap mt-0.5 block">{t(x.hint)}</span>
             </label>
           ))}
         </div>
       </div>
 
       <div className="card card-p grid grid-cols-1 gap-3">
-        <span className="cap">Акцент</span>
+        <span className="cap">{t("Акцент")}</span>
         <div className="seg" role="tablist">
           <button type="button" role="tab" aria-selected={!own} onClick={() => setOwn(false)} className="inline-flex items-center gap-2">
-            <i className="inline-block size-3 rounded-full" style={{ background: guardAccent(t.accent, t.paper), boxShadow: "0 0 0 1px var(--line-2)" }} />
-            Цвет темы
+            <i className="inline-block size-3 rounded-full" style={{ background: guardAccent(th.accent, th.paper), boxShadow: "0 0 0 1px var(--line-2)" }} />
+            {t("Цвет темы")}
           </button>
           <button type="button" role="tab" aria-selected={own} onClick={() => setOwn(true)} className="inline-flex items-center gap-2">
             <i className="inline-block size-3 rounded-full" style={{ background: accent, boxShadow: "0 0 0 1px var(--line-2)" }} />
-            Свой цвет
+            {t("Свой цвет")}
           </button>
         </div>
         <input type="hidden" name="customAccent" value={own ? "on" : ""} />
@@ -140,7 +153,7 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
         {own && (
           <div className="grid grid-cols-1 gap-3">
             <div className="flex items-center gap-2.5">
-              <input type="color" value={accent} onChange={(e) => pick(e.target.value)} aria-label="Выбрать свой цвет" className="h-10 w-14 flex-none cursor-pointer rounded-lg border border-line-2 bg-transparent p-0.5" />
+              <input type="color" value={accent} onChange={(e) => pick(e.target.value)} aria-label={t("Выбрать свой цвет")} className="h-10 w-14 flex-none cursor-pointer rounded-lg border border-line-2 bg-transparent p-0.5" />
               <input
                 value={hex}
                 onChange={(e) => {
@@ -148,7 +161,7 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
                   setHex(v);
                   if (/^#[0-9a-f]{6}$/i.test(v)) setAccent(v);
                 }}
-                aria-label="Код цвета"
+                aria-label={t("Код цвета")}
                 className="field !w-32 font-mono uppercase"
                 maxLength={7}
                 placeholder="#085B87"
@@ -156,32 +169,32 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
             </div>
             <div className="flex flex-wrap gap-2">
               {ACCENT_RAMP.map((c) => (
-                <button key={c.hex} type="button" title={c.name} aria-label={c.name} aria-pressed={accent.toLowerCase() === c.hex.toLowerCase()} onClick={() => pick(c.hex)} className="size-7 rounded-full max-md:size-9 aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-head" style={{ background: c.hex }} />
+                <button key={c.hex} type="button" title={t(c.name)} aria-label={t(c.name)} aria-pressed={accent.toLowerCase() === c.hex.toLowerCase()} onClick={() => pick(c.hex)} className="size-7 rounded-full max-md:size-9 aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-head" style={{ background: c.hex }} />
               ))}
             </div>
-            <p className="cap">Свой цвет красит обложку целиком, букву этапа, линии и графики.</p>
-            {safe.toLowerCase() !== accent.toLowerCase() && <p className="note-warn">Цвет слишком светлый для текста на бумаге. В документе возьмём оттенок темнее: {safe.toUpperCase()}.</p>}
+            <p className="cap">{t("Свой цвет красит обложку целиком, букву этапа, линии и графики.")}</p>
+            {safe.toLowerCase() !== accent.toLowerCase() && <p className="note-warn">{t("Цвет слишком светлый для текста на бумаге. В документе возьмём оттенок темнее: {hex}.", { hex: safe.toUpperCase() })}</p>}
           </div>
         )}
         <label className="flex items-start gap-2.5 text-[14.5px]">
           <input type="checkbox" name="autoStyle" defaultChecked={brand.autoStyle !== false} className="check mt-0.5" />
           <span>
-            Брать цвет и шрифты из фирменного стиля плана. <span className="mut">{hasBoard ? "Утверждённый бренд-борд есть." : "Утверждённого бренд-борда пока нет."}</span>
+            {t("Брать цвет и шрифты из фирменного стиля плана.")} <span className="mut">{hasBoard ? t("Утверждённый бренд-борд есть.") : t("Утверждённого бренд-борда пока нет.")}</span>
           </span>
         </label>
       </div>
 
       <div className="card card-p grid grid-cols-1 gap-3">
-        <span className="cap">Логотип</span>
+        <span className="cap">{t("Логотип")}</span>
         {logo && (
           <div className="grid grid-cols-2 gap-2">
             <span className="grid h-16 place-items-center rounded-lg p-2" style={{ background: cover.bg }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={logo.url} alt="Логотип на обложке" className="max-h-9 max-w-full object-contain" style={{ filter: fx(true) }} />
+              <img src={logo.url} alt={t("Логотип на обложке")} className="max-h-9 max-w-full object-contain" style={{ filter: fx(true) }} />
             </span>
-            <span className="grid h-16 place-items-center rounded-lg p-2" style={{ background: t.paper, boxShadow: "inset 0 0 0 1px rgba(128,128,128,.3)" }}>
+            <span className="grid h-16 place-items-center rounded-lg p-2" style={{ background: th.paper, boxShadow: "inset 0 0 0 1px rgba(128,128,128,.3)" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={logo.url} alt="Логотип на странице" className="max-h-9 max-w-full object-contain" style={{ filter: fx(false) }} />
+              <img src={logo.url} alt={t("Логотип на странице")} className="max-h-9 max-w-full object-contain" style={{ filter: fx(false) }} />
             </span>
           </div>
         )}
@@ -204,70 +217,74 @@ export function BrandForm({ action, brand, paid, logoUrl, ndaDefault, hasBoard }
                 }
                 setLogo({ url: r.url, tone: r.tone });
                 setFresh(r.tone);
-                setNote(r.cleaned ? "Белый фон файла убран." : "");
+                setNote(r.cleaned ? t("Белый фон файла убран.") : "");
               } catch {
-                setNote("Файл не читается как картинка.");
+                setNote(t("Файл не читается как картинка."));
               }
             }}
           />
           <span className="block">
-            {logo ? "Заменить логотип" : "Перетащите логотип сюда"} или <u className="text-head">выберите</u>
+            {logo ? t("Заменить логотип") : t("Перетащите логотип сюда")} {t("или")} <u className="text-head">{t("выберите")}</u>
           </span>
-          <span className="cap mt-1 block">PNG, JPG или SVG до 2 МБ. Встаёт на обложку.</span>
+          <span className="cap mt-1 block">{t("PNG, JPG или SVG до 2 МБ. Встаёт на обложку.")}</span>
         </label>
         <input type="hidden" name="logoTone" value={fresh} />
         {note && <p className="cap">{note}</p>}
         {logoUrl && (
           <label className="flex items-center gap-2.5 text-[14.5px]">
-            <input type="checkbox" name="removeLogo" className="check" /> Убрать логотип
+            <input type="checkbox" name="removeLogo" className="check" /> {t("Убрать логотип")}
           </label>
         )}
       </div>
 
       <div className="card card-p grid grid-cols-1 gap-3">
-        <span className="cap">Обложка и подпись</span>
+        <span className="cap">{t("Обложка и подпись")}</span>
         <label className="grid gap-1.5">
-          <span className="lbl">Чьё имя на обложке</span>
-          <input name="companyName" value={company} onChange={(e) => setCompany(e.target.value)} className="field" placeholder="Например: Ателье К." />
+          <span className="lbl">{t("Чьё имя на обложке")}</span>
+          <input name="companyName" value={company} onChange={(e) => setCompany(e.target.value)} className="field" placeholder={t("Например: Ателье К.")} dir="auto" />
         </label>
         <label className="grid gap-1.5">
-          <span className="lbl">Для кого документ</span>
-          <input name="preparedFor" defaultValue={brand.preparedFor ?? ""} className="field" placeholder="Имя клиента, совет директоров, инвестор" />
+          <span className="lbl">{t("Для кого документ")}</span>
+          <input name="preparedFor" defaultValue={brand.preparedFor ?? ""} className="field" placeholder={t("Имя клиента, совет директоров, инвестор")} dir="auto" />
         </label>
         <label className="grid gap-1.5">
-          <span className="lbl">Контакты на последней странице</span>
-          <textarea name="contact" defaultValue={brand.contact ?? ""} className="field" rows={2} placeholder="Имя, почта, телефон, сайт" />
+          <span className="lbl">{t("Контакты на последней странице")}</span>
+          <textarea name="contact" defaultValue={brand.contact ?? ""} className="field" rows={2} placeholder={t("Имя, почта, телефон, сайт")} dir="auto" />
         </label>
       </div>
 
       <fieldset className="card card-p grid grid-cols-1 gap-3" disabled={!paid}>
-        <span className="cap">Гриф</span>
+        <span className="cap">{t("Гриф")}</span>
         <label className={`flex items-center gap-2.5 ${paid ? "text-head" : ""}`}>
-          <input type="checkbox" name="confidential" checked={paid && nda} onChange={(e) => setNda(e.target.checked)} className="check" /> Конфиденциально
+          <input type="checkbox" name="confidential" checked={paid && nda} onChange={(e) => setNda(e.target.checked)} className="check" /> {t("Конфиденциально")}
         </label>
-        <p className="cap">{paid ? "Гриф и имя получателя стоят на обложке и в подвале каждой страницы, текст уведомления на последней." : "Гриф доступен на платных тарифах."}</p>
-        {paid && nda && <textarea name="ndaText" defaultValue={brand.ndaText ?? ""} className="field" rows={3} placeholder={ndaDefault} aria-label="Текст уведомления о конфиденциальности" />}
+        <p className="cap">{paid ? t("Гриф и имя получателя стоят на обложке и в подвале каждой страницы, текст уведомления на последней.") : t("Гриф доступен на платных тарифах.")}</p>
+        {paid && nda && <textarea name="ndaText" defaultValue={brand.ndaText ?? ""} className="field" rows={3} placeholder={ndaDefault} aria-label={t("Текст уведомления о конфиденциальности")} dir="auto" />}
       </fieldset>
 
       <div className="card card-p grid grid-cols-1 gap-2">
-        <span className="cap">Знаки на документе</span>
+        <span className="cap">{t("Знаки на документе")}</span>
         <div className="kv">
           <div>
-            <span>Водяной знак платформы</span>
-            <b>{paid ? "нет" : "есть"}</b>
+            <span>{t("Водяной знак платформы")}</span>
+            <b>{paid ? t("нет") : t("есть")}</b>
           </div>
           <div>
-            <span>Строка «По методу ASDIC™»</span>
-            <b>есть</b>
+            <span>{t("Строка «По методу ASDIC™»")}</span>
+            <b>{t("есть")}</b>
           </div>
         </div>
-        <p className="cap">{paid ? "Документ без знаков метода и платформы будет на тарифе для агентств." : "На платных тарифах водяного знака нет."} Логотип платформы на документ не ставится.</p>
+        <p className="cap">
+          {paid ? t("Документ без знаков метода и платформы будет на тарифе для агентств.") : t("На платных тарифах водяного знака нет.")} {t("Логотип платформы на документ не ставится.")}
+        </p>
       </div>
 
       <ErrorNote text={state?.error} />
       <div className="flex flex-wrap items-center gap-3">
-        <Submit className="btn">Сохранить оформление</Submit>
-        {state?.ok && <span className="cap">Сохранено. Соберите новую версию документа.</span>}
+        <button type="submit" disabled={pending} className="btn">
+          {pending ? t("Сохраняю…") : t("Сохранить оформление")}
+        </button>
+        {state?.ok && <span className="cap">{t("Сохранено. Соберите новую версию документа.")}</span>}
       </div>
     </form>
   );

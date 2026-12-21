@@ -12,6 +12,8 @@ export interface ItemCheck {
   level: "required" | "optional";
   title: string;
   detail: string;
+  /** То же пояснение шаблоном с подстановками: по нему страница показывает его на своём языке */
+  tpl?: { key: string; vars: Record<string, string | number> };
   /** Можно ли отклонить с причиной. Неутверждённую запись нельзя: её надо утвердить или исправить */
   dismissable: boolean;
   dismissed?: { reason: string; by: string; at: string };
@@ -68,6 +70,7 @@ export async function itemChecks(method: Method, items: Item[]): Promise<Map<str
           level: "required",
           title: "Цитаты нет на странице источника",
           detail: `«${c.quote.slice(0, 160)}» не нашлась на странице «${title}». Возможно, страница изменилась или цитата неточная.`,
+          tpl: { key: "«{quote}» не нашлась на странице «{title}». Возможно, страница изменилась или цитата неточная.", vars: { quote: c.quote.slice(0, 160), title } },
           dismissable: true,
         });
       else if (c.pageStatus === "unreachable")
@@ -76,6 +79,7 @@ export async function itemChecks(method: Method, items: Item[]): Promise<Map<str
           level: "optional",
           title: "Страница источника не открылась",
           detail: `«${title}» не удалось открыть для проверки цитаты. Откройте ссылку сами.`,
+          tpl: { key: "«{title}» не удалось открыть для проверки цитаты. Откройте ссылку сами.", vars: { title } },
           dismissable: true,
         });
     }
@@ -97,6 +101,7 @@ export async function itemChecks(method: Method, items: Item[]): Promise<Map<str
           level: "optional",
           title: "Один источник держит много записей",
           detail: `«${own.find((x) => x.c.sourceId === sid)?.title}» подтверждает ${n} записей этапа. Стоит найти второй независимый источник.`,
+          tpl: { key: "«{title}» подтверждает {n} записей этапа. Стоит найти второй независимый источник.", vars: { title: own.find((x) => x.c.sourceId === sid)?.title ?? "", n } },
           dismissable: true,
         });
     }

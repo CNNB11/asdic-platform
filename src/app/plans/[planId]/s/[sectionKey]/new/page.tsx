@@ -7,6 +7,12 @@ import { ItemForm } from "@/components/ItemForm";
 import { LevelHead, NextLevels } from "@/components/LevelHead";
 import { planItems } from "@/lib/data";
 import { linkOptions } from "@/lib/links";
+import { i18n } from "@/i18n/server";
+import { makeT } from "@/i18n/core";
+import { trSection } from "@/i18n/method";
+import { PLAN } from "@/i18n/dict/plan";
+import { RECORD } from "@/i18n/dict/record";
+import { METHOD } from "@/i18n/dict/method";
 
 /** Новая запись вручную. Для красного уровня с ?op=&opt= форма заполнена выбранным вариантом ИИ. */
 export default async function NewItemPage({ params, searchParams }: PageProps<"/plans/[planId]/s/[sectionKey]/new">) {
@@ -38,27 +44,31 @@ export default async function NewItemPage({ params, searchParams }: PageProps<"/
     }
   }
 
-  const options = linkOptions(method, await planItems(planId), section.key);
+  const { t, lang } = await i18n(RECORD, PLAN);
+  const tm = makeT(lang, METHOD);
+  // Уровень на языке страницы уходит в форму: подписи полей и варианты выбора переводит сервер
+  const sec = trSection(section, lang);
+  const options = linkOptions(method, await planItems(planId), section.key).map((o) => ({ ...o, level: tm(o.level) }));
   return (
     <div className="max-w-6xl">
       <LevelHead
         stage={stage}
         section={section}
-        title={section.mode === "red" ? section.title : `Новая запись: ${section.title}`}
-        desc={section.description}
+        title={section.mode === "red" ? sec.title : t("Новая запись: {level}", { level: sec.title })}
+        desc={sec.description}
         backHref={hidden.op ? `${base}/ops/${hidden.op}` : `${base}/${stage.key}`}
-        backLabel={hidden.op ? "Назад к вариантам" : "Назад к этапу"}
+        backLabel={hidden.op ? t("Назад к вариантам") : t("Назад к этапу")}
       >
         {chosen && (
           <p className="banner max-w-3xl">
             <i className="dot dot-yellow" aria-hidden="true" />
-            <span>Форма заполнена вариантом ИИ «{chosen.title}». Перед подписью перепишите поля своими словами там, где вы видите иначе. Обоснование выбора остаётся за вами.</span>
+            <span>{t("Форма заполнена вариантом ИИ «{title}». Перед подписью перепишите поля своими словами там, где вы видите иначе. Обоснование выбора остаётся за вами.", { title: chosen.title })}</span>
           </p>
         )}
-        {hidden.op && !chosen && <p className="banner max-w-3xl">Вы записываете своё решение. Варианты ИИ сохранятся в записи как рассмотренные.</p>}
+        {hidden.op && !chosen && <p className="banner max-w-3xl">{t("Вы записываете своё решение. Варианты ИИ сохранятся в записи как рассмотренные.")}</p>}
       </LevelHead>
       <ItemForm
-        section={section}
+        section={sec}
         values={values}
         action={saveItem.bind(null, planId, section.key, null)}
         cancelHref={hidden.op ? `${base}/ops/${hidden.op}` : `${base}/${stage.key}`}

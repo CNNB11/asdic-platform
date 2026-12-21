@@ -3,9 +3,19 @@
 import bcrypt from "bcryptjs";
 import { and, eq, inArray, max } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { db, schema } from "@/db";
+import { inPhrase, isLang, localePath, makeT } from "@/i18n/core";
+import { i18n } from "@/i18n/server";
+import { RECORD } from "@/i18n/dict/record";
+import { PLAN } from "@/i18n/dict/plan";
+import { REVIEW } from "@/i18n/dict/review";
+import { AISTEP } from "@/i18n/dict/aistep";
+import { DOCS } from "@/i18n/dict/docs";
+import { CONTROL } from "@/i18n/dict/control";
+import { METHOD } from "@/i18n/dict/method";
 import { createSession, destroySession, requireUser } from "@/lib/auth";
 import { requirePlan } from "@/lib/access";
 import { newId } from "@/lib/ids";
@@ -66,7 +76,9 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
 
 export async function logout() {
   await destroySession();
-  redirect("/login");
+  // Страница входа открывается на том же языке, на котором человек работал в кабинете
+  const lang = (await cookies()).get("lang")?.value;
+  redirect(localePath(isLang(lang) ? lang : "ru", "/login"));
 }
 
 /** Настройки: имя, которым подписаны решения и документы */
@@ -125,7 +137,9 @@ export async function saveProfile(planId: string, _: FormState, fd: FormData): P
   const gaps = profileGaps(next);
   const back = String(fd.get("back") ?? "");
   if (!gaps.length && back.startsWith(`/plans/${planId}`)) redirect(back);
-  return gaps.length ? { ok: true, error: `Сохранено. Чтобы ИИ мог работать без догадок, заполните: ${gaps.map((g) => g.label.toLowerCase()).join(", ")}.` } : { ok: true };
+  if (!gaps.length) return { ok: true };
+  const { t, lang } = await i18n(REVIEW, PLAN);
+  return { ok: true, error: t("Сохранено. Чтобы ИИ мог работать без догадок, заполните: {list}.", { list: gaps.map((g) => inPhrase(lang, t(g.label))).join(lang === "ar" ? "، " : ", ") }) };
 }
 
 export async function updatePlan(planId: string, fd: FormData) {
@@ -188,10 +202,14 @@ export async function saveItem(planId: string, sectionKey: string, itemId: strin
   const { user, plan, method } = await requirePlan(planId);
   const { section } = findSection(method, sectionKey);
   const values = deriveValues(sectionKey, readValues(section, fd), await planItemsFor(planId));
+  // Форма отправляется со страницы записи, поэтому язык запроса тот же, что у страницы: ошибки говорят на нём
+  const { t, lang } = await i18n(RECORD);
+  const tm = makeT(lang, METHOD);
+  const sep = lang === "ar" ? "، " : ", ";
   const missing = missingRequired(section, values);
-  if (missing.length) return { error: `Заполните: ${missing.join(", ")}` };
+  if (missing.length) return { error: t("Заполните: {fields}", { fields: missing.map((x) => tm(x)).join(sep) }) };
   const bad = badNumbers(section, values);
-  if (bad.length) return { error: `Нужно число (без слов, единицу пишите отдельно): ${bad.join(", ")}` };
+  if (bad.length) return { error: t("Нужно число (без слов, единицу пишите отдельно): {fields}", { fields: bad.map((x) => tm(x)).join(sep) }) };
   const now = new Date();
   const red = section.mode === "red";
   let decision = null as typeof schema.items.$inferSelect.decision;
@@ -219,7 +237,7 @@ export async function saveItem(planId: string, sectionKey: string, itemId: strin
   let id = itemId;
   if (id) {
     const [it] = await db.select().from(schema.items).where(and(eq(schema.items.id, id), eq(schema.items.planId, planId)));
-    if (!it) return { error: "Запись не найдена" };
+    if (!it) return { error: t("Запись не найдена") };
     await db
       .update(schema.items)
       .set({
@@ -293,7 +311,7 @@ export async function deleteItem(planId: string, itemId: string) {
 export async function uploadSources(planId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { user } = await requirePlan(planId);
   const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length === 0) return { error: "Выберите файлы" };
+  if (files.length === 0) return { error: (await i18n(REVIEW)).t("Выберите файлы") };
   const errors: string[] = [];
   for (const file of files) {
     const bytes = Buffer.from(await file.arrayBuffer());
@@ -324,8 +342,8 @@ export async function addNote(planId: string, _: FormState, fd: FormData): Promi
   const title = String(fd.get("title") ?? "").trim();
   const text = String(fd.get("text") ?? "").trim();
   const url = String(fd.get("url") ?? "").trim();
-  if (!title || !text) return { error: "Укажите название и текст заметки" };
-  if (url && !/^https?:\/\//.test(url)) return { error: "Ссылка должна начинаться с http:// или https://" };
+  if (!title || !text) return { error: (await i18n(REVIEW)).t("Укажите название и текст заметки") };
+  if (url && !/^https?:\/\//.test(url)) return { error: (await i18n(REVIEW)).t("Ссылка должна начинаться с http:// или https://") };
   await db.insert(schema.sources).values({ id: newId(), planId, kind: url ? "url" : "note", title, url: url || null, text, summary: "", status: "ready", addedBy: user.id });
   revalidatePath(`/plans/${planId}`, "layout");
 }
@@ -596,10 +614,10 @@ export async function saveBrand(planId: string, _: FormState, fd: FormData): Pro
   }
   const file = fd.get("logo");
   if (file instanceof File && file.size > 0) {
-    if (file.size > 2 * 1024 * 1024) return { error: "Логотип больше 2 МБ" };
+    if (file.size > 2 * 1024 * 1024) return { error: (await i18n(DOCS)).t("Логотип больше 2 МБ") };
     const type = LOGO_TYPES[file.type];
     const bytes = Buffer.from(await file.arrayBuffer());
-    if (!type || !type.check(bytes)) return { error: "Логотип: подойдёт PNG, JPG или SVG" };
+    if (!type || !type.check(bytes)) return { error: (await i18n(DOCS)).t("Логотип: подойдёт PNG, JPG или SVG") };
     let data = bytes;
     if (file.type === "image/svg+xml") {
       // SVG показывается как картинка, но скрипты и ссылки всё равно вырезаем
@@ -607,7 +625,7 @@ export async function saveBrand(planId: string, _: FormState, fd: FormData): Pro
       try {
         data = Buffer.from(sanitizeSvg(bytes.toString("utf8"), ""), "utf8");
       } catch {
-        return { error: "Логотип: SVG не читается" };
+        return { error: (await i18n(DOCS)).t("Логотип: SVG не читается") };
       }
     }
     brand.logoKey = await storeFile(data, type.ext);
@@ -651,14 +669,15 @@ export async function reopenStage(planId: string, stageKey: string) {
 /** Вывод этапа: сохранить черновик или подписать. Любая правка подписанного вывода снова делает его черновиком. */
 export async function saveStageSummary(planId: string, stageKey: string, _: FormState, fd: FormData): Promise<FormState> {
   const { user, method } = await requirePlan(planId);
-  if (!method.stages.some((s) => s.key === stageKey)) return { error: "Этап не найден" };
+  const { t, lang } = await i18n(REVIEW);
+  if (!method.stages.some((s) => s.key === stageKey)) return { error: t("Этап не найден") };
   const { summaryFromForm, summaryGaps } = await import("@/lib/summary");
   const data = summaryFromForm(fd);
   const sign = fd.get("intent") === "sign";
-  if (!data.thesis && !data.takeaway && !data.numbers.length && !data.tasks.length && !data.chart) return { error: "Вывод пустой: напишите хотя бы главный вывод" };
+  if (!data.thesis && !data.takeaway && !data.numbers.length && !data.tasks.length && !data.chart) return { error: t("Вывод пустой: напишите хотя бы главный вывод") };
   if (sign) {
-    const gaps = summaryGaps(data);
-    if (gaps.length) return { error: `Чтобы подписать, не хватает: ${gaps.join(", ")}.` };
+    const gaps = summaryGaps(data, t);
+    if (gaps.length) return { error: t("Чтобы подписать, не хватает: {list}.", { list: gaps.join(lang === "ar" ? "، " : ", ") }) };
   }
   const now = new Date();
   const signed = sign ? { status: "signed", signedBy: user.name, signedAt: now } : { status: "draft", signedBy: null, signedAt: null };
@@ -853,14 +872,15 @@ export async function disableControl(planId: string) {
 export async function saveCheckins(planId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { user } = await requirePlan(planId);
   const date = String(fd.get("periodDate") ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Укажите дату сверки" };
+  const { t } = await i18n(CONTROL);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: t("Укажите дату сверки") };
   const goals = await db.select().from(schema.items).where(and(eq(schema.items.planId, planId), eq(schema.items.sectionKey, "goals")));
   let saved = 0;
   for (const g of goals) {
     const raw = String(fd.get(`v_${g.id}`) ?? "");
     if (!raw.trim()) continue;
     const value = normalizeNumInput(raw);
-    if (value === null || value === "") return { error: `Факт по цели «${String(g.values.goal ?? "")}»: нужно число` };
+    if (value === null || value === "") return { error: t("Факт по цели «{goal}»: нужно число", { goal: String(g.values.goal ?? "") }) };
     const note = String(fd.get(`n_${g.id}`) ?? "").trim().slice(0, 1000);
     await db
       .insert(schema.goalCheckins)
@@ -868,7 +888,7 @@ export async function saveCheckins(planId: string, _: FormState, fd: FormData): 
       .onConflictDoUpdate({ target: [schema.goalCheckins.itemId, schema.goalCheckins.periodDate], set: { value, note, createdBy: user.name, createdAt: new Date() } });
     saved++;
   }
-  if (!saved) return { error: "Впишите факт хотя бы по одной цели" };
+  if (!saved) return { error: t("Впишите факт хотя бы по одной цели") };
   revalidatePath(`/plans/${planId}`, "layout");
   return { ok: true };
 }
@@ -1064,16 +1084,17 @@ export async function undismissCheck(planId: string, itemId: string, key: string
 export async function signConflict(planId: string, opId: string, conflictId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { user } = await requirePlan(planId);
   const c = await conflictOf(planId, opId, conflictId);
-  if (!c) return { error: "Вопрос не найден: возможно, проверку запустили заново" };
-  if (c.status !== "open") return { error: "Этот вопрос уже решён" };
+  const { t } = await i18n(AISTEP);
+  if (!c) return { error: t("Вопрос не найден: возможно, проверку запустили заново") };
+  if (c.status !== "open") return { error: t("Этот вопрос уже решён") };
   const decision = String(fd.get("decision") ?? "");
   const reason = String(fd.get("reason") ?? "").trim().slice(0, 1000);
   const sign = String(fd.get("signature") ?? "").trim();
-  if (!["fix", "fixed", "accept"].includes(decision)) return { error: "Выберите решение" };
-  if (decision === "fix" && !c.fix) return { error: "У этого вопроса нет готового исправления" };
-  if (reason.length < 10) return { error: "Объясните решение хотя бы одним предложением: к нему вернутся при Контроле" };
-  if (sign.toLocaleLowerCase("ru") !== user.name.trim().toLocaleLowerCase("ru")) return { error: `Для подписи введите своё имя так, как оно указано в профиле: ${user.name}` };
-  if (fd.get("confirm") !== "on") return { error: "Подтвердите, что понимаете последствия решения" };
+  if (!["fix", "fixed", "accept"].includes(decision)) return { error: t("Выберите решение") };
+  if (decision === "fix" && !c.fix) return { error: t("У этого вопроса нет готового исправления") };
+  if (reason.length < 10) return { error: t("Объясните решение хотя бы одним предложением: к нему вернутся при Контроле") };
+  if (sign.toLocaleLowerCase("ru") !== user.name.trim().toLocaleLowerCase("ru")) return { error: t("Для подписи введите своё имя так, как оно указано в профиле: {name}", { name: user.name }) };
+  if (fd.get("confirm") !== "on") return { error: t("Подтвердите, что понимаете последствия решения") };
   if (decision === "fix") {
     const f = new FormData();
     f.set("value", String(fd.get("value") ?? c.fix!.proposed));

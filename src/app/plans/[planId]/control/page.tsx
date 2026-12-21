@@ -7,7 +7,11 @@ import { deleteCheckin, disableControl, enableControl, saveCheckins } from "@/ap
 import { Submit } from "@/components/Submit";
 import { CheckinForm } from "@/components/CheckinForm";
 import { STATE_LABEL, WINDOW_LABEL, goalStatus, overdue, schedule, type GoalState } from "@/lib/control";
-import { fmtNum, parseNum, ruDay } from "@/lib/num";
+import { dayOf, fmtNum, parseNum } from "@/lib/num";
+import { i18n } from "@/i18n/server";
+import { makeT, type Lang, type T } from "@/i18n/core";
+import { CONTROL } from "@/i18n/dict/control";
+import { METHOD } from "@/i18n/dict/method";
 
 /** Состояние цели: без цветов светофора, сильное отставание выделено рамкой */
 const STATE_CHIP: Record<GoalState, string> = {
@@ -23,6 +27,10 @@ const STATE_CHIP: Record<GoalState, string> = {
 export default async function ControlPage({ params }: PageProps<"/plans/[planId]/control">) {
   const { planId } = await params;
   const { plan } = await requirePlan(planId);
+  const { t, lang } = await i18n(CONTROL);
+  const tm = makeT(lang, METHOD);
+  const day = (d: Date | string) => dayOf(d, lang);
+  const num = (n: number) => fmtNum(n, lang);
   const closures = await planClosures(planId);
   const strategyClosed = closures.some((c) => c.stageKey === "strategy");
   const goals = await db
@@ -52,15 +60,17 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
     <div className="grid grid-cols-1 gap-6">
       <header className="grid grid-cols-1 gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="lbl">Этап C · Контроль</span>
+          <span className="lbl">
+            {t("Этап")} <bdi>C</bdi> · {tm("Контроль")}
+          </span>
           {c && sch && (
             <span className="cap">
-              сверка {WINDOW_LABEL[c.window]} · следующая {ruDay(sch.next)}
+              {t("сверка {w} · следующая {date}", { w: t(WINDOW_LABEL[c.window]), date: day(sch.next) })}
             </span>
           )}
         </div>
-        <h1>План против факта</h1>
-        <p className="prose-w">Платформа сверяет факт с целями стратегии по выбранному окну: напоминает о сверке, показывает, где вы должны быть к этой дате, и насколько отстаёте или опережаете.</p>
+        <h1>{t("План против факта")}</h1>
+        <p className="prose-w">{t("Платформа сверяет факт с целями стратегии по выбранному окну: напоминает о сверке, показывает, где вы должны быть к этой дате, и насколько отстаёте или опережаете.")}</p>
       </header>
 
       {!c && (
@@ -68,31 +78,31 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
           {strategyClosed ? (
             <>
               <div>
-                <h3>Включите контроль</h3>
-                <p className="cap mt-1">Стратегия закрыта. Выберите, как часто сверять факт с целями. Первая сверка будет через одно окно от даты начала.</p>
+                <h3>{t("Включите контроль")}</h3>
+                <p className="cap mt-1">{t("Стратегия закрыта. Выберите, как часто сверять факт с целями. Первая сверка будет через одно окно от даты начала.")}</p>
               </div>
               <form action={enableControl.bind(null, planId)} className="flex flex-wrap items-end gap-4">
                 <label className="grid gap-1.5">
-                  <span className="cap">Окно сверки</span>
+                  <span className="cap">{t("Окно сверки")}</span>
                   <select name="window" defaultValue="month" className="field">
-                    <option value="week">Неделя</option>
-                    <option value="month">Месяц</option>
-                    <option value="quarter">Квартал</option>
+                    <option value="week">{t("Неделя")}</option>
+                    <option value="month">{t("Месяц")}</option>
+                    <option value="quarter">{t("Квартал")}</option>
                   </select>
                 </label>
                 <label className="grid gap-1.5">
-                  <span className="cap">Начало отсчёта</span>
+                  <span className="cap">{t("Начало отсчёта")}</span>
                   <input type="date" name="startAt" defaultValue={today} className="field" />
                 </label>
-                <Submit className="btn btn-primary">Включить контроль</Submit>
+                <Submit className="btn btn-primary">{t("Включить контроль")}</Submit>
               </form>
             </>
           ) : (
             <div className="empty">
-              <span className="text-head">Контроль включится после стратегии</span>
-              <span className="prose-w">Сначала подпишите цели с цифрами и закройте этап S, «Стратегия»: без целевых чисел сверять нечего.</span>
+              <span className="text-head">{t("Контроль включится после стратегии")}</span>
+              <span className="prose-w">{t("Сначала подпишите цели с цифрами и закройте этап S, «Стратегия»: без целевых чисел сверять нечего.")}</span>
               <Link href={`${base}/strategy`} className="btn">
-                Открыть этап S
+                {t("Открыть этап S")}
               </Link>
             </div>
           )}
@@ -101,9 +111,9 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
 
       {late && (
         <p className="note-warn">
-          Пора внести факт за {ruDay(late.date)}: не заполнено целей {late.missing}.{" "}
+          {t("Пора внести факт за {date}: не заполнено целей {n}.", { date: day(late.date), n: late.missing })}{" "}
           <a href="#fact" className="link">
-            Внести факт
+            {t("Внести факт")}
           </a>
         </p>
       )}
@@ -112,21 +122,21 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
         <section className="card card-p sign-card">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <i className="dot dot-red" aria-hidden="true" />
-            <h3 className="min-w-0 flex-1 basis-64">Решение за вами: {far.length === 1 ? "цель сильно отстаёт" : `сильно отстают цели: ${far.length}`}</h3>
-            <span className="chip chip-wait">Ждёт вашего решения</span>
+            <h3 className="min-w-0 flex-1 basis-64">{far.length === 1 ? t("Решение за вами: цель сильно отстаёт") : t("Решение за вами: сильно отстают цели: {n}", { n: far.length })}</h3>
+            <span className="chip chip-wait">{t("Ждёт вашего решения")}</span>
           </div>
-          <p className="cap mt-2">Платформа не меняет цель сама. Откройте её, чтобы пересмотреть число или срок и подписать заново, либо оставьте как есть и запишите причину в комментарии к факту.</p>
+          <p className="cap mt-2">{t("Платформа не меняет цель сама. Откройте её, чтобы пересмотреть число или срок и подписать заново, либо оставьте как есть и запишите причину в комментарии к факту.")}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             {far.map((g) => (
-              <Link key={g.id} href={`${base}/items/${g.id}`} className="btn btn-red h-auto min-h-10 max-w-full whitespace-normal py-2 text-left">
-                {String(g.values.metric || g.values.goal || "Цель")}
+              <Link key={g.id} href={`${base}/items/${g.id}`} className="btn btn-red h-auto min-h-10 max-w-full whitespace-normal py-2 text-start" dir="auto">
+                {String(g.values.metric || g.values.goal || "") || t("Цель")}
               </Link>
             ))}
           </div>
         </section>
       )}
 
-      {c && signed.length === 0 && <p className="empty">Подписанных целей пока нет. Контроль сверяет только цели, которые подписал человек.</p>}
+      {c && signed.length === 0 && <p className="empty">{t("Подписанных целей пока нет. Контроль сверяет только цели, которые подписал человек.")}</p>}
 
       <div className={c && signed.length > 0 ? "dcg" : "grid grid-cols-1"}>
         <div className={`grid grid-cols-1 content-start gap-4 ${signed.length > 1 ? "2xl:grid-cols-2" : ""}`}>
@@ -142,64 +152,74 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
               <section key={g.id} className="card card-p grid grid-cols-1 content-start gap-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="lbl">{String(g.values.metric ?? "") || "Цель"}</span>
-                    <h3 className="mt-1">{String(g.values.goal ?? "")}</h3>
+                    <span className="lbl" dir="auto">{String(g.values.metric ?? "") || t("Цель")}</span>
+                    <h3 className="mt-1" dir="auto">{String(g.values.goal ?? "")}</h3>
                   </div>
-                  <span className={STATE_CHIP[st.state]}>{STATE_LABEL[st.state]}</span>
+                  <span className={STATE_CHIP[st.state]}>{t(STATE_LABEL[st.state])}</span>
                 </div>
                 <div>
                   <b className="kpi text-head">
-                    {last ? fmtNum(last.value) : "—"} <span className="cap">{unit}</span>
+                    {last ? num(last.value) : "—"} <span className="cap">{unit}</span>
                   </b>
-                  <span className="cap">{last ? `факт на ${ruDay(last.date)}` : "факта пока нет"}</span>
+                  <span className="cap">{last ? t("факт на {date}", { date: day(last.date) }) : t("факта пока нет")}</span>
                   <div className="ln" style={{ "--v": `${pct}%` } as React.CSSProperties}>
                     <i />
                   </div>
                   <div className="tk">
-                    <span>A · {st.a != null ? fmtNum(st.a) : "—"}</span>
-                    <span className="on">пройдено {pct}%</span>
-                    <span>B · {st.b != null ? fmtNum(st.b) : "—"}</span>
+                    <span>A · {st.a != null ? num(st.a) : "—"}</span>
+                    <span className="on">{t("пройдено {n}%", { n: pct })}</span>
+                    <span>B · {st.b != null ? num(st.b) : "—"}</span>
                   </div>
                 </div>
                 {st.state === "no_number" && (
                   <p className="note-warn">
-                    Впишите в цель числа «сейчас» и «цель».{" "}
+                    {t("Впишите в цель числа «сейчас» и «цель».")}{" "}
                     <Link href={`${base}/items/${g.id}/edit`} className="link">
-                      Открыть цель
+                      {t("Открыть цель")}
                     </Link>
                   </p>
                 )}
                 {"expected" in st && st.expected != null && (
                   <p className="cap">
-                    К этой дате по плану{" "}
+                    {t("К этой дате по плану")}{" "}
                     <span className="text-head">
-                      {fmtNum(Math.round(st.expected * 100) / 100)} {unit}
+                      <bdi>
+                        {num(Math.round(st.expected * 100) / 100)} {unit}
+                      </bdi>
                     </span>
-                    . {ahead ? "Вы опережаете план на" : "Вы отстаёте от плана на"}{" "}
+                    . {ahead ? t("Вы опережаете план на") : t("Вы отстаёте от плана на")}{" "}
                     <span className="text-head">
-                      {fmtNum(Math.abs(Math.round(st.deviation! * 100) / 100))} {unit}
+                      <bdi>
+                        {num(Math.abs(Math.round(st.deviation! * 100) / 100))} {unit}
+                      </bdi>
                     </span>
                     .
                   </p>
                 )}
-                <Chart a={st.a} b={st.b} start={c?.startAt} deadline={String(g.values.deadline ?? "")} facts={facts} unit={unit} />
+                <Chart a={st.a} b={st.b} start={c?.startAt} deadline={String(g.values.deadline ?? "")} facts={facts} unit={unit} t={t} lang={lang} />
                 {mine.length > 0 && (
                   <details>
-                    <summary className="cap cursor-pointer">История сверок: {mine.length}</summary>
+                    <summary className="cap cursor-pointer">{t("История сверок: {n}", { n: mine.length })}</summary>
                     <ul className="lvs" style={{ marginBottom: 0 }}>
                       {mine
                         .slice()
                         .reverse()
                         .map((x) => (
                           <li key={x.id} className="flex-wrap">
-                            <span className="w-24 shrink-0 cap">{ruDay(x.periodDate)}</span>
+                            <span className="w-24 shrink-0 cap">{day(x.periodDate)}</span>
                             <span className="text-head">
-                              {fmtNum(Number(x.value))} {unit}
+                              <bdi>
+                                {num(Number(x.value))} {unit}
+                              </bdi>
                             </span>
-                            {x.note && <span className="cap min-w-0 flex-1 basis-40">{x.note}</span>}
-                            <form action={deleteCheckin.bind(null, planId, x.id)} className="ml-auto">
+                            {x.note && (
+                              <span className="cap min-w-0 flex-1 basis-40" dir="auto">
+                                {x.note}
+                              </span>
+                            )}
+                            <form action={deleteCheckin.bind(null, planId, x.id)} className="ms-auto">
                               <Submit className="btn btn-ghost btn-sm" pending="…">
-                                Удалить
+                                {t("Удалить")}
                               </Submit>
                             </form>
                           </li>
@@ -215,9 +235,9 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
         {c && signed.length > 0 && (
           <aside className="dcg-side grid grid-cols-1 content-start gap-4">
             <section id="fact" className="card card-p scroll-mt-24">
-              <span className="lbl">Сверка</span>
-              <h3 className="mt-1">Внести факт</h3>
-              <p className="cap mt-1 mb-4">Число на дату сверки. Комментарий поможет понять отклонение, когда вы вернётесь к решениям.</p>
+              <span className="lbl">{t("Сверка")}</span>
+              <h3 className="mt-1">{t("Внести факт")}</h3>
+              <p className="cap mt-1 mb-4">{t("Число на дату сверки. Комментарий поможет понять отклонение, когда вы вернётесь к решениям.")}</p>
               <CheckinForm
                 action={saveCheckins.bind(null, planId)}
                 date={late?.date ?? sch?.current ?? today}
@@ -225,37 +245,37 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
                   const l = checkins.filter((x) => x.itemId === g.id).at(-1);
                   return {
                     id: g.id,
-                    title: String(g.values.metric || g.values.goal || "Цель"),
+                    title: String(g.values.metric || g.values.goal || "") || t("Цель"),
                     unit: String(g.values.unit ?? ""),
-                    last: l ? `${fmtNum(Number(l.value))} на ${ruDay(l.periodDate)}` : undefined,
+                    last: l ? t("{v} на {date}", { v: num(Number(l.value)), date: day(l.periodDate) }) : undefined,
                   };
                 })}
               />
             </section>
             {sch && (
               <section className="card card-p">
-                <span className="lbl">Окно сверки</span>
+                <span className="lbl">{t("Окно сверки")}</span>
                 <div className="kv mt-3">
                   <div>
-                    <span>Как часто</span>
-                    <b>{WINDOW_LABEL[c.window]}</b>
+                    <span>{t("Как часто")}</span>
+                    <b>{t(WINDOW_LABEL[c.window])}</b>
                   </div>
                   <div>
-                    <span>Отсчёт с</span>
-                    <b>{ruDay(c.startAt)}</b>
+                    <span>{t("Отсчёт с")}</span>
+                    <b>{day(c.startAt)}</b>
                   </div>
                   <div>
-                    <span>Следующая</span>
-                    <b>{ruDay(sch.next)}</b>
+                    <span>{t("Следующая")}</span>
+                    <b>{day(sch.next)}</b>
                   </div>
                   <div>
-                    <span>Включил(а)</span>
-                    <b>{c.enabledBy}</b>
+                    <span>{t("Включил(а)")}</span>
+                    <b dir="auto">{c.enabledBy}</b>
                   </div>
                 </div>
                 <form action={disableControl.bind(null, planId)} className="mt-4">
                   <Submit className="btn btn-ghost btn-sm" pending="…">
-                    Выключить контроль
+                    {t("Выключить контроль")}
                   </Submit>
                 </form>
               </section>
@@ -267,14 +287,14 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
       {c && sch && signed.length === 0 && (
         <section className="card card-p flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <div className="text-head">Сверка {WINDOW_LABEL[c.window]}</div>
+            <div className="text-head">{t("Сверка {w}", { w: t(WINDOW_LABEL[c.window]) })}</div>
             <div className="cap">
-              С {ruDay(c.startAt)} · включил(а) {c.enabledBy}
+              {t("С {date} · включил(а) {name}", { date: day(c.startAt), name: c.enabledBy })}
             </div>
           </div>
           <form action={disableControl.bind(null, planId)}>
             <Submit className="btn btn-ghost" pending="…">
-              Выключить контроль
+              {t("Выключить контроль")}
             </Submit>
           </form>
         </section>
@@ -284,7 +304,7 @@ export default async function ControlPage({ params }: PageProps<"/plans/[planId]
 }
 
 /** План по прямой от A к B (пунктир) и факт (сплошная линия): один цвет, подписи у концов */
-function Chart({ a, b, start, deadline, facts, unit }: { a?: number; b?: number; start?: string; deadline: string; facts: { date: string; value: number }[]; unit: string }) {
+function Chart({ a, b, start, deadline, facts, unit, t, lang }: { a?: number; b?: number; start?: string; deadline: string; facts: { date: string; value: number }[]; unit: string; t: T; lang: Lang }) {
   if (a == null || b == null || !start || !deadline) return null;
   const t0 = new Date(start).getTime();
   const t1 = new Date(deadline).getTime();
@@ -292,27 +312,32 @@ function Chart({ a, b, start, deadline, facts, unit }: { a?: number; b?: number;
   return (
     <figure className="m-0">
       {/* На телефоне свой рисунок: уже и выше, чтобы подписи не сжимались до нечитаемых */}
-      <ChartPlot a={a} b={b} start={start} deadline={deadline} facts={facts} unit={unit} t0={t0} t1={t1} W={480} H={150} className="max-sm:hidden" />
-      <ChartPlot a={a} b={b} start={start} deadline={deadline} facts={facts} unit={unit} t0={t0} t1={t1} W={320} H={170} className="sm:hidden" />
+      <ChartPlot a={a} b={b} start={start} deadline={deadline} facts={facts} unit={unit} t0={t0} t1={t1} W={480} H={150} className="max-sm:hidden" t={t} lang={lang} />
+      <ChartPlot a={a} b={b} start={start} deadline={deadline} facts={facts} unit={unit} t0={t0} t1={t1} W={320} H={170} className="sm:hidden" t={t} lang={lang} />
       <figcaption className="cap mt-1 flex flex-wrap gap-x-4">
         <span>
-          <svg width="22" height="8" aria-hidden="true" className="mr-1.5 inline text-text">
+          <svg width="22" height="8" aria-hidden="true" className="me-1.5 inline text-text">
             <line x1="0" y1="4" x2="22" y2="4" stroke="currentColor" strokeWidth="1.5" strokeDasharray="5 4" />
           </svg>
-          план
+          {t("план")}
         </span>
         <span>
-          <svg width="22" height="8" aria-hidden="true" className="mr-1.5 inline">
+          <svg width="22" height="8" aria-hidden="true" className="me-1.5 inline">
             <line x1="0" y1="4" x2="22" y2="4" stroke="var(--head)" strokeWidth="2" />
           </svg>
-          факт
+          {t("факт")}
         </span>
       </figcaption>
     </figure>
   );
 }
 
-function ChartPlot({ a, b, start, deadline, facts, unit, t0, t1, W, H, className }: { a: number; b: number; start: string; deadline: string; facts: { date: string; value: number }[]; unit: string; t0: number; t1: number; W: number; H: number; className: string }) {
+function ChartPlot({ a, b, start, deadline, facts, unit, t0, t1, W, H, className, t, lang }: { a: number; b: number; start: string; deadline: string; facts: { date: string; value: number }[]; unit: string; t0: number; t1: number; W: number; H: number; className: string; t: T; lang: Lang }) {
+  const num = (n: number) => fmtNum(n, lang);
+  // Рисунок идёт слева направо на любом языке. Арабскую подпись держим одним куском справа налево (знаки U+2067 и U+2069 невидимы),
+  // иначе число года встаёт перед названием месяца.
+  const own = (x: string) => (lang === "ar" ? `\u2067${x}\u2069` : x);
+  const day = (d: string) => dayOf(d, lang);
   const L = 12;
   const R = 12;
   const T = 26;
@@ -325,32 +350,32 @@ function ChartPlot({ a, b, start, deadline, facts, unit, t0, t1, W, H, className
   const last = facts[facts.length - 1];
   const lx = last ? x(last.date) : 0;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className={`w-full max-w-2xl text-text ${className}`} role="img" aria-label={`План от ${fmtNum(a)} до ${fmtNum(b)} ${unit} и факт на даты сверок`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className={`w-full max-w-2xl text-text ${className}`} style={{ direction: "ltr" }} role="img" aria-label={t("План от {a} до {b} {unit} и факт на даты сверок", { a: num(a), b: num(b), unit })}>
       <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke="var(--line-2)" />
       <line x1={x(start)} y1={y(a)} x2={x(deadline)} y2={y(b)} stroke="currentColor" strokeWidth="1.5" strokeDasharray="5 4" />
       <circle cx={x(deadline)} cy={y(b)} r="4.5" fill="var(--panel)" stroke="currentColor" strokeWidth="1.5" />
       <text x={x(deadline)} y={y(b) - 10} textAnchor="end" fontSize="12" fill="currentColor">
-        цель {fmtNum(b)}
+        {own(t("цель {v}", { v: num(b) }))}
       </text>
       <text x={x(start)} y={y(a) + (b >= a ? -12 : 20)} fontSize="12" fill="currentColor">
-        {fmtNum(a)}
+        {num(a)}
       </text>
       {facts.length > 1 && <polyline points={facts.map((f) => `${x(f.date)},${y(f.value)}`).join(" ")} fill="none" stroke="var(--head)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
       {facts.map((f) => (
         <circle key={f.date} cx={x(f.date)} cy={y(f.value)} r="4.5" fill="var(--head)" stroke="var(--panel)" strokeWidth="2">
-          <title>{`${ruDay(f.date)}: ${fmtNum(f.value)} ${unit}`}</title>
+          <title>{`${day(f.date)}: ${num(f.value)} ${unit}`}</title>
         </circle>
       ))}
       {last && (
         <text x={lx > W - 120 ? lx - 10 : lx + 10} y={y(last.value) + 4} textAnchor={lx > W - 120 ? "end" : "start"} fontSize="12" fill="var(--head)">
-          факт {fmtNum(last.value)}
+          {own(t("факт {v}", { v: num(last.value) }))}
         </text>
       )}
       <text x={L} y={H - 8} fontSize="11" fill="var(--muted)">
-        {ruDay(start)}
+        {own(day(start))}
       </text>
       <text x={W - R} y={H - 8} textAnchor="end" fontSize="11" fill="var(--muted)">
-        {ruDay(deadline)}
+        {own(day(deadline))}
       </text>
     </svg>
   );

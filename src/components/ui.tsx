@@ -1,5 +1,10 @@
 import type { DecisionMode, FieldDef, Section } from "@/method";
 import { displayValue } from "@/method";
+import type { Lang } from "@/i18n/core";
+
+/** Переводчик фраз интерфейса. Без него компонент говорит по-русски: так его видят ещё не переведённые страницы. */
+type Tr = (ru: string, vars?: Record<string, string | number>) => string;
+const asIs: Tr = (ru, vars) => (vars ? ru.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : ru);
 
 /** ASDIC™: знак ™ 0,3 высоты строки, верх по верху букв, цвет основного текста */
 export function Asdic() {
@@ -16,8 +21,8 @@ export const MODE_LABEL: Record<DecisionMode, string> = {
   green: "ИИ делает, проверка выборочная",
 };
 
-export function ModeDot({ mode, title }: { mode: DecisionMode; title?: string }) {
-  return <i className={`dot dot-${mode}`} title={title ?? MODE_LABEL[mode]} aria-label={MODE_LABEL[mode]} />;
+export function ModeDot({ mode, title, t = (x) => x }: { mode: DecisionMode; title?: string; t?: (ru: string) => string }) {
+  return <i className={`dot dot-${mode}`} title={title ?? t(MODE_LABEL[mode])} aria-label={t(MODE_LABEL[mode])} />;
 }
 
 export function ModeChip({ mode }: { mode: DecisionMode }) {
@@ -29,14 +34,14 @@ export function ModeChip({ mode }: { mode: DecisionMode }) {
   );
 }
 
-export function FieldInput({ f, value, name }: { f: FieldDef; value?: unknown; name?: string }) {
+export function FieldInput({ f, value, name, t = asIs }: { f: FieldDef; value?: unknown; name?: string; t?: Tr }) {
   const n = name ?? `f_${f.key}`;
   const v = value == null ? "" : String(value);
-  if (f.type === "longtext") return <textarea id={n} name={n} defaultValue={v} placeholder={f.placeholder} className="field" required={f.required} rows={4} />;
+  if (f.type === "longtext") return <textarea id={n} name={n} defaultValue={v} placeholder={f.placeholder} className="field" required={f.required} rows={4} dir="auto" />;
   if (f.type === "enum")
     return (
       <select id={n} name={n} defaultValue={v} className="field" required={f.required}>
-        <option value="">Не выбрано</option>
+        <option value="">{t("Не выбрано")}</option>
         {f.options?.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -47,24 +52,25 @@ export function FieldInput({ f, value, name }: { f: FieldDef; value?: unknown; n
   if (f.type === "bool")
     return (
       <label className="flex items-center gap-2 text-head">
-        <input type="checkbox" name={n} defaultChecked={value === true || value === "true"} className="check" /> Да
+        <input type="checkbox" name={n} defaultChecked={value === true || value === "true"} className="check" /> {t("Да")}
       </label>
     );
-  return <input id={n} name={n} defaultValue={v} placeholder={f.placeholder} className="field" type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"} required={f.required} />;
+  return <input id={n} name={n} defaultValue={v} placeholder={f.placeholder} className="field" type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"} required={f.required} dir={f.type === "text" ? "auto" : undefined} />;
 }
 
-export function FormFields({ section, values }: { section: Section; values?: Record<string, unknown> }) {
+/** Поля формы уровня. Уровень приходит уже на языке страницы (trSection), здесь переводятся только служебные пометки. */
+export function FormFields({ section, values, t = asIs }: { section: Section; values?: Record<string, unknown>; t?: Tr }) {
   return (
     <div className="grid gap-5">
       {section.fields.filter((f) => !f.computed).map((f) => (
         <label key={f.key} className="grid gap-1.5">
           <span className="flex items-center gap-2 text-head">
             {f.label}
-            {f.required && <span className="cap">обязательное</span>}
-            {f.evidence === "recommended" && <span className="chip">нужен источник</span>}
+            {f.required && <span className="cap">{t("обязательное")}</span>}
+            {f.evidence === "recommended" && <span className="chip">{t("нужен источник")}</span>}
           </span>
           {f.help && <span className="cap">{f.help}</span>}
-          <FieldInput f={f} value={values?.[f.key]} />
+          <FieldInput f={f} value={values?.[f.key]} t={t} />
         </label>
       ))}
     </div>
@@ -76,23 +82,29 @@ export function ValuesView({
   values,
   evidence,
   compact,
+  t = asIs,
+  lang = "ru",
 }: {
   section: Section;
   values: Record<string, unknown>;
   evidence?: { field?: string; sourceTitle: string; quote: string; page?: number; pageStatus?: string | null; url?: string | null }[];
   compact?: boolean;
+  t?: Tr;
+  lang?: Lang;
 }) {
   return (
     <dl className={compact ? "grid gap-2" : "grid gap-4"}>
       {section.fields.map((f) => {
-        const v = displayValue(section, f.key, values[f.key]);
+        const v = displayValue(section, f.key, values[f.key], lang);
         if (!v) return null;
         const ev = evidence?.filter((e) => e.field === f.key) ?? [];
         return (
           <div key={f.key}>
             <dt className="cap">{f.label}</dt>
-            <dd className={`${compact ? "text-sm" : ""} whitespace-pre-wrap text-head`}>{v}</dd>
-            {ev.length > 0 && <EvidenceList ev={ev} />}
+            <dd dir="auto" className={`${compact ? "text-sm" : ""} whitespace-pre-wrap text-head`}>
+              {v}
+            </dd>
+            {ev.length > 0 && <EvidenceList ev={ev} t={t} />}
           </div>
         );
       })}
@@ -106,7 +118,7 @@ const PAGE_STATUS: Record<string, { t: string; cls: string }> = {
   unreachable: { t: "страница не открылась", cls: "text-amber-text" },
 };
 
-export function EvidenceList({ ev }: { ev: { sourceTitle: string; quote: string; page?: number; pageStatus?: string | null; url?: string | null }[] }) {
+export function EvidenceList({ ev, t = asIs }: { ev: { sourceTitle: string; quote: string; page?: number; pageStatus?: string | null; url?: string | null }[]; t?: Tr }) {
   return (
     <ul className="mt-2 grid gap-1.5">
       {ev.map((e, i) => (
@@ -119,14 +131,14 @@ export function EvidenceList({ ev }: { ev: { sourceTitle: string; quote: string;
             ) : (
               e.sourceTitle
             )}
-            {e.page ? `, стр. ${e.page}` : ""}
+            {e.page ? t(", стр. {n}", { n: e.page }) : ""}
             {e.url ? (
-              <span className={PAGE_STATUS[e.pageStatus ?? ""]?.cls ?? ""}> · {PAGE_STATUS[e.pageStatus ?? ""]?.t ?? "на странице ещё не проверялась"}</span>
+              <span className={PAGE_STATUS[e.pageStatus ?? ""]?.cls ?? ""}> · {t(PAGE_STATUS[e.pageStatus ?? ""]?.t ?? "на странице ещё не проверялась")}</span>
             ) : (
-              <span className="text-green"> · цитата есть в документе</span>
+              <span className="text-green"> · {t("цитата есть в документе")}</span>
             )}
           </span>
-          <div>«{e.quote}»</div>
+          <div dir="auto">«{e.quote}»</div>
         </li>
       ))}
     </ul>
@@ -141,9 +153,12 @@ export function ErrorNote({ text }: { text?: string | null }) {
 // Часовой пояс дат на страницах. По умолчанию UTC+3 (Москва, Эр-Рияд); на сервере меняется переменной APP_TIME_ZONE.
 export const TIME_ZONE = (typeof process !== "undefined" && process.env.APP_TIME_ZONE) || "Europe/Moscow";
 
-export function fmtDate(d: Date | string | null | undefined) {
+/** Дата и время. Без языка = по-русски, так её видят ещё не переведённые страницы. */
+export function fmtDate(d: Date | string | null | undefined, lang: Lang = "ru") {
   if (!d) return "";
-  return new Date(d).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
+  const s = new Date(d).toLocaleString(lang === "ru" ? "ru-RU" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
+  // В арабской строке дата из цифр иначе читается задом наперёд (время, потом день): держим её одним куском слева направо
+  return lang === "ar" ? `\u2066${s}\u2069` : s;
 }
 
 export const OP_LABEL: Record<string, string> = {
@@ -162,14 +177,14 @@ export const ORIGIN_LABEL: Record<string, string> = {
   ai_options: "вариант ИИ, выбран человеком",
 };
 
-export function ItemBadge({ red, status }: { red: boolean; status: string }) {
-  if (red) return status === "signed" ? <span className="chip chip-ok">подписано</span> : <span className="chip chip-wait">ждёт подписи</span>;
-  if (status === "unreviewed") return <span className="chip chip-draft">черновик, ждёт проверки</span>;
-  return <span className="chip chip-ok">принято</span>;
+export function ItemBadge({ red, status, t = (x) => x }: { red: boolean; status: string; t?: (ru: string) => string }) {
+  if (red) return status === "signed" ? <span className="chip chip-ok">{t("подписано")}</span> : <span className="chip chip-wait">{t("ждёт подписи")}</span>;
+  if (status === "unreviewed") return <span className="chip chip-draft">{t("черновик, ждёт проверки")}</span>;
+  return <span className="chip chip-ok">{t("принято")}</span>;
 }
 
 /** Где ограничить объём контекста для ИИ */
-export function ScopePicker() {
+export function ScopePicker({ t = asIs }: { t?: Tr }) {
   const opts = [
     { v: "plan", t: "Весь план", d: "ИИ видит все записи плана и все источники" },
     { v: "stage", t: "Только этот этап", d: "Записи текущего этапа и все источники" },
@@ -177,12 +192,12 @@ export function ScopePicker() {
   ];
   return (
     <fieldset className="grid gap-2.5">
-      <legend className="mb-2 text-head">Что учитывать</legend>
+      <legend className="mb-2 text-head">{t("Что учитывать")}</legend>
       {opts.map((o, i) => (
         <label key={o.v} className="opt">
           <input type="radio" name="scope" value={o.v} defaultChecked={i === 0} className="sr-only" />
-          <span className="block text-head">{o.t}</span>
-          <span className="cap block">{o.d}</span>
+          <span className="block text-head">{t(o.t)}</span>
+          <span className="cap block">{t(o.d)}</span>
         </label>
       ))}
     </fieldset>
