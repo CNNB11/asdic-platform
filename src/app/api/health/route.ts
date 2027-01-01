@@ -1,14 +1,7 @@
-import { sql } from "drizzle-orm";
-import { db } from "@/db";
-
 export const dynamic = "force-dynamic";
 
-// Проверка для хостинга: приложение отвечает и база доступна.
+// Проверка для хостинга: приложение отвечает. Базу здесь не трогаем:
+// Render зовёт эту проверку постоянно, и запрос к базе не давал бы Neon засыпать (бесплатные часы бы кончались).
 export async function GET() {
-  try {
-    await db.execute(sql`select 1`);
-    return Response.json({ ok: true });
-  } catch {
-    return Response.json({ ok: false, error: "database unavailable" }, { status: 503 });
-  }
+  return Response.json({ ok: true });
 }
